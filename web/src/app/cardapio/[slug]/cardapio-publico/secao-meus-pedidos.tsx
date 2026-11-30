@@ -127,7 +127,7 @@ export function SecaoMeusPedidos({
 							<button
 								type="button"
 								onClick={() => onPedirNovamente(pedido)}
-								className="mt-3 w-full rounded-md bg-neutral-950 py-2 text-xs font-bold tracking-wide text-white uppercase"
+								className="mt-3 w-full rounded-md bg-neutral-950 py-2 text-xs font-bold tracking-wide text-white! uppercase"
 							>
 								Pedir novamente
 							</button>

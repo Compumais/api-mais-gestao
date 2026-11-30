@@ -45,8 +45,8 @@ export function SecaoMaisPedidos({
 									{produto.descricao.slice(0, 1)}
 								</div>
 							)}
-							<div className="p-3">
-								<p className="line-clamp-2 text-xs font-bold tracking-wide uppercase">
+							<div className="p-3 h-32 flex flex-col justify-between">
+								<p className="line-clamp-2 text-xs font-bold tracking-wide uppercase truncate">
 									{produto.descricao}
 								</p>
 								<p className="mt-1 text-sm font-bold">
