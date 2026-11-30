@@ -629,7 +629,11 @@ export function CardapioPublicoClient({ slug }: { slug: string }) {
 																<button
 																	type="button"
 																	onClick={() => setProdutoAberto(produto)}
-																	className="rounded-md bg-neutral-950 px-4 py-2 text-xs font-bold tracking-wide text-white uppercase"
+																	className="rounded-md px-4 py-2 text-xs font-bold tracking-wide uppercase"
+																	style={{
+																		backgroundColor: cor,
+																		color: corBadgeTexto,
+																	}}
 																>
 																	Adicionar
 																</button>
@@ -711,7 +715,7 @@ export function CardapioPublicoClient({ slug }: { slug: string }) {
 						<ProdutoDetalhe
 							produto={produtoAberto}
 							pizzas={pizzas}
-							cor="#111111"
+							cor={cor}
 							onFechar={() => setProdutoAberto(null)}
 							onAdicionar={(item) => {
 								setSacola((atual) => [...atual, item]);

@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { CardapioPublicoProduto } from "@/services/cardapio-publico.service";
+import { corTextoContraste } from "../totais-cardapio";
 import {
 	formatarMoeda,
 	type ItemSacola,
@@ -109,8 +110,11 @@ export function ProdutoDetalhe({
 				<strong>{formatarMoeda(preco * qtd)}</strong>
 			</div>
 			<Button
-				className="mt-5 w-full bg-neutral-950 text-white hover:bg-neutral-800"
-				style={{ background: cor || "#111111" }}
+				className="mt-5 w-full"
+				style={{
+					backgroundColor: cor || "#111111",
+					color: corTextoContraste(cor || "#111111"),
+				}}
 				onClick={() =>
 					onAdicionar({
 						chave: crypto.randomUUID(),

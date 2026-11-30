@@ -2,6 +2,7 @@
 
 import type { CardapioPublicoProduto } from "@/services/cardapio-publico.service";
 import { urlMidiaCardapio } from "@/services/cardapio-publico.service";
+import { corTextoContraste } from "../totais-cardapio";
 import { formatarMoeda } from "./tipos";
 
 export function SecaoMaisPedidos({
@@ -54,7 +55,11 @@ export function SecaoMaisPedidos({
 								<button
 									type="button"
 									onClick={() => onAdicionar(produto)}
-									className="mt-2 w-full rounded-md bg-neutral-950 py-2 text-[11px] font-bold tracking-wide text-white uppercase"
+									className="mt-2 w-full rounded-md py-2 text-[11px] font-bold tracking-wide uppercase"
+									style={{
+										backgroundColor: cor,
+										color: corTextoContraste(cor),
+									}}
 								>
 									Adicionar
 								</button>
