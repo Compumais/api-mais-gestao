@@ -317,17 +317,8 @@
 	background-color: #f5f5f5;
 }
 
-.cardapio-publico input,
-.cardapio-publico textarea,
-.cardapio-publico select,
-.cardapio-publico button,
-.cardapio-publico label,
-.cardapio-publico p,
-.cardapio-publico h1,
-.cardapio-publico h2,
-.cardapio-publico h3,
-.cardapio-publico span,
-.cardapio-publico li {
+:where(.cardapio-publico)
+	:where(input, textarea, select, button, label, p, h1, h2, h3, span, li) {
 	color: inherit;
 }
 

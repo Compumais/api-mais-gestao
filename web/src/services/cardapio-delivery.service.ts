@@ -5,6 +5,14 @@ export type BairroEntrega = {
 	taxa: number;
 };
 
+export type CampoFinalizacaoOperador = "igual" | "diferente" | "preenchido";
+
+export type CampoFinalizacaoCondicao = {
+	campoid: string;
+	operador?: CampoFinalizacaoOperador;
+	valor: string;
+};
+
 export type CampoFinalizacao = {
 	id: string;
 	tipo:
@@ -19,7 +27,7 @@ export type CampoFinalizacao = {
 	obrigatorio: number;
 	ordem: number;
 	opcoes?: string[];
-	condicao?: { campoid: string; valor: string } | null;
+	condicao?: CampoFinalizacaoCondicao | null;
 };
 
 export type HorarioCardapio = {

@@ -54,6 +54,17 @@ function decimal(valor: string | number | undefined): string | undefined {
 	return n.toFixed(2);
 }
 
+function atualizarSlugNaUrlMidia(
+	url: string | null | undefined,
+	novoSlug: string,
+): string | null | undefined {
+	if (!url) return url;
+	return url.replace(
+		/^\/publico\/cardapio\/[^/]+\/(logo|banner)(\?.*)?$/,
+		`/publico/cardapio/${novoSlug}/$1$2`,
+	);
+}
+
 export async function atualizarCardapioDeliveryService({
 	idempresa,
 	idusuario,
@@ -84,6 +95,15 @@ export async function atualizarCardapioDeliveryService({
 			return httpRecursoExistente("Este endereço de cardápio já está em uso");
 		}
 		patch.slug = slug;
+		if (slug !== existente.slug) {
+			if (existente.logourl) {
+				patch.logourl = atualizarSlugNaUrlMidia(existente.logourl, slug) ?? null;
+			}
+			if (existente.bannerurl) {
+				patch.bannerurl =
+					atualizarSlugNaUrlMidia(existente.bannerurl, slug) ?? null;
+			}
+		}
 	}
 	if (dados.ativo !== undefined) patch.ativo = dados.ativo ? 1 : 0;
 	if (dados.corprimaria !== undefined) patch.corprimaria = dados.corprimaria;

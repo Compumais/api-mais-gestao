@@ -30,7 +30,11 @@ import {
 	type ItemSacola,
 	type PedidoSucesso,
 } from "./cardapio-publico/tipos";
-import { resolverTaxaEntregaLocal } from "./totais-cardapio";
+import {
+	campoCheckoutVisivel,
+	corTextoContraste,
+	resolverTaxaEntregaLocal,
+} from "./totais-cardapio";
 
 export function CardapioPublicoClient({ slug }: { slug: string }) {
 	const { data, isLoading, error } = useQuery({
@@ -230,10 +234,20 @@ export function CardapioPublicoClient({ slug }: { slug: string }) {
 	const abrirCheckout = () => {
 		if (!data) return;
 		const padrao = data.habilitadelivery === 1 ? "delivery" : "retirada";
-		setRespostas((atual) => ({
-			...atual,
-			modalidade: atual.modalidade || padrao,
-		}));
+		const campoModalidade = data.camposfinalizacao.find(
+			(campo) => campo.tipo === "modalidade",
+		);
+		setRespostas((atual) => {
+			const valorModalidade =
+				(campoModalidade ? atual[campoModalidade.id] : "") ||
+				atual.modalidade ||
+				padrao;
+			return {
+				...atual,
+				modalidade: valorModalidade,
+				...(campoModalidade ? { [campoModalidade.id]: valorModalidade } : {}),
+			};
+		});
 		setView("checkout");
 	};
 
@@ -244,14 +258,44 @@ export function CardapioPublicoClient({ slug }: { slug: string }) {
 			if (telefone.replace(/\D/g, "").length < 10) {
 				throw new Error("Informe um telefone com DDD");
 			}
+			const idsVisiveis = new Set(
+				data.camposfinalizacao
+					.filter((campo) =>
+						campoCheckoutVisivel(campo, data.camposfinalizacao, respostas),
+					)
+					.map((campo) => campo.id),
+			);
+			const enderecoVisivel = data.camposfinalizacao.some(
+				(campo) => campo.tipo === "endereco" && idsVisiveis.has(campo.id),
+			);
+			const chavesAuxiliaresPermitidas = new Set<string>([
+				"modalidade",
+				"pagamento",
+				"documento",
+				"observacao",
+				...(enderecoVisivel
+					? ["endereco", "numero", "bairro", "complemento", "referencia"]
+					: []),
+			]);
+			const idsCamposConfigurados = new Set(
+				data.camposfinalizacao.map((campo) => campo.id),
+			);
+			const respostasFiltradas = Object.entries(respostas)
+				.filter(([campoid]) => {
+					if (idsCamposConfigurados.has(campoid)) {
+						return idsVisiveis.has(campoid);
+					}
+					return chavesAuxiliaresPermitidas.has(campoid);
+				})
+				.map(([campoid, valor]) => ({
+					campoid,
+					valor,
+				}));
 			return cardapioPublicoService.enviarPedido(slug, {
 				clientorderid: crypto.randomUUID(),
 				nomecliente: nome,
 				telefone,
-				respostas: Object.entries(respostas).map(([campoid, valor]) => ({
-					campoid,
-					valor,
-				})),
+				respostas: respostasFiltradas,
 				itens: sacola.map((item) => ({
 					idproduto: item.idproduto,
 					quantidade: item.quantidade,
@@ -311,6 +355,8 @@ export function CardapioPublicoClient({ slug }: { slug: string }) {
 
 	const grupoAtualNome =
 		data.grupos.find((grupo) => grupo.id === grupoAtivo)?.nome ?? "Cardápio";
+	const bannerUrl = urlMidiaCardapio(data.bannerurl);
+	const corBadgeTexto = corTextoContraste(cor);
 
 	return (
 		<div
@@ -319,9 +365,34 @@ export function CardapioPublicoClient({ slug }: { slug: string }) {
 		>
 			{view === "menu" && (
 				<>
-					<header className="border-b border-neutral-200 bg-[#f3ebe0]">
-						<div className="mx-auto flex max-w-3xl items-center gap-4 px-4 py-5">
-							<div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-neutral-900 bg-white">
+					<header
+						className={`relative overflow-hidden border-b border-neutral-200 ${
+							bannerUrl ? "bg-neutral-900" : "bg-[#f3ebe0]"
+						}`}
+					>
+						{bannerUrl ? (
+							<>
+								<img
+									src={bannerUrl}
+									alt={`Capa de ${data.nome}`}
+									className="absolute inset-0 size-full object-cover"
+								/>
+								<div
+									className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/45 to-black/25"
+									aria-hidden
+								/>
+							</>
+						) : null}
+						<div
+							className={`relative z-10 mx-auto flex max-w-3xl items-center gap-4 px-4 ${
+								bannerUrl ? "min-h-40 py-6 sm:min-h-48" : "py-5"
+							}`}
+						>
+							<div
+								className={`flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-white shadow-sm ${
+									bannerUrl ? "border-white" : "border-neutral-900"
+								}`}
+							>
 								{data.logourl ? (
 									<img
 										src={urlMidiaCardapio(data.logourl) ?? ""}
@@ -329,21 +400,36 @@ export function CardapioPublicoClient({ slug }: { slug: string }) {
 										className="size-full object-cover"
 									/>
 								) : (
-									<span className="text-xl font-black uppercase">
+									<span
+										className="text-xl font-black uppercase"
+										style={{ color: "#0a0a0a" }}
+									>
 										{data.nome.slice(0, 1)}
 									</span>
 								)}
 							</div>
 							<div className="min-w-0">
-								<h1 className="truncate text-2xl font-black tracking-tight uppercase">
+								<h1
+									className={`truncate text-2xl font-black tracking-tight uppercase ${
+										bannerUrl ? "text-white drop-shadow-sm" : "text-neutral-950"
+									}`}
+								>
 									{data.nome}
 								</h1>
 								{data.tempomedioentrega ? (
-									<p className="mt-0.5 text-sm font-medium text-neutral-700">
+									<p
+										className={`mt-0.5 text-sm font-medium ${
+											bannerUrl ? "text-white/90" : "text-neutral-700"
+										}`}
+									>
 										Delivery · {data.tempomedioentrega}
 									</p>
 								) : (
-									<p className="mt-0.5 text-sm font-medium text-neutral-700">
+									<p
+										className={`mt-0.5 text-sm font-medium ${
+											bannerUrl ? "text-white/90" : "text-neutral-700"
+										}`}
+									>
 										Cardápio delivery
 									</p>
 								)}
@@ -665,7 +751,13 @@ export function CardapioPublicoClient({ slug }: { slug: string }) {
 							<ShoppingCart className="size-5" aria-hidden />
 							Carrinho
 							{qtdItens > 0 ? (
-								<span className="absolute top-2 right-[calc(50%-28px)] flex size-5 items-center justify-center rounded-full bg-neutral-950 text-[10px] font-bold text-white">
+								<span
+									className="absolute top-2 right-[calc(50%-28px)] flex size-5 items-center justify-center rounded-full text-[10px] font-bold shadow-sm"
+									style={{
+										backgroundColor: cor,
+										color: corBadgeTexto,
+									}}
+								>
 									{qtdItens}
 								</span>
 							) : null}

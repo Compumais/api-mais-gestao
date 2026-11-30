@@ -64,6 +64,30 @@ const TIPOS_CAMPO = [
 	{ id: "select", label: "Lista de opções" },
 ] as const;
 
+const OPERADORES_CONDICAO = [
+	{ id: "igual", label: "For igual a" },
+	{ id: "diferente", label: "For diferente de" },
+	{ id: "preenchido", label: "Estiver preenchido" },
+] as const;
+
+function dependenciaCriaCiclo(
+	campoId: string,
+	candidatoOrigemId: string,
+	lista: CardapioDeliveryFormData["camposfinalizacao"],
+): boolean {
+	if (campoId === candidatoOrigemId) return true;
+	const porId = new Map(lista.map((item) => [item.id, item]));
+	const visitados = new Set<string>([campoId]);
+	let atualId: string | undefined = candidatoOrigemId;
+	while (atualId) {
+		if (visitados.has(atualId)) return true;
+		visitados.add(atualId);
+		const atual = porId.get(atualId);
+		atualId = atual?.condicao?.campoid || undefined;
+	}
+	return false;
+}
+
 function mapearCardapio(data: CardapioDelivery): CardapioDeliveryFormData {
 	return {
 		slug: data.slug,
@@ -172,6 +196,16 @@ export function CardapioDeliveryForm({ inicial }: Props) {
 				camposfinalizacao: dados.camposfinalizacao.map((campo, index) => ({
 					...campo,
 					ordem: index,
+					condicao: campo.condicao?.campoid
+						? {
+								campoid: campo.condicao.campoid,
+								operador: campo.condicao.operador ?? "igual",
+								valor:
+									(campo.condicao.operador ?? "igual") === "preenchido"
+										? ""
+										: campo.condicao.valor,
+							}
+						: null,
 				})),
 				idmeiospagamento: dados.idmeiospagamento,
 			});
@@ -575,89 +609,314 @@ export function CardapioDeliveryForm({ inicial }: Props) {
 						Campo
 					</Button>
 				</div>
-				{campos.fields.map((campo, index) => (
-					<div key={campo.id} className="grid gap-3 rounded-md border p-3 md:grid-cols-4">
-						<Input placeholder="Rótulo" {...register(`camposfinalizacao.${index}.rotulo`)} />
-						<Select
-							value={watch(`camposfinalizacao.${index}.tipo`)}
-							onValueChange={(value) =>
-								setValue(
-									`camposfinalizacao.${index}.tipo`,
-									value as CardapioDeliveryFormData["camposfinalizacao"][number]["tipo"],
-								)
+				{campos.fields.map((campo, index) => {
+					const camposAtuais = watch("camposfinalizacao") ?? [];
+					const campoAtual = camposAtuais[index];
+					const tipoAtual = campoAtual?.tipo ?? campo.tipo;
+					const condicaoAtual = campoAtual?.condicao ?? null;
+					const temCondicao = Boolean(condicaoAtual?.campoid);
+					const operadorAtual = condicaoAtual?.operador ?? "igual";
+					const camposOrigemDisponiveis = camposAtuais.filter(
+						(outro) =>
+							outro.id &&
+							!dependenciaCriaCiclo(
+								campoAtual?.id ?? campo.id,
+								outro.id,
+								camposAtuais,
+							),
+					);
+					const campoOrigem = camposAtuais.find(
+						(outro) => outro.id === condicaoAtual?.campoid,
+					);
+					const meiosDisponiveis =
+						meiosSelecionados.length > 0
+							? meios.filter((meio) => meiosSelecionados.includes(meio.id))
+							: meios;
+
+					const removerCampo = () => {
+						const idRemovido = campoAtual?.id ?? campo.id;
+						camposAtuais.forEach((item, idx) => {
+							if (idx !== index && item.condicao?.campoid === idRemovido) {
+								setValue(`camposfinalizacao.${idx}.condicao`, null);
 							}
+						});
+						campos.remove(index);
+					};
+
+					const valorPadraoParaOrigem = (
+						origem:
+							| CardapioDeliveryFormData["camposfinalizacao"][number]
+							| undefined,
+					) => {
+						if (!origem) return "";
+						if (origem.tipo === "modalidade") return "delivery";
+						if (origem.tipo === "pagamento") {
+							return meiosDisponiveis[0]?.id ?? "";
+						}
+						if (origem.tipo === "select") {
+							return origem.opcoes?.[0] ?? "";
+						}
+						return "";
+					};
+
+					return (
+						<div
+							key={campo.id}
+							className="grid gap-3 rounded-md border p-3 md:grid-cols-4"
 						>
-							<SelectTrigger>
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								{TIPOS_CAMPO.map((tipo) => (
-									<SelectItem key={tipo.id} value={tipo.id}>
-										{tipo.label}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-						<label className="flex items-center gap-2 text-sm">
-							<Checkbox
-								checked={watch(`camposfinalizacao.${index}.obrigatorio`) === 1}
-								onCheckedChange={(checked) =>
-									setValue(
-										`camposfinalizacao.${index}.obrigatorio`,
-										checked === true ? 1 : 0,
-									)
-								}
-							/>
-							Obrigatório
-						</label>
-						<div className="flex justify-end gap-1">
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon"
-								disabled={index === 0}
-								onClick={() => campos.move(index, index - 1)}
-							>
-								<IconChevronUp className="size-4" />
-							</Button>
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon"
-								disabled={index === campos.fields.length - 1}
-								onClick={() => campos.move(index, index + 1)}
-							>
-								<IconChevronDown className="size-4" />
-							</Button>
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon"
-								onClick={() => campos.remove(index)}
-							>
-								<IconTrash className="size-4" />
-							</Button>
-						</div>
-						{watch(`camposfinalizacao.${index}.tipo`) === "select" ? (
 							<Input
-								className="md:col-span-4"
-								placeholder="Opções separadas por vírgula"
-								value={(watch(`camposfinalizacao.${index}.opcoes`) ?? []).join(
-									", ",
-								)}
-								onChange={(event) =>
+								placeholder="Rótulo"
+								{...register(`camposfinalizacao.${index}.rotulo`)}
+							/>
+							<Select
+								value={tipoAtual}
+								onValueChange={(value) =>
 									setValue(
-										`camposfinalizacao.${index}.opcoes`,
-										event.target.value
-											.split(",")
-											.map((opcao) => opcao.trim())
-											.filter(Boolean),
+										`camposfinalizacao.${index}.tipo`,
+										value as CardapioDeliveryFormData["camposfinalizacao"][number]["tipo"],
 									)
 								}
-							/>
-						) : null}
-					</div>
-				))}
+							>
+								<SelectTrigger>
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									{TIPOS_CAMPO.map((tipo) => (
+										<SelectItem key={tipo.id} value={tipo.id}>
+											{tipo.label}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+							<label className="flex items-center gap-2 text-sm">
+								<Checkbox
+									checked={
+										watch(`camposfinalizacao.${index}.obrigatorio`) === 1
+									}
+									onCheckedChange={(checked) =>
+										setValue(
+											`camposfinalizacao.${index}.obrigatorio`,
+											checked === true ? 1 : 0,
+										)
+									}
+								/>
+								Obrigatório
+							</label>
+							<div className="flex justify-end gap-1">
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									disabled={index === 0}
+									onClick={() => campos.move(index, index - 1)}
+								>
+									<IconChevronUp className="size-4" />
+								</Button>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									disabled={index === campos.fields.length - 1}
+									onClick={() => campos.move(index, index + 1)}
+								>
+									<IconChevronDown className="size-4" />
+								</Button>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									onClick={removerCampo}
+								>
+									<IconTrash className="size-4" />
+								</Button>
+							</div>
+							{tipoAtual === "select" ? (
+								<Input
+									className="md:col-span-4"
+									placeholder="Opções separadas por vírgula"
+									value={(
+										watch(`camposfinalizacao.${index}.opcoes`) ?? []
+									).join(", ")}
+									onChange={(event) =>
+										setValue(
+											`camposfinalizacao.${index}.opcoes`,
+											event.target.value
+												.split(",")
+												.map((opcao) => opcao.trim())
+												.filter(Boolean),
+										)
+									}
+								/>
+							) : null}
+
+							<div className="space-y-3 border-t pt-3 md:col-span-4">
+								<label className="flex items-center gap-2 text-sm font-medium">
+									<Checkbox
+										checked={temCondicao}
+										disabled={camposOrigemDisponiveis.length === 0}
+										onCheckedChange={(checked) => {
+											if (checked === true) {
+												const primeiro = camposOrigemDisponiveis[0];
+												if (!primeiro) return;
+												setValue(`camposfinalizacao.${index}.condicao`, {
+													campoid: primeiro.id,
+													operador: "igual",
+													valor: valorPadraoParaOrigem(primeiro),
+												});
+											} else {
+												setValue(`camposfinalizacao.${index}.condicao`, null);
+											}
+										}}
+									/>
+									Exibir somente se outro campo atender a uma condição
+								</label>
+
+								{temCondicao && condicaoAtual ? (
+									<div className="grid gap-2 md:grid-cols-3">
+										<Select
+											value={condicaoAtual.campoid}
+											onValueChange={(novoCampoId) => {
+												const novaOrigem = camposAtuais.find(
+													(item) => item.id === novoCampoId,
+												);
+												setValue(`camposfinalizacao.${index}.condicao`, {
+													campoid: novoCampoId,
+													operador: operadorAtual,
+													valor:
+														operadorAtual === "preenchido"
+															? ""
+															: valorPadraoParaOrigem(novaOrigem),
+												});
+											}}
+										>
+											<SelectTrigger>
+												<SelectValue placeholder="Campo de referência" />
+											</SelectTrigger>
+											<SelectContent>
+												{camposOrigemDisponiveis.map((origem) => (
+													<SelectItem key={origem.id} value={origem.id}>
+														{origem.rotulo || origem.id}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+
+										<Select
+											value={operadorAtual}
+											onValueChange={(novoOperador) => {
+												const op = novoOperador as
+													| "igual"
+													| "diferente"
+													| "preenchido";
+												setValue(`camposfinalizacao.${index}.condicao`, {
+													campoid: condicaoAtual.campoid,
+													operador: op,
+													valor:
+														op === "preenchido"
+															? ""
+															: condicaoAtual.valor ||
+																valorPadraoParaOrigem(campoOrigem),
+												});
+											}}
+										>
+											<SelectTrigger>
+												<SelectValue />
+											</SelectTrigger>
+											<SelectContent>
+												{OPERADORES_CONDICAO.map((op) => (
+													<SelectItem key={op.id} value={op.id}>
+														{op.label}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+
+										{operadorAtual !== "preenchido" ? (
+											campoOrigem?.tipo === "modalidade" ? (
+												<Select
+													value={condicaoAtual.valor}
+													onValueChange={(valor) =>
+														setValue(`camposfinalizacao.${index}.condicao`, {
+															campoid: condicaoAtual.campoid,
+															operador: operadorAtual,
+															valor,
+														})
+													}
+												>
+													<SelectTrigger>
+														<SelectValue placeholder="Selecione o tipo" />
+													</SelectTrigger>
+													<SelectContent>
+														<SelectItem value="delivery">Entrega</SelectItem>
+														<SelectItem value="retirada">Retirada</SelectItem>
+													</SelectContent>
+												</Select>
+											) : campoOrigem?.tipo === "pagamento" &&
+											  meiosDisponiveis.length > 0 ? (
+												<Select
+													value={condicaoAtual.valor}
+													onValueChange={(valor) =>
+														setValue(`camposfinalizacao.${index}.condicao`, {
+															campoid: condicaoAtual.campoid,
+															operador: operadorAtual,
+															valor,
+														})
+													}
+												>
+													<SelectTrigger>
+														<SelectValue placeholder="Selecione o pagamento" />
+													</SelectTrigger>
+													<SelectContent>
+														{meiosDisponiveis.map((meio) => (
+															<SelectItem key={meio.id} value={meio.id}>
+																{meio.descricao}
+															</SelectItem>
+														))}
+													</SelectContent>
+												</Select>
+											) : campoOrigem?.tipo === "select" &&
+											  (campoOrigem.opcoes?.length ?? 0) > 0 ? (
+												<Select
+													value={condicaoAtual.valor}
+													onValueChange={(valor) =>
+														setValue(`camposfinalizacao.${index}.condicao`, {
+															campoid: condicaoAtual.campoid,
+															operador: operadorAtual,
+															valor,
+														})
+													}
+												>
+													<SelectTrigger>
+														<SelectValue placeholder="Selecione a opção" />
+													</SelectTrigger>
+													<SelectContent>
+														{(campoOrigem.opcoes ?? []).map((opcao) => (
+															<SelectItem key={opcao} value={opcao}>
+																{opcao}
+															</SelectItem>
+														))}
+													</SelectContent>
+												</Select>
+											) : (
+												<Input
+													placeholder="Valor esperado"
+													value={condicaoAtual.valor}
+													onChange={(event) =>
+														setValue(`camposfinalizacao.${index}.condicao`, {
+															campoid: condicaoAtual.campoid,
+															operador: operadorAtual,
+															valor: event.target.value,
+														})
+													}
+												/>
+											)
+										) : null}
+									</div>
+								) : null}
+							</div>
+						</div>
+					);
+				})}
 			</section>
 
 			<div className="flex justify-end">

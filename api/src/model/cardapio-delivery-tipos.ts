@@ -7,8 +7,11 @@ export type CampoFinalizacaoTipo =
 	| "texto"
 	| "select";
 
+export type CampoFinalizacaoOperador = "igual" | "diferente" | "preenchido";
+
 export type CampoFinalizacaoCondicao = {
 	campoid: string;
+	operador?: CampoFinalizacaoOperador;
 	valor: string;
 };
 

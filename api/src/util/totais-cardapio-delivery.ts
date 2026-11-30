@@ -1,4 +1,8 @@
-import type { BairroEntrega } from "@/model/cardapio-delivery-tipos.js";
+import type {
+	BairroEntrega,
+	CampoFinalizacao,
+	CampoFinalizacaoCondicao,
+} from "@/model/cardapio-delivery-tipos.js";
 
 export function numberFromDecimal(valor: string | number | null | undefined): number {
 	if (valor == null || valor === "") return 0;
@@ -34,11 +38,42 @@ export function resolverTaxaEntrega(params: {
 }
 
 export function campoFinalizacaoVisivel(
-	condicao: { campoid: string; valor: string } | null | undefined,
+	condicao: CampoFinalizacaoCondicao | null | undefined,
 	respostas: Record<string, string>,
 ): boolean {
 	if (!condicao?.campoid) return true;
-	return (respostas[condicao.campoid] ?? "") === condicao.valor;
+	const atual = (respostas[condicao.campoid] ?? "").trim();
+	const operador = condicao.operador ?? "igual";
+	if (operador === "preenchido") {
+		return atual.length > 0;
+	}
+	const esperado = (condicao.valor ?? "").trim();
+	if (operador === "diferente") {
+		return atual !== esperado;
+	}
+	return atual === esperado;
+}
+
+export function campoFinalizacaoVisivelEmCadeia(
+	campo: Pick<CampoFinalizacao, "id" | "condicao">,
+	campos: Array<Pick<CampoFinalizacao, "id" | "condicao">>,
+	respostas: Record<string, string>,
+	visitados: Set<string> = new Set(),
+): boolean {
+	if (!campo.condicao?.campoid) return true;
+	if (visitados.has(campo.id)) return true;
+	visitados.add(campo.id);
+
+	const campoOrigem = campos.find(
+		(item) => item.id === campo.condicao?.campoid,
+	);
+	if (
+		campoOrigem &&
+		!campoFinalizacaoVisivelEmCadeia(campoOrigem, campos, respostas, visitados)
+	) {
+		return false;
+	}
+	return campoFinalizacaoVisivel(campo.condicao, respostas);
 }
 
 export function montarPixCopiaCola(params: {

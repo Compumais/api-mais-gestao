@@ -165,4 +165,144 @@ describe("criarPedidoCardapioPublicoService", () => {
 		expect(resultado.body?.valorentrega).toBe(0);
 		expect(resultado.body?.total).toBe(40);
 	});
+
+	it("valida obrigatoriedade de campos condicionais com operadores igual, diferente e preenchido", async () => {
+		vi.mocked(repo.buscarCardapioDeliveryPorSlug).mockResolvedValue({
+			...cardapio,
+			camposfinalizacao: [
+				...cardapio.camposfinalizacao,
+				{
+					id: "troco",
+					tipo: "texto",
+					rotulo: "Troco para quanto?",
+					obrigatorio: 1,
+					ordem: 3,
+					condicao: {
+						campoid: "pagamento",
+						operador: "igual",
+						valor: "pix1",
+					},
+				},
+				{
+					id: "observacao-troco",
+					tipo: "texto",
+					rotulo: "Detalhe do troco",
+					obrigatorio: 1,
+					ordem: 4,
+					condicao: {
+						campoid: "troco",
+						operador: "preenchido",
+						valor: "",
+					},
+				},
+				{
+					id: "motivo-nao-retirada",
+					tipo: "texto",
+					rotulo: "Referência extra",
+					obrigatorio: 1,
+					ordem: 5,
+					condicao: {
+						campoid: "modalidade",
+						operador: "diferente",
+						valor: "retirada",
+					},
+				},
+			],
+		} as never);
+
+		const semTroco = await criarPedidoCardapioPublicoService({
+			slug: "pizzaria",
+			clientorderid: "44444444-4444-4444-4444-444444444444",
+			nomecliente: "Ana",
+			telefone: "11999999999",
+			respostas: [
+				{ campoid: "modalidade", valor: "retirada" },
+				{ campoid: "pagamento", valor: "pix1" },
+			],
+			itens: [{ idproduto: "p1", quantidade: 1 }],
+		});
+		expect(semTroco.success).toBe(false);
+		if (!semTroco.success) {
+			expect(semTroco.error).toMatch(/Troco para quanto/i);
+		}
+
+		const semDetalheEmCadeia = await criarPedidoCardapioPublicoService({
+			slug: "pizzaria",
+			clientorderid: "55555555-5555-5555-5555-555555555555",
+			nomecliente: "Ana",
+			telefone: "11999999999",
+			respostas: [
+				{ campoid: "modalidade", valor: "retirada" },
+				{ campoid: "pagamento", valor: "pix1" },
+				{ campoid: "troco", valor: "50" },
+			],
+			itens: [{ idproduto: "p1", quantidade: 1 }],
+		});
+		expect(semDetalheEmCadeia.success).toBe(false);
+		if (!semDetalheEmCadeia.success) {
+			expect(semDetalheEmCadeia.error).toMatch(/Detalhe do troco/i);
+		}
+
+		const completoRetirada = await criarPedidoCardapioPublicoService({
+			slug: "pizzaria",
+			clientorderid: "66666666-6666-6666-6666-666666666666",
+			nomecliente: "Ana",
+			telefone: "11999999999",
+			respostas: [
+				{ campoid: "modalidade", valor: "retirada" },
+				{ campoid: "pagamento", valor: "pix1" },
+				{ campoid: "troco", valor: "50" },
+				{ campoid: "observacao-troco", valor: "Notas pequenas" },
+			],
+			itens: [{ idproduto: "p1", quantidade: 1 }],
+		});
+		expect(completoRetirada.success).toBe(true);
+	});
+
+	it("oculta campo neto em cadeia quando o campo pai está oculto", async () => {
+		vi.mocked(repo.buscarCardapioDeliveryPorSlug).mockResolvedValue({
+			...cardapio,
+			camposfinalizacao: [
+				...cardapio.camposfinalizacao,
+				{
+					id: "campo-pai",
+					tipo: "texto",
+					rotulo: "Pai",
+					obrigatorio: 0,
+					ordem: 3,
+					condicao: {
+						campoid: "modalidade",
+						operador: "igual",
+						valor: "delivery",
+					},
+				},
+				{
+					id: "campo-filho",
+					tipo: "texto",
+					rotulo: "Filho",
+					obrigatorio: 1,
+					ordem: 4,
+					condicao: {
+						campoid: "campo-pai",
+						operador: "igual",
+						valor: "sim",
+					},
+				},
+			],
+		} as never);
+
+		const resultado = await criarPedidoCardapioPublicoService({
+			slug: "pizzaria",
+			clientorderid: "77777777-7777-7777-7777-777777777777",
+			nomecliente: "Ana",
+			telefone: "11999999999",
+			respostas: [
+				{ campoid: "modalidade", valor: "retirada" },
+				{ campoid: "pagamento", valor: "pix1" },
+				{ campoid: "campo-pai", valor: "sim" },
+			],
+			itens: [{ idproduto: "p1", quantidade: 1 }],
+		});
+		expect(resultado.success).toBe(true);
+	});
 });

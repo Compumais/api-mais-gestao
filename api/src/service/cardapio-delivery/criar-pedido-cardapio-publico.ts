@@ -23,7 +23,7 @@ import {
 } from "@/util/http-util.js";
 import {
 	arredondarDinheiro,
-	campoFinalizacaoVisivel,
+	campoFinalizacaoVisivelEmCadeia,
 	montarPixCopiaCola,
 	numberFromDecimal,
 	precoPizzaMeioAMeio,
@@ -132,7 +132,7 @@ export async function criarPedidoCardapioPublicoService(
 
 	for (const campo of campos) {
 		if (
-			!campoFinalizacaoVisivel(campo.condicao, mapa) ||
+			!campoFinalizacaoVisivelEmCadeia(campo, campos, mapa) ||
 			Number(campo.obrigatorio) !== 1
 		) {
 			continue;

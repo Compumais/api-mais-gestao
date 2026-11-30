@@ -18,6 +18,7 @@ const campoSchema = z.object({
 	condicao: z
 		.object({
 			campoid: z.string(),
+			operador: z.enum(["igual", "diferente", "preenchido"]).optional(),
 			valor: z.string(),
 		})
 		.nullable()

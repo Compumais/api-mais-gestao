@@ -10,6 +10,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import type { CardapioPublico } from "@/services/cardapio-publico.service";
+import { campoCheckoutVisivel } from "../totais-cardapio";
 import { formatarMoeda, type ItemSacola } from "./tipos";
 
 type Props = {
@@ -216,9 +217,7 @@ export function CardapioPublicoCheckout({
 					.sort((a, b) => a.ordem - b.ordem)
 					.map((campo) => {
 						if (
-							campo.condicao &&
-							(respostas[campo.condicao.campoid] ?? "") !==
-								campo.condicao.valor
+							!campoCheckoutVisivel(campo, data.camposfinalizacao, respostas)
 						) {
 							return null;
 						}
