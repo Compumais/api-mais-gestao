@@ -9,9 +9,67 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import {
+	maskCep,
+	maskCpfCnpj,
+	maskMoeda,
+	maskNumeroDecimal,
+	maskNumeroInteiro,
+	maskPhone,
+} from "@/lib/masks";
+import type { CampoFinalizacao } from "@/services/cardapio-delivery.service";
 import type { CardapioPublico } from "@/services/cardapio-publico.service";
 import { campoCheckoutVisivel } from "../totais-cardapio";
 import { formatarMoeda, type ItemSacola } from "./tipos";
+
+const MAX_OBSERVACAO = 255;
+
+function aplicarMascaraCampo(campo: CampoFinalizacao, valor: string): string {
+	if (campo.tipo === "documento") return maskCpfCnpj(valor);
+	if (campo.tipo === "observacao") return valor.slice(0, MAX_OBSERVACAO);
+	const mascara = campo.mascara ?? "nenhuma";
+	if (mascara === "cpf_cnpj") return maskCpfCnpj(valor);
+	if (mascara === "telefone") return maskPhone(valor);
+	if (mascara === "cep") return maskCep(valor);
+	if (mascara === "moeda") return maskMoeda(valor);
+	if (mascara === "inteiro") return maskNumeroInteiro(valor);
+	if (campo.tipo === "numero") return maskNumeroDecimal(valor);
+	return valor;
+}
+
+function inputModeDoCampo(
+	campo: CampoFinalizacao,
+): "text" | "numeric" | "decimal" | "tel" {
+	if (campo.tipo === "documento") return "numeric";
+	const mascara = campo.mascara ?? "nenhuma";
+	if (mascara === "telefone") return "tel";
+	if (mascara === "cpf_cnpj" || mascara === "cep" || mascara === "inteiro") {
+		return "numeric";
+	}
+	if (mascara === "moeda" || campo.tipo === "numero") return "decimal";
+	return "text";
+}
+
+function maxLengthDoCampo(campo: CampoFinalizacao): number | undefined {
+	if (campo.tipo === "documento") return 18;
+	const mascara = campo.mascara ?? "nenhuma";
+	if (mascara === "cpf_cnpj") return 18;
+	if (mascara === "telefone") return 15;
+	if (mascara === "cep") return 9;
+	return undefined;
+}
+
+function placeholderDoCampo(campo: CampoFinalizacao): string | undefined {
+	if (campo.tipo === "documento") return "000.000.000-00 ou 00.000.000/0000-00";
+	const mascara = campo.mascara ?? "nenhuma";
+	if (mascara === "cpf_cnpj") return "000.000.000-00 ou 00.000.000/0000-00";
+	if (mascara === "telefone") return "(00) 00000-0000";
+	if (mascara === "cep") return "00000-000";
+	if (mascara === "moeda") return "R$ 0,00";
+	if (mascara === "inteiro") return "0";
+	if (campo.tipo === "numero") return "0,00";
+	return undefined;
+}
 
 type Props = {
 	data: CardapioPublico;
@@ -195,9 +253,10 @@ export function CardapioPublicoCheckout({
 						id="telefone"
 						type="tel"
 						inputMode="tel"
-						value={telefone}
-						onChange={(event) => onTelefone(event.target.value)}
+						value={maskPhone(telefone)}
+						onChange={(event) => onTelefone(maskPhone(event.target.value))}
 						placeholder="(00) 00000-0000"
+						maxLength={15}
 						style={campoStyle}
 						autoComplete="tel"
 						required
@@ -406,6 +465,10 @@ export function CardapioPublicoCheckout({
 							);
 						}
 						if (campo.tipo === "observacao") {
+							const valorObs = (respostas[campo.id] ?? "").slice(
+								0,
+								MAX_OBSERVACAO,
+							);
 							return (
 								<div key={campo.id}>
 									<label htmlFor={campo.id} style={labelStyle}>
@@ -413,17 +476,33 @@ export function CardapioPublicoCheckout({
 									</label>
 									<textarea
 										id={campo.id}
-										value={respostas[campo.id] ?? ""}
-										onChange={(event) =>
+										value={valorObs}
+										maxLength={MAX_OBSERVACAO}
+										onChange={(event) => {
+											const limitado = event.target.value.slice(
+												0,
+												MAX_OBSERVACAO,
+											);
 											onRespostas((atual) => ({
 												...atual,
-												[campo.id]: event.target.value,
-												observacao: event.target.value,
-											}))
-										}
+												[campo.id]: limitado,
+												observacao: limitado,
+											}));
+										}}
 										rows={3}
 										style={{ ...campoStyle, resize: "vertical" }}
 									/>
+									<p
+										style={{
+											margin: "4px 0 0",
+											color: TEXTO_SEC,
+											fontSize: 12,
+											fontWeight: 600,
+											textAlign: "right",
+										}}
+									>
+										{valorObs.length}/{MAX_OBSERVACAO}
+									</p>
 								</div>
 							);
 						}
@@ -464,16 +543,24 @@ export function CardapioPublicoCheckout({
 								</label>
 								<input
 									id={campo.id}
+									type="text"
+									inputMode={inputModeDoCampo(campo)}
+									maxLength={maxLengthDoCampo(campo)}
+									placeholder={placeholderDoCampo(campo)}
 									value={respostas[campo.id] ?? ""}
-									onChange={(event) =>
+									onChange={(event) => {
+										const formatado = aplicarMascaraCampo(
+											campo,
+											event.target.value,
+										);
 										onRespostas((atual) => ({
 											...atual,
-											[campo.id]: event.target.value,
+											[campo.id]: formatado,
 											...(campo.tipo === "documento"
-												? { documento: event.target.value }
+												? { documento: formatado }
 												: {}),
-										}))
-									}
+										}));
+									}}
 									style={campoStyle}
 								/>
 							</div>

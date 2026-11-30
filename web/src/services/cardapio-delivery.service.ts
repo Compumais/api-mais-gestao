@@ -5,6 +5,14 @@ export type BairroEntrega = {
 	taxa: number;
 };
 
+export type CampoFinalizacaoMascara =
+	| "nenhuma"
+	| "cpf_cnpj"
+	| "telefone"
+	| "cep"
+	| "moeda"
+	| "inteiro";
+
 export type CampoFinalizacaoOperador = "igual" | "diferente" | "preenchido";
 
 export type CampoFinalizacaoCondicao = {
@@ -22,11 +30,13 @@ export type CampoFinalizacao = {
 		| "documento"
 		| "observacao"
 		| "texto"
+		| "numero"
 		| "select";
 	rotulo: string;
 	obrigatorio: number;
 	ordem: number;
 	opcoes?: string[];
+	mascara?: CampoFinalizacaoMascara | null;
 	condicao?: CampoFinalizacaoCondicao | null;
 };
 

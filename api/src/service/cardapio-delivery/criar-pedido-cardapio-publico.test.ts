@@ -305,4 +305,77 @@ describe("criarPedidoCardapioPublicoService", () => {
 		});
 		expect(resultado.success).toBe(true);
 	});
+
+	it("rejeita observação acima de 255 caracteres e valida campo numérico", async () => {
+		vi.mocked(repo.buscarCardapioDeliveryPorSlug).mockResolvedValue({
+			...cardapio,
+			camposfinalizacao: [
+				...cardapio.camposfinalizacao,
+				{
+					id: "observacao",
+					tipo: "observacao",
+					rotulo: "Observação",
+					obrigatorio: 0,
+					ordem: 3,
+				},
+				{
+					id: "troco",
+					tipo: "numero",
+					rotulo: "Troco para quanto?",
+					obrigatorio: 0,
+					ordem: 4,
+					mascara: "moeda",
+				},
+			],
+		} as never);
+
+		const obsLonga = await criarPedidoCardapioPublicoService({
+			slug: "pizzaria",
+			clientorderid: "88888888-8888-8888-8888-888888888888",
+			nomecliente: "Ana",
+			telefone: "11999999999",
+			respostas: [
+				{ campoid: "modalidade", valor: "retirada" },
+				{ campoid: "pagamento", valor: "pix1" },
+				{ campoid: "observacao", valor: "a".repeat(256) },
+			],
+			itens: [{ idproduto: "p1", quantidade: 1 }],
+		});
+		expect(obsLonga.success).toBe(false);
+		if (!obsLonga.success) {
+			expect(obsLonga.error).toMatch(/255/);
+		}
+
+		const trocoInvalido = await criarPedidoCardapioPublicoService({
+			slug: "pizzaria",
+			clientorderid: "99999999-9999-9999-9999-999999999999",
+			nomecliente: "Ana",
+			telefone: "11999999999",
+			respostas: [
+				{ campoid: "modalidade", valor: "retirada" },
+				{ campoid: "pagamento", valor: "pix1" },
+				{ campoid: "troco", valor: "abc" },
+			],
+			itens: [{ idproduto: "p1", quantidade: 1 }],
+		});
+		expect(trocoInvalido.success).toBe(false);
+		if (!trocoInvalido.success) {
+			expect(trocoInvalido.error).toMatch(/número válido/i);
+		}
+
+		const valido = await criarPedidoCardapioPublicoService({
+			slug: "pizzaria",
+			clientorderid: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+			nomecliente: "Ana",
+			telefone: "11999999999",
+			respostas: [
+				{ campoid: "modalidade", valor: "retirada" },
+				{ campoid: "pagamento", valor: "pix1" },
+				{ campoid: "observacao", valor: "a".repeat(255) },
+				{ campoid: "troco", valor: "R$ 50,00" },
+			],
+			itens: [{ idproduto: "p1", quantidade: 1 }],
+		});
+		expect(valido.success).toBe(true);
+	});
 });

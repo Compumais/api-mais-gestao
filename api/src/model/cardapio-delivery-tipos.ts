@@ -5,7 +5,16 @@ export type CampoFinalizacaoTipo =
 	| "documento"
 	| "observacao"
 	| "texto"
+	| "numero"
 	| "select";
+
+export type CampoFinalizacaoMascara =
+	| "nenhuma"
+	| "cpf_cnpj"
+	| "telefone"
+	| "cep"
+	| "moeda"
+	| "inteiro";
 
 export type CampoFinalizacaoOperador = "igual" | "diferente" | "preenchido";
 
@@ -22,6 +31,7 @@ export type CampoFinalizacao = {
 	obrigatorio: number;
 	ordem: number;
 	opcoes?: string[];
+	mascara?: CampoFinalizacaoMascara | null;
 	condicao?: CampoFinalizacaoCondicao | null;
 };
 

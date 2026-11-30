@@ -9,12 +9,17 @@ const campoSchema = z.object({
 		"documento",
 		"observacao",
 		"texto",
+		"numero",
 		"select",
 	]),
 	rotulo: z.string().min(1, "Informe o rótulo").max(80),
 	obrigatorio: z.number().int().min(0).max(1),
 	ordem: z.number().int().min(0),
 	opcoes: z.array(z.string()).optional(),
+	mascara: z
+		.enum(["nenhuma", "cpf_cnpj", "telefone", "cep", "moeda", "inteiro"])
+		.nullable()
+		.optional(),
 	condicao: z
 		.object({
 			campoid: z.string(),

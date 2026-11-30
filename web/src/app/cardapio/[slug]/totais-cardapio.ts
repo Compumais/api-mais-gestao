@@ -76,3 +76,80 @@ export function corTextoContraste(corHex: string | null | undefined): string {
 	const luminancia = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 	return luminancia > 0.62 ? "#0a0a0a" : "#ffffff";
 }
+
+export function limparRespostasDeCamposOcultos(
+	campos: CampoFinalizacao[],
+	respostas: Record<string, string>,
+): Record<string, string> {
+	const proximo = { ...respostas };
+	let alterou = true;
+	let iteracoes = 0;
+
+	while (alterou && iteracoes < campos.length + 2) {
+		alterou = false;
+		iteracoes += 1;
+
+		for (const campo of campos) {
+			if (campoCheckoutVisivel(campo, campos, proximo)) continue;
+
+			if (proximo[campo.id]) {
+				delete proximo[campo.id];
+				alterou = true;
+			}
+			if (campo.tipo === "endereco") {
+				for (const chave of [
+					"endereco",
+					"numero",
+					"bairro",
+					"complemento",
+					"referencia",
+				]) {
+					if (proximo[chave]) {
+						delete proximo[chave];
+						alterou = true;
+					}
+				}
+			} else if (campo.tipo === "pagamento" && proximo.pagamento) {
+				delete proximo.pagamento;
+				alterou = true;
+			} else if (campo.tipo === "documento" && proximo.documento) {
+				delete proximo.documento;
+				alterou = true;
+			} else if (campo.tipo === "observacao" && proximo.observacao) {
+				delete proximo.observacao;
+				alterou = true;
+			}
+		}
+	}
+
+	return proximo;
+}
+
+function ehCampoTroco(campo: CampoFinalizacao): boolean {
+	const rotulo = campo.rotulo
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.toLowerCase();
+	const id = campo.id.toLowerCase();
+	return (
+		rotulo.includes("troco") ||
+		id.includes("troco") ||
+		campo.mascara === "moeda"
+	);
+}
+
+export function limparRespostasPosPedido(
+	campos: CampoFinalizacao[],
+	respostas: Record<string, string>,
+): Record<string, string> {
+	const proximo = { ...respostas };
+	delete proximo.observacao;
+
+	for (const campo of campos) {
+		if (campo.tipo === "observacao" || ehCampoTroco(campo)) {
+			delete proximo[campo.id];
+		}
+	}
+
+	return limparRespostasDeCamposOcultos(campos, proximo);
+}

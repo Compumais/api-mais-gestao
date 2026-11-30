@@ -59,9 +59,25 @@ const TIPOS_CAMPO = [
 	{ id: "endereco", label: "Endereço" },
 	{ id: "pagamento", label: "Forma de pagamento" },
 	{ id: "documento", label: "CPF/CNPJ" },
-	{ id: "observacao", label: "Observação" },
+	{ id: "observacao", label: "Observação (máx. 255 caracteres)" },
 	{ id: "texto", label: "Texto livre" },
+	{ id: "numero", label: "Número (ex: troco, mesa)" },
 	{ id: "select", label: "Lista de opções" },
+] as const;
+
+const MASCARAS_TEXTO = [
+	{ id: "nenhuma", label: "Sem máscara" },
+	{ id: "cpf_cnpj", label: "CPF / CNPJ" },
+	{ id: "telefone", label: "Telefone" },
+	{ id: "cep", label: "CEP" },
+	{ id: "moeda", label: "Valor em reais (R$)" },
+	{ id: "inteiro", label: "Número inteiro" },
+] as const;
+
+const MASCARAS_NUMERO = [
+	{ id: "nenhuma", label: "Número decimal" },
+	{ id: "moeda", label: "Valor em reais (R$)" },
+	{ id: "inteiro", label: "Número inteiro" },
 ] as const;
 
 const OPERADORES_CONDICAO = [
@@ -670,12 +686,25 @@ export function CardapioDeliveryForm({ inicial }: Props) {
 							/>
 							<Select
 								value={tipoAtual}
-								onValueChange={(value) =>
-									setValue(
-										`camposfinalizacao.${index}.tipo`,
-										value as CardapioDeliveryFormData["camposfinalizacao"][number]["tipo"],
-									)
-								}
+								onValueChange={(value) => {
+									const novoTipo =
+										value as CardapioDeliveryFormData["camposfinalizacao"][number]["tipo"];
+									setValue(`camposfinalizacao.${index}.tipo`, novoTipo);
+									if (novoTipo === "documento") {
+										setValue(`camposfinalizacao.${index}.mascara`, "cpf_cnpj");
+									} else if (novoTipo === "numero") {
+										const atualMascara = campoAtual?.mascara;
+										if (
+											atualMascara !== "moeda" &&
+											atualMascara !== "inteiro" &&
+											atualMascara !== "nenhuma"
+										) {
+											setValue(`camposfinalizacao.${index}.mascara`, "nenhuma");
+										}
+									} else if (novoTipo !== "texto") {
+										setValue(`camposfinalizacao.${index}.mascara`, null);
+									}
+								}}
 							>
 								<SelectTrigger>
 									<SelectValue />
@@ -747,6 +776,47 @@ export function CardapioDeliveryForm({ inicial }: Props) {
 										)
 									}
 								/>
+							) : null}
+
+							{tipoAtual === "texto" || tipoAtual === "numero" ? (
+								<div className="flex flex-wrap items-center gap-2 md:col-span-4">
+									<span className="text-xs font-medium text-muted-foreground">
+										Máscara de formatação:
+									</span>
+									<Select
+										value={campoAtual?.mascara ?? "nenhuma"}
+										onValueChange={(value) =>
+											setValue(
+												`camposfinalizacao.${index}.mascara`,
+												value as NonNullable<
+													CardapioDeliveryFormData["camposfinalizacao"][number]["mascara"]
+												>,
+											)
+										}
+									>
+										<SelectTrigger className="w-56">
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											{(tipoAtual === "numero"
+												? MASCARAS_NUMERO
+												: MASCARAS_TEXTO
+											).map((mascara) => (
+												<SelectItem key={mascara.id} value={mascara.id}>
+													{mascara.label}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</div>
+							) : tipoAtual === "documento" ? (
+								<p className="text-xs text-muted-foreground md:col-span-4">
+									Formatação automática de CPF/CNPJ aplicada no checkout.
+								</p>
+							) : tipoAtual === "observacao" ? (
+								<p className="text-xs text-muted-foreground md:col-span-4">
+									Limitado automaticamente a no máximo 255 caracteres.
+								</p>
 							) : null}
 
 							<div className="space-y-3 border-t pt-3 md:col-span-4">

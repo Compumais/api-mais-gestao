@@ -130,11 +130,30 @@ export async function criarPedidoCardapioPublicoService(
 		(a, b) => a.ordem - b.ordem,
 	);
 
+	const MAX_OBSERVACAO = 255;
+
 	for (const campo of campos) {
-		if (
-			!campoFinalizacaoVisivelEmCadeia(campo, campos, mapa) ||
-			Number(campo.obrigatorio) !== 1
-		) {
+		const visivel = campoFinalizacaoVisivelEmCadeia(campo, campos, mapa);
+		if (!visivel) {
+			continue;
+		}
+		const valor = (mapa[campo.id] ?? "").trim();
+		if (campo.tipo === "observacao" && valor.length > MAX_OBSERVACAO) {
+			return httpBadRequest(
+				`O campo ${campo.rotulo} deve ter no máximo ${MAX_OBSERVACAO} caracteres`,
+			);
+		}
+		if (campo.tipo === "numero" && valor) {
+			const normalizado = valor
+				.replace(/^R\$\s*/i, "")
+				.replace(/\./g, "")
+				.replace(",", ".")
+				.trim();
+			if (!/^\d+(\.\d+)?$/.test(normalizado)) {
+				return httpBadRequest(`Informe um número válido em ${campo.rotulo}`);
+			}
+		}
+		if (Number(campo.obrigatorio) !== 1) {
 			continue;
 		}
 		if (campo.tipo === "endereco") {
@@ -146,7 +165,7 @@ export async function criarPedidoCardapioPublicoService(
 			}
 			continue;
 		}
-		if (!(mapa[campo.id] ?? "").trim()) {
+		if (!valor) {
 			return httpBadRequest(`Preencha o campo ${campo.rotulo}`);
 		}
 	}
@@ -177,6 +196,11 @@ export async function criarPedidoCardapioPublicoService(
 	const documento = mapa.documento || valorCampo(mapa, "documento", campos);
 	const observacao =
 		mapa.observacao || valorCampo(mapa, "observacao", campos) || "";
+	if (observacao.length > MAX_OBSERVACAO) {
+		return httpBadRequest(
+			`Observação deve ter no máximo ${MAX_OBSERVACAO} caracteres`,
+		);
+	}
 	const idmeiopagamento =
 		mapa.pagamento || valorCampo(mapa, "pagamento", campos) || "";
 

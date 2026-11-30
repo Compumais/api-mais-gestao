@@ -33,6 +33,8 @@ import {
 import {
 	campoCheckoutVisivel,
 	corTextoContraste,
+	limparRespostasDeCamposOcultos,
+	limparRespostasPosPedido,
 	resolverTaxaEntregaLocal,
 } from "./totais-cardapio";
 
@@ -231,6 +233,20 @@ export function CardapioPublicoClient({ slug }: { slug: string }) {
 		abrirCheckout();
 	};
 
+	const atualizarRespostas = (
+		atualizador:
+			| Record<string, string>
+			| ((atual: Record<string, string>) => Record<string, string>),
+	) => {
+		setRespostas((atual) => {
+			const proximo =
+				typeof atualizador === "function" ? atualizador(atual) : atualizador;
+			return data
+				? limparRespostasDeCamposOcultos(data.camposfinalizacao, proximo)
+				: proximo;
+		});
+	};
+
 	const abrirCheckout = () => {
 		if (!data) return;
 		const padrao = data.habilitadelivery === 1 ? "delivery" : "retirada";
@@ -313,6 +329,9 @@ export function CardapioPublicoClient({ slug }: { slug: string }) {
 				pixCopiaCola: pedido.pixCopiaCola,
 				chavepix: pedido.chavepix,
 			});
+			setRespostas((atual) =>
+				limparRespostasPosPedido(data?.camposfinalizacao ?? [], atual),
+			);
 			setSacola([]);
 			setView("sucesso");
 		},
@@ -694,7 +713,7 @@ export function CardapioPublicoClient({ slug }: { slug: string }) {
 					onVoltar={() => setView("menu")}
 					onNome={setNome}
 					onTelefone={setTelefone}
-					onRespostas={setRespostas}
+					onRespostas={atualizarRespostas}
 					onRemover={(chave) =>
 						setSacola((atual) => atual.filter((linha) => linha.chave !== chave))
 					}
