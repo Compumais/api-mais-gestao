@@ -20,6 +20,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { formatDataCivilBrasilia } from "@/lib/date";
+import { calculadoraRtcService } from "@/services/calculadora-rtc.service";
 import {
 	custoProdutoService,
 	type EntradaHistoricoComposicao,
@@ -82,8 +83,15 @@ export function ModalHistoricoComposicao({
 		enabled: aberto && !!idproduto,
 	});
 
+	const { data: aceitesRtc } = useQuery({
+		queryKey: ["precificacao-rtc", idproduto],
+		queryFn: () => calculadoraRtcService.listarAceites(idproduto),
+		enabled: aberto && !!idproduto,
+	});
+
 	const paginacao = data?.paginacao;
 	const entradas = data?.data ?? [];
+	const consultas = aceitesRtc ?? [];
 
 	return (
 		<Sheet open={aberto} onOpenChange={onAbertoChange}>
@@ -156,6 +164,56 @@ export function ModalHistoricoComposicao({
 							</TableBody>
 						</Table>
 					)}
+					<section className="mt-6 space-y-2">
+						<h3 className="text-sm font-semibold">IBS/CBS aceito</h3>
+						{consultas.length === 0 ? (
+							<p className="text-sm text-muted-foreground">
+								Nenhum preço com IBS/CBS por fora foi aceito para este produto.
+							</p>
+						) : (
+							<Table>
+								<TableHeader>
+									<TableRow>
+										<TableHead>Aceite</TableHead>
+										<TableHead>Fato gerador</TableHead>
+										<TableHead className="text-right">Mercadoria</TableHead>
+										<TableHead className="text-right">IBS</TableHead>
+										<TableHead className="text-right">CBS</TableHead>
+										<TableHead className="text-right">Total</TableHead>
+									</TableRow>
+								</TableHeader>
+								<TableBody>
+									{consultas.map((consulta) => (
+										<TableRow key={consulta.id}>
+											<TableCell className="whitespace-nowrap">
+												{formatarData(consulta.criadoem)}
+												{consulta.simulado ? (
+													<Badge variant="outline" className="ml-2">
+														Simulado
+													</Badge>
+												) : null}
+											</TableCell>
+											<TableCell>
+												{formatarData(consulta.datafatogerador)}
+											</TableCell>
+											<TableCell className="text-right tabular-nums">
+												{formatarMoeda(consulta.precovenda)}
+											</TableCell>
+											<TableCell className="text-right tabular-nums">
+												{formatarMoeda(consulta.valoriibs)}
+											</TableCell>
+											<TableCell className="text-right tabular-nums">
+												{formatarMoeda(consulta.valorcbs)}
+											</TableCell>
+											<TableCell className="text-right tabular-nums">
+												{formatarMoeda(consulta.total)}
+											</TableCell>
+										</TableRow>
+									))}
+								</TableBody>
+							</Table>
+						)}
+					</section>
 				</div>
 
 				{paginacao && paginacao.totalPages > 1 ? (

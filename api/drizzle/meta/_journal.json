@@ -925,6 +925,13 @@
                         "when":  1796150246504,
                         "tag":  "0130_empresa_fiscal_simples_rtc",
                         "breakpoints":  true
+                    },
+                    {
+                        "idx":  131,
+                        "version":  "7",
+                        "when":  1796236800000,
+                        "tag":  "0131_precificacao_rtc",
+                        "breakpoints":  true
                     }
                 ]
 }

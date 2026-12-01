@@ -73,6 +73,7 @@ export * from "./tables/cotacao-compra-item.js";
 export * from "./tables/cotacao-compra-proposta.js";
 export * from "./tables/cotacao-compra-proposta-item.js";
 export * from "./tables/custo-produto.js";
+export * from "./tables/precificacao-rtc.js";
 export * from "./tables/dav.js";
 export * from "./tables/dav-item.js";
 export * from "./tables/dav-item-lote.js";

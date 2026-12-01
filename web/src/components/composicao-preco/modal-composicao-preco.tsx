@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Percent } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ConsultaPrecoRtc } from "@/components/composicao-preco/consulta-preco-rtc";
 import { ModalHistoricoComposicao } from "@/components/composicao-preco/modal-historico-composicao";
 import type {
 	BasePrecoComposicao,
@@ -707,6 +708,19 @@ export function ModalComposicaoPreco({
 								</div>
 							</section>
 						</div>
+						<ConsultaPrecoRtc
+							idproduto={idproduto}
+							precoSugerido={
+								precoVendaAtualNumero > 0
+									? precoVendaAtualNumero
+									: resultados.novoPreco
+							}
+							resetKey={resetKey}
+							onAceitar={async (precoMercadoria) => {
+								await onAplicar(precoMercadoria, estado);
+								onAbertoChange(false);
+							}}
+						/>
 					</div>
 
 					<DialogFooter className="flex-col gap-2 border-t px-6 py-4 sm:flex-row sm:justify-between">

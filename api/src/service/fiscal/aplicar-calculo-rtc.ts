@@ -137,15 +137,103 @@ export async function aplicarCalculoRtcNosItensNfe<T extends ItemPayloadNfe>(par
 	const crt = Number(params.crt ?? 3);
 	try {
 		if (crt === 1 || crt === 2 || crt === 4) {
-			return await calcularSimples(params.itens, params, crt);
+			return (await calcularSimples(params.itens, params, crt)).itens;
 		}
-		return await calcularRegimeRegular(params.itens, params);
+		return (await calcularRegimeRegular(params.itens, params)).itens;
 	} catch (erro) {
 		if (erro instanceof ErroCalculoRtc || erro instanceof ErroCalculadoraRtc) {
 			throw new ErroCalculoRtc(erro.message);
 		}
 		throw erro;
 	}
+}
+
+export type SimulacaoPrecoRtc = {
+	precoMercadoria: number;
+	baseCalculo: number;
+	aliquotaIbsUf: number;
+	aliquotaIbsMun: number;
+	aliquotaCbs: number;
+	valorIbsUf: number;
+	valorIbsMun: number;
+	valorIbs: number;
+	valorCbs: number;
+	total: number;
+	simulado: boolean;
+	dataFatoGerador: string;
+};
+
+function arredondarMoeda(valor: number): number {
+	return Number(valor.toFixed(2));
+}
+
+export async function simularPrecoMercadoriaRtc(params: {
+	crt?: number | null;
+	dhEmi?: string;
+	municipioIbge?: string | null;
+	uf?: string | null;
+	simples?: DadosSimplesRtc | null;
+	preco: number;
+	ncm?: string | null;
+	cst?: string | null;
+	cClassTrib?: string | null;
+	aliquotaIbs?: number | null;
+	aliquotaCbs?: number | null;
+	descricao?: string | null;
+}): Promise<SimulacaoPrecoRtc> {
+	const preco = arredondarMoeda(params.preco);
+	if (!(preco > 0)) {
+		throw new ErroCalculoRtc("Informe o preço da mercadoria maior que zero.");
+	}
+	const crt = Number(params.crt ?? 3);
+	const item: ItemComIbs = {
+		descricao: params.descricao ?? "Produto",
+		ncm: params.ncm ?? "",
+		quantidade: 1,
+		unidade: "UN",
+		valorUnitario: preco,
+		desconto: 0,
+		valorIcms: 0,
+		ibsCbs: {
+			cst: (params.cst ?? "").trim(),
+			cClassTrib: (params.cClassTrib ?? "").trim(),
+			...(params.aliquotaIbs != null ? { aliquotaIbs: params.aliquotaIbs } : {}),
+			...(params.aliquotaCbs != null ? { aliquotaCbs: params.aliquotaCbs } : {}),
+		},
+	};
+	const calculado =
+		crt === 1 || crt === 2 || crt === 4
+			? await calcularSimples(
+					[item],
+					{ dhEmi: params.dhEmi, tpDoc: "55", simples: params.simples },
+					crt,
+				)
+			: await calcularRegimeRegular([item], {
+					dhEmi: params.dhEmi,
+					municipioIbge: params.municipioIbge,
+					uf: params.uf,
+					tpDoc: "55",
+				});
+	const oficial = calculado.itens[0]?.ibsCbs?.valoresOficiais;
+	if (!oficial) {
+		throw new ErroCalculoRtc("A calculadora não devolveu os valores de IBS/CBS.");
+	}
+	const valorIbs = arredondarMoeda(oficial.vIBS);
+	const valorCbs = arredondarMoeda(oficial.vCBS);
+	return {
+		precoMercadoria: preco,
+		baseCalculo: arredondarMoeda(oficial.vBC),
+		aliquotaIbsUf: oficial.pIBSUF,
+		aliquotaIbsMun: oficial.pIBSMun,
+		aliquotaCbs: oficial.pCBS,
+		valorIbsUf: arredondarMoeda(oficial.vIBSUF),
+		valorIbsMun: arredondarMoeda(oficial.vIBSMun),
+		valorIbs,
+		valorCbs,
+		total: arredondarMoeda(preco + valorIbs + valorCbs),
+		simulado: calculado.estados[0] === "CALCULO_SIMULADO",
+		dataFatoGerador: dataFato(params.dhEmi),
+	};
 }
 
 async function calcularRegimeRegular<T extends ItemComIbs>(
@@ -156,7 +244,7 @@ async function calcularRegimeRegular<T extends ItemComIbs>(
 		uf?: string | null;
 		tpDoc: "55" | "65";
 	},
-): Promise<T[]> {
+): Promise<{ itens: T[]; estados: string[] }> {
 	const municipio = Number(String(params.municipioIbge ?? "").replace(/\D/g, ""));
 	const uf = (params.uf ?? "").trim().toUpperCase();
 	if (!Number.isInteger(municipio) || municipio <= 0 || uf.length !== 2) {
@@ -222,7 +310,8 @@ async function calcularRegimeRegular<T extends ItemComIbs>(
 		"regime regular",
 	);
 	const objetos = exigirObjetos(corpo, "Regime regular");
-	return itens.map((item, indice) => {
+	const estados: string[] = [];
+	const calculados = itens.map((item, indice) => {
 		const objeto = objetos[indice];
 		if (!objeto) {
 			throw new ErroCalculoRtc(`Regime regular não devolveu o item ${indice + 1}.`);
@@ -239,8 +328,10 @@ async function calcularRegimeRegular<T extends ItemComIbs>(
 				`${item.descricao || `item ${indice + 1}`}: resposta RTC sem grupo IBSCBS.`,
 			);
 		}
+		estados[indice] = objeto.estadoItem ?? "";
 		return { ...item, ibsCbs: mapeado };
 	});
+	return { itens: calculados, estados };
 }
 
 async function calcularSimples<T extends ItemComIbs>(
@@ -248,10 +339,10 @@ async function calcularSimples<T extends ItemComIbs>(
 	params: {
 		dhEmi?: string;
 		tpDoc: "55" | "65";
-		simples?: DadosSimplesRtc | null;
-	},
-	crt: number,
-): Promise<T[]> {
+	simples?: DadosSimplesRtc | null;
+},
+crt: number,
+): Promise<{ itens: T[]; estados: string[] }> {
 	const atividade = (params.simples?.cativsn ?? "").trim();
 	const pIbs = (params.simples?.pibssn ?? "").trim();
 	const pCbs = (params.simples?.pcbssn ?? "").trim();
@@ -294,7 +385,8 @@ async function calcularSimples<T extends ItemComIbs>(
 		"Simples Nacional",
 	);
 	const objetos = exigirObjetos(corpo, "Simples Nacional");
-	return itens.map((item, indice) => {
+	const estados: string[] = [];
+	const calculados = itens.map((item, indice) => {
 		const objeto = objetos[indice];
 		if (!objeto) {
 			throw new ErroCalculoRtc(`Simples Nacional não devolveu o item ${indice + 1}.`);
@@ -318,8 +410,10 @@ async function calcularSimples<T extends ItemComIbs>(
 				`${item.descricao || `item ${indice + 1}`}: a atividade do Simples não foi calculada para este documento.`,
 			);
 		}
+		estados[indice] = objeto.estadoItem ?? "";
 		return { ...item, ibsCbs: mapeado };
 	});
+	return { itens: calculados, estados };
 }
 
 async function calcularRegimeRegularServico(params: {
