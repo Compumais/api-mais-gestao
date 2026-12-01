@@ -62,3 +62,6 @@ storage/
 .agents/
 
 scratch/
+
+# Calculadoras oficiais da Receita Federal (clones locais)
+calculadoras-rtc/
