@@ -244,3 +244,85 @@ export function classificarConsultaSituacaoNfe(
 	}
 	return { situacao: "inalterada" };
 }
+
+export const PRAZO_CARTA_CORRECAO_NFE_MS = 30 * 24 * 60 * 60 * 1000;
+export const TAMANHO_MINIMO_CORRECAO_CCE = 15;
+export const TAMANHO_MAXIMO_CORRECAO_CCE = 1000;
+export const SEQUENCIA_MAXIMA_CCE = 20;
+
+export function normalizarTextoCartaCorrecao(correcao: string): string {
+	return correcao.trim().replace(/\s+/g, " ");
+}
+
+export function validarCartaCorrecaoNfe(
+	nota: NotaFiscalEventoNfe,
+	correcao: string,
+	sequencia = 1,
+	agora = new Date(),
+	opcoes?: { permitirForaDoPrazo?: boolean },
+): { ok: true } | { ok: false; mensagem: string } {
+	if (nota.tipoorigem !== 1) {
+		return {
+			ok: false,
+			mensagem: "Somente NF-e de saída podem receber Carta de Correção",
+		};
+	}
+
+	if (nota.status !== NFE_STATUS.AUTORIZADA) {
+		return {
+			ok: false,
+			mensagem: "Somente NF-e autorizadas podem receber Carta de Correção",
+		};
+	}
+
+	const chave = nota.chavenfe?.replace(/\D/g, "") ?? "";
+	if (chave.length !== 44) {
+		return { ok: false, mensagem: "NF-e sem chave de acesso válida" };
+	}
+
+	if (chave.slice(20, 22) !== "55") {
+		return {
+			ok: false,
+			mensagem: "Carta de Correção (CC-e) é permitida apenas para NF-e (modelo 55)",
+		};
+	}
+
+	const texto = normalizarTextoCartaCorrecao(correcao);
+	if (texto.length < TAMANHO_MINIMO_CORRECAO_CCE) {
+		return {
+			ok: false,
+			mensagem: `O texto da Carta de Correção deve ter no mínimo ${TAMANHO_MINIMO_CORRECAO_CCE} caracteres`,
+		};
+	}
+	if (texto.length > TAMANHO_MAXIMO_CORRECAO_CCE) {
+		return {
+			ok: false,
+			mensagem: `O texto da Carta de Correção deve ter no máximo ${TAMANHO_MAXIMO_CORRECAO_CCE} caracteres`,
+		};
+	}
+
+	if (
+		!Number.isInteger(sequencia) ||
+		sequencia < 1 ||
+		sequencia > SEQUENCIA_MAXIMA_CCE
+	) {
+		return {
+			ok: false,
+			mensagem: `A sequência da Carta de Correção deve estar entre 1 e ${SEQUENCIA_MAXIMA_CCE}`,
+		};
+	}
+
+	const dataRef = obterDataReferenciaAutorizacaoNfe(nota);
+	if (
+		!opcoes?.permitirForaDoPrazo &&
+		dataRef &&
+		agora.getTime() - dataRef.getTime() > PRAZO_CARTA_CORRECAO_NFE_MS
+	) {
+		return {
+			ok: false,
+			mensagem: "Prazo legal de 30 dias (720h) para Carta de Correção expirado",
+		};
+	}
+
+	return { ok: true };
+}

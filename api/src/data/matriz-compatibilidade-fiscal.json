@@ -1,0 +1,423 @@
+{
+	"versao": 1,
+	"cfopPrefixoPorIdDest": {
+		"1": "5",
+		"2": "6",
+		"3": "7"
+	},
+	"cfopsPermitidosNfce": [
+		"5101",
+		"5102",
+		"5103",
+		"5104",
+		"5115",
+		"5405",
+		"5656",
+		"5667",
+		"5933",
+		"5949"
+	],
+	"cstsPermitidosNaoContribuinte": ["00", "20", "40", "41", "60", "61"],
+	"csosnsPermitidosNaoContribuinte": ["102", "103", "300", "400", "500"],
+	"camposObrigatoriosPorCst": {
+		"02": [
+			{
+				"campo": "qBCMono",
+				"aliases": ["quantidadeBcMono"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Quantidade tributada monofásica (qBCMono)"
+			},
+			{
+				"campo": "adRemICMS",
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Alíquota ad rem do ICMS monofásico (adRemICMS)"
+			},
+			{
+				"campo": "vICMSMono",
+				"aliases": ["valorIcmsMono"],
+				"regra": "definido",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Valor do ICMS monofásico (vICMSMono)"
+			}
+		],
+		"10": [
+			{
+				"campo": "aliquotaIcms",
+				"aliases": ["pICMS"],
+				"regra": "definido",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Alíquota ICMS próprio (pICMS)"
+			},
+			{
+				"campo": "cest",
+				"regra": "cest_7_digitos",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "CEST de 7 dígitos"
+			},
+			{
+				"campo": "baseIcmsSt",
+				"aliases": ["vBCST"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Base de cálculo ICMS ST (vBCST)"
+			},
+			{
+				"campo": "aliquotaIcmsSt",
+				"aliases": ["pICMSST"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Alíquota ICMS ST (pICMSST)"
+			},
+			{
+				"campo": "valorIcmsSt",
+				"aliases": ["vICMSST"],
+				"regra": "definido",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Valor ICMS ST (vICMSST)"
+			}
+		],
+		"15": [
+			{
+				"campo": "qBCMono",
+				"aliases": ["quantidadeBcMono"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Quantidade tributada monofásica (qBCMono)"
+			},
+			{
+				"campo": "adRemICMS",
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Alíquota ad rem própria (adRemICMS)"
+			},
+			{
+				"campo": "vICMSMono",
+				"aliases": ["valorIcmsMono"],
+				"regra": "definido",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Valor ICMS monofásico próprio (vICMSMono)"
+			},
+			{
+				"campo": "qBCMonoReten",
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Quantidade sujeita a retenção (qBCMonoReten)"
+			},
+			{
+				"campo": "adRemICMSReten",
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Alíquota ad rem sujeita a retenção (adRemICMSReten)"
+			},
+			{
+				"campo": "valorIcmsMonoReten",
+				"aliases": ["vICMSMonoReten"],
+				"regra": "definido",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Valor ICMS monofásico sujeito a retenção (vICMSMonoReten)"
+			}
+		],
+		"20": [
+			{
+				"campo": "pRedBC",
+				"aliases": ["percentualReducaoBc", "percentualReducaoBcIcms"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Percentual de redução da BC (pRedBC)"
+			},
+			{
+				"campo": "aliquotaIcms",
+				"aliases": ["pICMS"],
+				"regra": "definido",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Alíquota ICMS próprio (pICMS)"
+			}
+		],
+		"30": [
+			{
+				"campo": "cest",
+				"regra": "cest_7_digitos",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "CEST de 7 dígitos"
+			},
+			{
+				"campo": "baseIcmsSt",
+				"aliases": ["vBCST"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Base de cálculo ICMS ST (vBCST)"
+			},
+			{
+				"campo": "aliquotaIcmsSt",
+				"aliases": ["pICMSST"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Alíquota ICMS ST (pICMSST)"
+			},
+			{
+				"campo": "valorIcmsSt",
+				"aliases": ["vICMSST"],
+				"regra": "definido",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Valor ICMS ST (vICMSST)"
+			}
+		],
+		"51": [
+			{
+				"campo": "pDif",
+				"aliases": ["percentualDiferimento"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Percentual de diferimento (pDif)"
+			}
+		],
+		"53": [
+			{
+				"campo": "qBCMonoDif",
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Quantidade monofásica diferida (qBCMonoDif)"
+			},
+			{
+				"campo": "adRemICMSDif",
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Alíquota ad rem diferida (adRemICMSDif)"
+			},
+			{
+				"campo": "vICMSMonoDif",
+				"aliases": ["valorIcmsMonoDif"],
+				"regra": "definido",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Valor ICMS monofásico diferido (vICMSMonoDif)"
+			}
+		],
+		"60": [
+			{
+				"campo": "cest",
+				"regra": "cest_7_digitos",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "CEST de 7 dígitos"
+			},
+			{
+				"campo": "vBCSTRet",
+				"aliases": ["baseIcmsStRet"],
+				"regra": "definido",
+				"severidade": "ATENCAO",
+				"descricao": "BC do ICMS ST retido anteriormente (vBCSTRet)"
+			},
+			{
+				"campo": "vICMSSTRet",
+				"aliases": ["valorIcmsStRet"],
+				"regra": "definido",
+				"severidade": "ATENCAO",
+				"descricao": "Valor do ICMS ST retido anteriormente (vICMSSTRet)"
+			}
+		],
+		"61": [
+			{
+				"campo": "qBCMonoRet",
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Quantidade tributada monofásica retida anteriormente (qBCMonoRet)"
+			},
+			{
+				"campo": "adRemICMSRet",
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Alíquota ad rem retida anteriormente (adRemICMSRet)"
+			},
+			{
+				"campo": "valorIcmsMonoRet",
+				"aliases": ["vICMSMonoRet"],
+				"regra": "definido",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Valor ICMS monofásico retido anteriormente (vICMSMonoRet)"
+			}
+		],
+		"70": [
+			{
+				"campo": "pRedBC",
+				"aliases": ["percentualReducaoBc", "percentualReducaoBcIcms"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Percentual de redução da BC (pRedBC)"
+			},
+			{
+				"campo": "aliquotaIcms",
+				"aliases": ["pICMS"],
+				"regra": "definido",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Alíquota ICMS próprio (pICMS)"
+			},
+			{
+				"campo": "cest",
+				"regra": "cest_7_digitos",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "CEST de 7 dígitos"
+			},
+			{
+				"campo": "baseIcmsSt",
+				"aliases": ["vBCST"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Base de cálculo ICMS ST (vBCST)"
+			},
+			{
+				"campo": "aliquotaIcmsSt",
+				"aliases": ["pICMSST"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Alíquota ICMS ST (pICMSST)"
+			},
+			{
+				"campo": "valorIcmsSt",
+				"aliases": ["vICMSST"],
+				"regra": "definido",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Valor ICMS ST (vICMSST)"
+			}
+		],
+		"90": []
+	},
+	"camposObrigatoriosPorCsosn": {
+		"101": [
+			{
+				"campo": "pCredSN",
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Alíquota aplicável de cálculo do crédito SN (pCredSN)"
+			},
+			{
+				"campo": "vCredICMSSN",
+				"regra": "definido",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Valor crédito do ICMS SN (vCredICMSSN)"
+			}
+		],
+		"201": [
+			{
+				"campo": "pCredSN",
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Alíquota aplicável de cálculo do crédito SN (pCredSN)"
+			},
+			{
+				"campo": "vCredICMSSN",
+				"regra": "definido",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Valor crédito do ICMS SN (vCredICMSSN)"
+			},
+			{
+				"campo": "cest",
+				"regra": "cest_7_digitos",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "CEST de 7 dígitos"
+			},
+			{
+				"campo": "baseIcmsSt",
+				"aliases": ["vBCST"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Base de cálculo ICMS ST (vBCST)"
+			},
+			{
+				"campo": "aliquotaIcmsSt",
+				"aliases": ["pICMSST"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Alíquota ICMS ST (pICMSST)"
+			},
+			{
+				"campo": "valorIcmsSt",
+				"aliases": ["vICMSST"],
+				"regra": "definido",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Valor ICMS ST (vICMSST)"
+			}
+		],
+		"202": [
+			{
+				"campo": "cest",
+				"regra": "cest_7_digitos",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "CEST de 7 dígitos"
+			},
+			{
+				"campo": "baseIcmsSt",
+				"aliases": ["vBCST"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Base de cálculo ICMS ST (vBCST)"
+			},
+			{
+				"campo": "aliquotaIcmsSt",
+				"aliases": ["pICMSST"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Alíquota ICMS ST (pICMSST)"
+			},
+			{
+				"campo": "valorIcmsSt",
+				"aliases": ["vICMSST"],
+				"regra": "definido",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Valor ICMS ST (vICMSST)"
+			}
+		],
+		"203": [
+			{
+				"campo": "cest",
+				"regra": "cest_7_digitos",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "CEST de 7 dígitos"
+			},
+			{
+				"campo": "baseIcmsSt",
+				"aliases": ["vBCST"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Base de cálculo ICMS ST (vBCST)"
+			},
+			{
+				"campo": "aliquotaIcmsSt",
+				"aliases": ["pICMSST"],
+				"regra": "positivo",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Alíquota ICMS ST (pICMSST)"
+			},
+			{
+				"campo": "valorIcmsSt",
+				"aliases": ["vICMSST"],
+				"regra": "definido",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "Valor ICMS ST (vICMSST)"
+			}
+		],
+		"500": [
+			{
+				"campo": "cest",
+				"regra": "cest_7_digitos",
+				"severidade": "INCONSISTENCIA",
+				"descricao": "CEST de 7 dígitos"
+			},
+			{
+				"campo": "vBCSTRet",
+				"aliases": ["baseIcmsStRet"],
+				"regra": "definido",
+				"severidade": "ATENCAO",
+				"descricao": "BC do ICMS ST retido anteriormente (vBCSTRet)"
+			},
+			{
+				"campo": "vICMSSTRet",
+				"aliases": ["valorIcmsStRet"],
+				"regra": "definido",
+				"severidade": "ATENCAO",
+				"descricao": "Valor do ICMS ST retido anteriormente (vICMSSTRet)"
+			}
+		],
+		"900": []
+	}
+}

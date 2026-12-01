@@ -33,10 +33,27 @@ export type ContextoMatchRegraFiscal = {
 	ncm?: string;
 	cest?: string;
 	crt?: number;
+	idDest?: number;
 	cfop?: string;
+	csosn?: string;
+	cst?: string;
 	consumidorFinal?: boolean;
 	contribuinteIcms?: boolean;
 };
+
+function normalizarDigitos(valor?: string): string {
+	return (valor ?? "").replace(/\D/g, "");
+}
+
+function normalizarCstRegra(valor?: string): string {
+	const digitos = normalizarDigitos(valor);
+	if (!digitos) return "";
+	if (digitos.length === 1) return digitos.padStart(2, "0");
+	if (digitos.length === 3 && digitos.startsWith("0")) {
+		return digitos.slice(-2);
+	}
+	return digitos;
+}
 
 function valorCondicaoIgual(
 	esperado: string | number | boolean | undefined,
@@ -44,7 +61,9 @@ function valorCondicaoIgual(
 ): boolean {
 	if (esperado == null) return true;
 	if (typeof esperado === "string") {
-		return esperado.trim().toUpperCase() === String(atual ?? "").trim().toUpperCase();
+		return (
+			esperado.trim().toUpperCase() === String(atual ?? "").trim().toUpperCase()
+		);
 	}
 	return esperado === atual;
 }
@@ -53,8 +72,6 @@ export function regraCasaComContexto(
 	condicoes: CondicoesRegraFiscal,
 	ctx: ContextoMatchRegraFiscal,
 ): boolean {
-	if (condicoes.escopo === "estrutural") return true;
-
 	if (!valorCondicaoIgual(condicoes.uf_emitente, ctx.ufEmitente)) return false;
 	if (!valorCondicaoIgual(condicoes.uf_destinatario, ctx.ufDestinatario)) {
 		return false;
@@ -62,16 +79,66 @@ export function regraCasaComContexto(
 	if (!valorCondicaoIgual(condicoes.ncm, ctx.ncm)) return false;
 	if (!valorCondicaoIgual(condicoes.cest, ctx.cest)) return false;
 	if (condicoes.crt != null && condicoes.crt !== ctx.crt) return false;
-	if (condicoes.regime_tributario === "SN" && ![1, 2, 4].includes(ctx.crt ?? 0)) {
+	if (
+		condicoes.regime_tributario === "SN" &&
+		![1, 2, 4].includes(ctx.crt ?? 0)
+	) {
 		return false;
 	}
 	if (condicoes.regime_tributario === "NORMAL" && ctx.crt !== 3) return false;
-	if (!valorCondicaoIgual(condicoes.cfop, ctx.cfop)) return false;
+	if (condicoes.id_dest != null && condicoes.id_dest !== ctx.idDest) {
+		return false;
+	}
 	if (
-		condicoes.cfop_prefixo &&
-		!(ctx.cfop ?? "").replace(/\D/g, "").startsWith(condicoes.cfop_prefixo)
+		condicoes.cfop &&
+		normalizarDigitos(condicoes.cfop) !== normalizarDigitos(ctx.cfop)
 	) {
 		return false;
+	}
+	if (
+		condicoes.cfop_prefixo &&
+		!normalizarDigitos(ctx.cfop).startsWith(condicoes.cfop_prefixo)
+	) {
+		return false;
+	}
+	if (condicoes.cfop_lista?.length) {
+		const cfopCtx = normalizarDigitos(ctx.cfop);
+		if (
+			!cfopCtx ||
+			!condicoes.cfop_lista.map(normalizarDigitos).includes(cfopCtx)
+		) {
+			return false;
+		}
+	}
+	if (condicoes.csosn) {
+		const csosnCtx = normalizarDigitos(ctx.csosn);
+		if (!csosnCtx || normalizarDigitos(condicoes.csosn) !== csosnCtx) {
+			return false;
+		}
+	}
+	if (condicoes.csosn_lista?.length) {
+		const csosnCtx = normalizarDigitos(ctx.csosn);
+		if (
+			!csosnCtx ||
+			!condicoes.csosn_lista.map(normalizarDigitos).includes(csosnCtx)
+		) {
+			return false;
+		}
+	}
+	if (condicoes.cst) {
+		const cstCtx = normalizarCstRegra(ctx.cst);
+		if (!cstCtx || normalizarCstRegra(condicoes.cst) !== cstCtx) {
+			return false;
+		}
+	}
+	if (condicoes.cst_lista?.length) {
+		const cstCtx = normalizarCstRegra(ctx.cst);
+		if (
+			!cstCtx ||
+			!condicoes.cst_lista.map(normalizarCstRegra).includes(cstCtx)
+		) {
+			return false;
+		}
 	}
 	if (
 		condicoes.consumidor_final != null &&

@@ -52,6 +52,12 @@ export type DadosProdutoNF = {
 	cstipientrada?: string | undefined;
 	cstipisaida?: string | undefined;
 	idenquadramentoipi?: string | undefined;
+	ultimaaliquotaicmsst?: string | undefined;
+	ultimovaloricmsst?: string | undefined;
+	ultimovaloricmssubstituto?: string | undefined;
+	ultimabasefcpst?: string | undefined;
+	ultimaaliquotafcpst?: string | undefined;
+	ultimovalorfcpst?: string | undefined;
 	observacoes?: string | null | undefined;
 };
 
@@ -189,6 +195,12 @@ export async function criarProdutoParaNf(
 			cstipientrada: dados.cstipientrada ?? null,
 			cstipisaida: dados.cstipisaida ?? null,
 			idenquadramentoipisaida: dados.idenquadramentoipi ?? null,
+			ultimaaliquotaicmsst: dados.ultimaaliquotaicmsst ?? null,
+			ultimovaloricmsst: dados.ultimovaloricmsst ?? null,
+			ultimovaloricmssubstituto: dados.ultimovaloricmssubstituto ?? null,
+			ultimabasefcpst: dados.ultimabasefcpst ?? null,
+			ultimaaliquotafcpst: dados.ultimaaliquotafcpst ?? null,
+			ultimovalorfcpst: dados.ultimovalorfcpst ?? null,
 			observacoes: dados.observacoes ?? null,
 			tipo: "P",
 			inativo: 0,
@@ -243,6 +255,12 @@ export function montarAtualizacaoProdutoNf(
 		cstipientrada: dados.cstipientrada ?? undefined,
 		cstipisaida: dados.cstipisaida ?? undefined,
 		idenquadramentoipisaida: dados.idenquadramentoipi ?? undefined,
+		ultimaaliquotaicmsst: dados.ultimaaliquotaicmsst ?? undefined,
+		ultimovaloricmsst: dados.ultimovaloricmsst ?? undefined,
+		ultimovaloricmssubstituto: dados.ultimovaloricmssubstituto ?? undefined,
+		ultimabasefcpst: dados.ultimabasefcpst ?? undefined,
+		ultimaaliquotafcpst: dados.ultimaaliquotafcpst ?? undefined,
+		ultimovalorfcpst: dados.ultimovalorfcpst ?? undefined,
 	};
 }
 

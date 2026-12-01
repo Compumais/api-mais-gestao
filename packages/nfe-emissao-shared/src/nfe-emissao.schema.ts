@@ -62,6 +62,10 @@ export const itemNfeSchema = z.object({
 	aliquotaCofins: z.number().optional(),
 	baseIcms: z.number().min(0).optional(),
 	aliquotaIcms: z.number().optional(),
+	pRedBC: z.number().min(0).max(100).optional(),
+	percentualReducaoBc: z.number().min(0).max(100).optional(),
+	pDif: z.number().min(0).max(100).optional(),
+	percentualDiferimento: z.number().min(0).max(100).optional(),
 	aliquotaIcmsProprioSt: z.number().min(0).optional(),
 	valorIcms: z.number().min(0).optional(),
 	valorIpi: z.number().min(0).optional(),
@@ -69,19 +73,85 @@ export const itemNfeSchema = z.object({
 	baseIcmsSt: z.number().min(0).optional(),
 	valorIcmsSt: z.number().min(0).optional(),
 	percentualMvaSt: z.number().min(0).optional(),
+	percentualReducaoBcSt: z.number().min(0).max(100).optional(),
 	aliquotaIcmsSt: z.number().min(0).optional(),
 	aliquotaFcpSt: z.number().min(0).optional(),
 	valorFcpSt: z.number().min(0).optional(),
+	baseIcmsStRet: z.number().min(0).optional(),
+	vBCSTRet: z.number().min(0).optional(),
+	percentualSt: z.number().min(0).optional(),
+	pST: z.number().min(0).optional(),
+	valorIcmsSubstituto: z.number().min(0).optional(),
+	vICMSSubstituto: z.number().min(0).optional(),
+	valorIcmsStRet: z.number().min(0).optional(),
+	vICMSSTRet: z.number().min(0).optional(),
+	baseFcpStRet: z.number().min(0).optional(),
+	aliquotaFcpStRet: z.number().min(0).optional(),
 	valorFcpStRet: z.number().min(0).optional(),
 	valorIcmsDesonerado: z.number().min(0).optional(),
+	motDesICMS: z.number().int().min(1).max(99).optional(),
+	indDeduzDeson: z.union([z.literal(0), z.literal(1)]).optional(),
+	valorIcmsMono: z.number().min(0).optional(),
 	valorIcmsMonoRet: z.number().min(0).optional(),
 	valorIcmsMonoReten: z.number().min(0).optional(),
+	icmsUfDest: z
+		.object({
+			vBCUFDest: z.number().min(0),
+			vBCFCPUFDest: z.number().min(0).optional(),
+			pFCPUFDest: z.number().min(0).max(100).optional(),
+			pICMSUFDest: z.number().min(0).max(100),
+			pICMSInter: z.number().min(0).max(100),
+			pICMSInterPart: z.number().min(0).max(100).optional(),
+			vFCPUFDest: z.number().min(0).optional(),
+			vICMSUFDest: z.number().min(0).optional(),
+			vICMSUFRemet: z.number().min(0).optional(),
+		})
+		.optional(),
 	ibsCbs: z
 		.object({
 			cst: z.string().min(1).max(3),
 			cClassTrib: z.string().min(1).max(6),
 			aliquotaIbs: z.number().min(0).optional(),
+			aliquotaIbsUf: z.number().min(0).optional(),
+			aliquotaIbsMun: z.number().min(0).optional(),
 			aliquotaCbs: z.number().min(0).optional(),
+			gRed: z
+				.object({
+					pRedAliqIbsUf: z.number().min(0).max(100).optional(),
+					pRedAliqIbsMun: z.number().min(0).max(100).optional(),
+					pRedAliqCbs: z.number().min(0).max(100).optional(),
+				})
+				.optional(),
+			gDif: z
+				.object({
+					pDifIbsUf: z.number().min(0).max(100).optional(),
+					pDifIbsMun: z.number().min(0).max(100).optional(),
+					pDifCbs: z.number().min(0).max(100).optional(),
+				})
+				.optional(),
+			gCredPres: z
+				.object({
+					cCredPres: z.string().min(1).max(10).optional(),
+					pCredPresIbs: z.number().min(0).max(100).optional(),
+					pCredPresCbs: z.number().min(0).max(100).optional(),
+				})
+				.optional(),
+			gTribRegular: z
+				.object({
+					cstReg: z.string().min(1).max(3),
+					cClassTribReg: z.string().min(1).max(6),
+					pAliqEfetRegIbsUf: z.number().min(0).optional(),
+					pAliqEfetRegIbsMun: z.number().min(0).optional(),
+					pAliqEfetRegCbs: z.number().min(0).optional(),
+				})
+				.optional(),
+			gIBSCBSMono: z
+				.object({
+					qBCMono: z.number().min(0),
+					adRemIBS: z.number().min(0),
+					adRemCBS: z.number().min(0),
+				})
+				.optional(),
 		})
 		.optional(),
 	controlaLote: z.boolean().optional(),
@@ -130,7 +200,36 @@ export const pagamentoNfeSchema = z.object({
 });
 
 export const transporteNfeSchema = z.object({
-	modFrete: z.number().optional(),
+	modFrete: z.number().int().min(0).max(9).optional(),
+	transportadora: z
+		.object({
+			cnpjcpf: z.string().max(18).optional(),
+			razaosocial: z.string().max(60).optional(),
+			ie: z.string().max(14).optional(),
+			endereco: z.string().max(60).optional(),
+			municipio: z.string().max(60).optional(),
+			uf: z.string().length(2).optional(),
+		})
+		.optional(),
+	veiculo: z
+		.object({
+			placa: z.string().min(7).max(8),
+			uf: z.string().length(2),
+			rntc: z.string().max(20).optional(),
+		})
+		.optional(),
+	volumes: z
+		.array(
+			z.object({
+				qVol: z.coerce.number().int().positive().optional(),
+				esp: z.string().max(60).optional(),
+				marca: z.string().max(60).optional(),
+				nVol: z.string().max(60).optional(),
+				pesoL: z.coerce.number().min(0).optional(),
+				pesoB: z.coerce.number().min(0).optional(),
+			}),
+		)
+		.optional(),
 });
 
 export const enderecoEntregaNfeSchema = z.object({

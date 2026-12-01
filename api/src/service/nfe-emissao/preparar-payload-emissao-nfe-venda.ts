@@ -55,9 +55,16 @@ import {
 	httpOk,
 	httpProibido,
 } from "@/util/http-util.js";
+import {
+	type ConciliacaoPersistidaNfe,
+	type IdentidadeEmissaoNfe,
+	lerConciliacaoNfePersistida,
+	resolverIdentidadeEmissaoNfe,
+} from "@/util/identidade-emissao-nfe.js";
+import { obterCodigoUfIbge } from "@/util/montar-config-sped-nfe.js";
 import { montarObservacaoRemessaFeiraNfe } from "@/util/montar-observacao-remessa-feira-nfe.js";
 import { montarObservacoesLegaisNfe } from "@/util/montar-observacoes-legais-nfe.js";
-import { NFE_STATUS } from "@/util/nfe-status.js";
+import { NFE_STATUS, statusEhCancelada } from "@/util/nfe-status.js";
 import {
 	normalizarIeParaNfe,
 	resolverIndIeDestNfe,
@@ -154,6 +161,9 @@ export type PayloadEmissaoNfeVendaPreparado = {
 	ambiente: number;
 	destinatario?: DestinatarioPayloadNfe;
 	identidade?: string;
+	identidadeNfe: IdentidadeEmissaoNfe;
+	emissaoSalvaReemissao?: ReturnType<typeof extrairDadosEmissaoNfeSalvos>;
+	conciliacaoAnterior?: ConciliacaoPersistidaNfe;
 	itensNormalizados: ItemPayloadNfe[];
 	transporteAjustado?: TransportePayloadNfe;
 	localEntrega?: LocalEntregaPayloadNfe;
@@ -249,12 +259,69 @@ function anexarAvisoPreview(infoAdic?: string): string {
 	return `${aviso}\n${atual}`.slice(0, 2000);
 }
 
-async function resolverNumeracaoEmissao({
+type NotaExistenteReemissao = NonNullable<
+	Awaited<ReturnType<typeof buscarNotaFiscalPorId>>
+>;
+type SerieNfeSelecionada = NonNullable<
+	Awaited<ReturnType<typeof carregarContextoEmissaoNfe>>["seriePadrao"]
+>;
+
+type PreRequisitosNumeracaoValidados =
+	| {
+			tipo: "nova";
+			serieParaUsar: SerieNfeSelecionada;
+			reemissao: false;
+	  }
+	| {
+			tipo: "rascunho";
+			notaExistente: NotaExistenteReemissao;
+			serieParaUsar: SerieNfeSelecionada;
+			reemissao: true;
+	  }
+	| {
+			tipo: "reemissao_existente";
+			notaExistente: NotaExistenteReemissao;
+			numeroNf: number;
+			serie: string;
+			idserie: string;
+			reemissao: true;
+	  };
+
+async function selecionarSerieParaEmissao({
+	idserienfe,
+	seriePadrao,
+	idserieFallback,
+}: {
+	idserienfe?: string;
+	seriePadrao: Awaited<
+		ReturnType<typeof carregarContextoEmissaoNfe>
+	>["seriePadrao"];
+	idserieFallback?: string | null;
+}): Promise<SerieNfeSelecionada | undefined> {
+	let serieParaUsar = seriePadrao;
+	if (idserienfe) {
+		const serieBuscada = await buscarNfeSeriePorId(idserienfe);
+		if (
+			serieBuscada &&
+			(!seriePadrao || serieBuscada.ambiente === seriePadrao.ambiente)
+		) {
+			serieParaUsar = serieBuscada;
+		}
+	}
+	if (!serieParaUsar && idserieFallback) {
+		const serieSalva = await buscarNfeSeriePorId(idserieFallback);
+		if (serieSalva) {
+			serieParaUsar = serieSalva;
+		}
+	}
+	return serieParaUsar ?? undefined;
+}
+
+async function validarPreRequisitosNumeracaoSemReservar({
 	idempresa,
 	idnotafiscal,
 	idserienfe,
 	seriePadrao,
-	modo,
 }: {
 	idempresa: string;
 	idnotafiscal?: string;
@@ -262,8 +329,7 @@ async function resolverNumeracaoEmissao({
 	seriePadrao: Awaited<
 		ReturnType<typeof carregarContextoEmissaoNfe>
 	>["seriePadrao"];
-	modo: "emitir" | "preview";
-}): Promise<HttpResponse<NumeracaoEmissaoPreparada>> {
+}): Promise<HttpResponse<PreRequisitosNumeracaoValidados>> {
 	if (idnotafiscal) {
 		const notaExistente = await buscarNotaFiscalPorId(idnotafiscal);
 		if (!notaExistente) {
@@ -278,47 +344,39 @@ async function resolverNumeracaoEmissao({
 		if (notaExistente.status === NFE_STATUS.AUTORIZADA) {
 			return httpBadRequest("NF-e já autorizada não pode ser reemitida");
 		}
+		if (statusEhCancelada(notaExistente.status)) {
+			return httpBadRequest("NF-e cancelada não pode ser reemitida");
+		}
+		if (notaExistente.codigostatusprotocolonfe === 206) {
+			return httpBadRequest(
+				"NF-e com numeração inutilizada ou encerrada na SEFAZ (cStat 206) não pode ser reemitida",
+			);
+		}
+		if (
+			notaExistente.status === NFE_STATUS.DENEGADA ||
+			notaExistente.status === NFE_STATUS.INUTILIZADA ||
+			notaExistente.status === NFE_STATUS.CONFLITO
+		) {
+			return httpBadRequest(
+				"NF-e denegada, inutilizada ou em conflito não pode ser reemitida",
+			);
+		}
 
 		if (notaExistente.status === STATUS_RASCUNHO_IMPORTACAO) {
-			let serieParaUsar = seriePadrao;
-			if (idserienfe) {
-				const serieBuscada = await buscarNfeSeriePorId(idserienfe);
-				if (
-					serieBuscada &&
-					(!seriePadrao || serieBuscada.ambiente === seriePadrao.ambiente)
-				) {
-					serieParaUsar = serieBuscada;
-				}
-			}
-			if (!serieParaUsar && notaExistente.idserie) {
-				const serieSalva = await buscarNfeSeriePorId(notaExistente.idserie);
-				if (serieSalva) serieParaUsar = serieSalva;
-			}
+			const serieParaUsar = await selecionarSerieParaEmissao({
+				idserienfe,
+				seriePadrao,
+				idserieFallback: notaExistente.idserie,
+			});
 
 			if (!serieParaUsar) {
 				return httpBadRequest("Selecione a série NF-e para emitir o rascunho");
 			}
 
-			if (modo === "preview") {
-				return httpOk({
-					numeroNf: serieParaUsar.numeroproximo,
-					serie: serieParaUsar.serie,
-					idserie: serieParaUsar.id,
-					idnotafiscal: notaExistente.id,
-					reemissao: true,
-				});
-			}
-
-			const reserva = await reservarProximoNumeroSerie(serieParaUsar.id);
-			if (!reserva) {
-				return httpBadRequest("Não foi possível reservar numeração da série");
-			}
-
 			return httpOk({
-				numeroNf: reserva.numeroReservado,
-				serie: reserva.serie,
-				idserie: serieParaUsar.id,
-				idnotafiscal: notaExistente.id,
+				tipo: "rascunho",
+				notaExistente,
+				serieParaUsar,
 				reemissao: true,
 			});
 		}
@@ -356,36 +414,63 @@ async function resolverNumeracaoEmissao({
 		}
 
 		return httpOk({
+			tipo: "reemissao_existente",
+			notaExistente,
 			numeroNf,
 			serie: notaExistente.serie,
 			idserie,
-			idnotafiscal: notaExistente.id,
 			reemissao: true,
 		});
 	}
 
-	let serieParaUsar = seriePadrao;
-	if (idserienfe) {
-		const serieBuscada = await buscarNfeSeriePorId(idserienfe);
-		if (
-			serieBuscada &&
-			(!seriePadrao || serieBuscada.ambiente === seriePadrao.ambiente)
-		) {
-			serieParaUsar = serieBuscada;
-		}
-	}
+	const serieParaUsar = await selecionarSerieParaEmissao({
+		idserienfe,
+		seriePadrao,
+	});
 
 	if (!serieParaUsar) {
 		return httpBadRequest("Nenhuma série NF-e disponível");
 	}
+
+	return httpOk({
+		tipo: "nova",
+		serieParaUsar,
+		reemissao: false,
+	});
+}
+
+async function resolverNumeracaoEmissao({
+	preRequisitos,
+	idnotafiscalPreGerado,
+	modo,
+}: {
+	preRequisitos: PreRequisitosNumeracaoValidados;
+	idnotafiscalPreGerado: string;
+	modo: "emitir" | "preview";
+}): Promise<HttpResponse<NumeracaoEmissaoPreparada>> {
+	if (preRequisitos.tipo === "reemissao_existente") {
+		return httpOk({
+			numeroNf: preRequisitos.numeroNf,
+			serie: preRequisitos.serie,
+			idserie: preRequisitos.idserie,
+			idnotafiscal: preRequisitos.notaExistente.id,
+			reemissao: true,
+		});
+	}
+
+	const { serieParaUsar } = preRequisitos;
+	const idnotafiscalDestino =
+		preRequisitos.tipo === "rascunho"
+			? preRequisitos.notaExistente.id
+			: idnotafiscalPreGerado;
 
 	if (modo === "preview") {
 		return httpOk({
 			numeroNf: serieParaUsar.numeroproximo,
 			serie: serieParaUsar.serie,
 			idserie: serieParaUsar.id,
-			idnotafiscal: "00000000-0000-0000-0000-000000000000",
-			reemissao: false,
+			idnotafiscal: idnotafiscalDestino,
+			reemissao: preRequisitos.reemissao,
 		});
 	}
 
@@ -398,8 +483,8 @@ async function resolverNumeracaoEmissao({
 		numeroNf: reserva.numeroReservado,
 		serie: reserva.serie,
 		idserie: serieParaUsar.id,
-		idnotafiscal: uuidv4(),
-		reemissao: false,
+		idnotafiscal: idnotafiscalDestino,
+		reemissao: preRequisitos.reemissao,
 	});
 }
 
@@ -473,25 +558,32 @@ export async function prepararPayloadEmissaoNfeVenda(
 	}
 	const ambiente = nfeConfiguracao.ambiente;
 
-	const numeracao = await resolverNumeracaoEmissao({
+	const preReqNumeracao = await validarPreRequisitosNumeracaoSemReservar({
 		idempresa,
 		idnotafiscal: idnotafiscalReemissao,
 		idserienfe,
 		seriePadrao: contexto.seriePadrao,
-		modo: opcoes.modo,
 	});
 
-	if (!numeracao.success || !numeracao.body) {
+	if (!preReqNumeracao.success || !preReqNumeracao.body) {
 		return {
 			success: false,
-			status: numeracao.status,
+			status: preReqNumeracao.status,
 			error:
-				numeracao.success === false ? numeracao.error : "Falha na numeração",
-			code: numeracao.success === false ? numeracao.code : "NUMERACAO",
+				preReqNumeracao.success === false
+					? preReqNumeracao.error
+					: "Falha na numeração",
+			code:
+				preReqNumeracao.success === false
+					? preReqNumeracao.code
+					: "NUMERACAO",
 		};
 	}
 
-	const { numeroNf, serie, idserie, idnotafiscal, reemissao } = numeracao.body;
+	const notaExistente =
+		preReqNumeracao.body.tipo === "nova"
+			? undefined
+			: preReqNumeracao.body.notaExistente;
 
 	let idplanocontasResolvido = idplanocontas;
 	let idcondicaopagtoResolvido = idcondicaopagto;
@@ -504,20 +596,18 @@ export async function prepararPayloadEmissaoNfeVenda(
 	let iddavsResolvidos = iddavs;
 	let codigosPedidosResolvidos = codigosPedidos;
 
-	let emissaoSalvaReemissao:
-		| ReturnType<typeof extrairDadosEmissaoNfeSalvos>
-		| undefined;
+	const emissaoSalvaReemissao = notaExistente
+		? extrairDadosEmissaoNfeSalvos(notaExistente.dadosimportacao)
+		: undefined;
+	const conciliacaoAnterior = notaExistente
+		? lerConciliacaoNfePersistida(notaExistente.dadosimportacao)
+		: undefined;
 
-	if (reemissao && idnotafiscalReemissao) {
-		const notaReemissao = await buscarNotaFiscalPorId(idnotafiscalReemissao);
-		emissaoSalvaReemissao = notaReemissao
-			? extrairDadosEmissaoNfeSalvos(notaReemissao.dadosimportacao)
-			: undefined;
-
-		idplanocontasResolvido ??= notaReemissao?.idplanocontas ?? undefined;
-		idcondicaopagtoResolvido ??= notaReemissao?.idcondicaopagto ?? undefined;
-		idlocalestoqueResolvido ??= notaReemissao?.idlocalestoque ?? undefined;
-		idtipodocumentoResolvido ??= notaReemissao?.idtipodocumento ?? undefined;
+	if (notaExistente) {
+		idplanocontasResolvido ??= notaExistente.idplanocontas ?? undefined;
+		idcondicaopagtoResolvido ??= notaExistente.idcondicaopagto ?? undefined;
+		idlocalestoqueResolvido ??= notaExistente.idlocalestoque ?? undefined;
+		idtipodocumentoResolvido ??= notaExistente.idtipodocumento ?? undefined;
 		formasPagamentoResolvidas ??= emissaoSalvaReemissao?.formasPagamento;
 		gerarFinanceiroResolvido ??= emissaoSalvaReemissao?.gerarFinanceiro;
 		gerarEstoqueResolvido ??= emissaoSalvaReemissao?.gerarEstoque;
@@ -610,17 +700,16 @@ export async function prepararPayloadEmissaoNfeVenda(
 		}
 
 		documentoReferenciado = resolvido.body ?? undefined;
-	} else if (idnotafiscalReemissao) {
-		const notaExistenteRef = await buscarNotaFiscalPorId(idnotafiscalReemissao);
+	} else if (notaExistente) {
 		const chavePersistida =
-			notaExistenteRef?.chavedocumentoreferenciado?.replace(/\D/g, "");
+			notaExistente.chavedocumentoreferenciado?.replace(/\D/g, "");
 		if (chavePersistida?.length === 44) {
 			documentoReferenciado = {
 				chave: chavePersistida,
-				modelo: notaExistenteRef?.modelodocumentoreferenciado ?? "55",
-				serie: notaExistenteRef?.seriedocumentoreferenciado ?? undefined,
-				numero: notaExistenteRef?.numerodocumentoreferenciado ?? undefined,
-				dataEmissao: notaExistenteRef?.datadocumentoreferenciado ?? undefined,
+				modelo: notaExistente.modelodocumentoreferenciado ?? "55",
+				serie: notaExistente.seriedocumentoreferenciado ?? undefined,
+				numero: notaExistente.numerodocumentoreferenciado ?? undefined,
+				dataEmissao: notaExistente.datadocumentoreferenciado ?? undefined,
 			};
 		}
 	}
@@ -638,111 +727,6 @@ export async function prepararPayloadEmissaoNfeVenda(
 		requerReferencia && tipoDevolucao
 			? resolverTpNfDevolucao(tipoDevolucao)
 			: 1;
-
-	const crt = empresaFiscal.crt ?? 3;
-	const { itens: itensTributados, pendencias: pendenciasTributacao } =
-		await aplicarTributacaoItensEmissaoNfe({
-			crt,
-			itens,
-			totais: totais ?? {},
-		});
-
-	if (pendenciasTributacao.length > 0) {
-		return httpBadRequest(pendenciasTributacao.join("; "));
-	}
-
-	const pendenciasCest = validarCestItensEmissaoNfe(itensTributados);
-	if (pendenciasCest.length > 0) {
-		return httpBadRequest(pendenciasCest.join("; "));
-	}
-
-	const { itens: itensComRastros, pendencias: pendenciasLote } =
-		await completarRastrosItensEmissao({
-			idempresa,
-			itens: itensTributados,
-		});
-	if (pendenciasLote.length > 0) {
-		return httpBadRequest(pendenciasLote.join("; "));
-	}
-
-	const grupoCombustivel = aplicarGrupoCombustivelItens(
-		itensComRastros,
-		(destinatario?.estado ?? empresaFiscal.uf ?? "").trim(),
-	);
-	if (grupoCombustivel.pendencias.length > 0) {
-		return httpBadRequest(grupoCombustivel.pendencias.join("; "));
-	}
-	const itensEmissao = grupoCombustivel.itens;
-
-	const vProd = itens.reduce(
-		(acc, item) => acc + item.quantidade * item.valorUnitario,
-		0,
-	);
-	const vFrete = totais?.frete ?? 0;
-	const totaisFiscais = calcularTotaisFiscaisEmissaoNfe(
-		crt,
-		itensComRastros,
-		totais ?? {},
-	);
-	const vDesc = totaisFiscais.desconto;
-
-	let pagamentoResolvido = pagamento;
-	if (
-		(!pagamento?.formas || pagamento.formas.length === 0) &&
-		idtipodocumentoResolvido
-	) {
-		const tipoDoc = await buscarTipoDocumentoFinanceiroPorId(
-			idtipodocumentoResolvido,
-		);
-		if (tipoDoc?.formapagamentonfe) {
-			pagamentoResolvido = {
-				formas: [
-					{
-						tPag: tipoDoc.formapagamentonfe,
-						vPag: totaisFiscais.totalNota,
-						indPag: tipoDoc.aprazo === 1 ? 1 : 0,
-					},
-				],
-			};
-		}
-	}
-
-	const pagamentoNormalizado = normalizarPagamentoEmissaoNfe(
-		pagamentoResolvido,
-		{
-			finNFe,
-			valorNota: totaisFiscais.totalNota,
-		},
-	);
-
-	const cobrancaResolvida = await resolverCobrancaEmissaoNfe({
-		valorNota: totaisFiscais.totalNota,
-		dataFaturamento,
-		diasPagamento,
-		idcondicaopagto: idcondicaopagtoResolvido,
-		idtipodocumento: idtipodocumentoResolvido,
-		nFat: String(numeroNf),
-		gerarCobranca: finNFe !== 4 && gerarFinanceiroResolvido !== false,
-	});
-
-	const permiteInterestadualMesmaUf =
-		await possuiCfopInterestadualDestinatarioMesmaUf(
-			idempresa,
-			itensEmissao,
-		);
-
-	const erroLocalEntrega = validarLocalEntregaCfopInterestadual({
-		ufEmitente: empresaFiscal.uf,
-		ufDestinatario: destinatario?.estado,
-		localEntrega,
-		possuiCfopInterestadual: itensEmissao.some((item) =>
-			item.cfop.replace(/\D/g, "").startsWith("6"),
-		),
-		possuiCfopInterestadualDestinatarioMesmaUf: permiteInterestadualMesmaUf,
-	});
-	if (erroLocalEntrega) {
-		return httpBadRequest(erroLocalEntrega);
-	}
 
 	const localEntregaNormalizado = localEntrega
 		? {
@@ -801,6 +785,129 @@ export async function prepararPayloadEmissaoNfeVenda(
 		idDest: idDestInformado,
 	});
 
+	const crt = empresaFiscal.crt ?? 3;
+	const paramsTributacao = {
+		crt,
+		itens,
+		totais: totais ?? {},
+		contexto: {
+			ufEmitente: empresaFiscal.uf ?? undefined,
+			ufDestinatario: destinatario?.estado,
+			idDest: ideEmissao.idDest,
+			crt,
+			indFinal: ideEmissao.indFinal,
+			indIEDest: destinatario?.indIEDest,
+		},
+	};
+	const { itens: itensTributados, pendencias: pendenciasTributacao } =
+		await aplicarTributacaoItensEmissaoNfe(paramsTributacao);
+
+	if (pendenciasTributacao.length > 0) {
+		return httpBadRequest(pendenciasTributacao.join("; "));
+	}
+
+	const pendenciasCest = validarCestItensEmissaoNfe(itensTributados);
+	if (pendenciasCest.length > 0) {
+		return httpBadRequest(pendenciasCest.join("; "));
+	}
+
+	const { itens: itensComRastros, pendencias: pendenciasLote } =
+		await completarRastrosItensEmissao({
+			idempresa,
+			itens: itensTributados,
+		});
+	if (pendenciasLote.length > 0) {
+		return httpBadRequest(pendenciasLote.join("; "));
+	}
+
+	const grupoCombustivel = aplicarGrupoCombustivelItens(
+		itensComRastros,
+		(destinatario?.estado ?? empresaFiscal.uf ?? "").trim(),
+	);
+	if (grupoCombustivel.pendencias.length > 0) {
+		return httpBadRequest(grupoCombustivel.pendencias.join("; "));
+	}
+	const itensEmissao = grupoCombustivel.itens;
+
+	const permiteInterestadualMesmaUf =
+		await possuiCfopInterestadualDestinatarioMesmaUf(
+			idempresa,
+			itensEmissao,
+		);
+
+	const erroLocalEntrega = validarLocalEntregaCfopInterestadual({
+		ufEmitente: empresaFiscal.uf,
+		ufDestinatario: destinatario?.estado,
+		localEntrega,
+		possuiCfopInterestadual: itensEmissao.some((item) =>
+			item.cfop.replace(/\D/g, "").startsWith("6"),
+		),
+		possuiCfopInterestadualDestinatarioMesmaUf: permiteInterestadualMesmaUf,
+	});
+	if (erroLocalEntrega) {
+		return httpBadRequest(erroLocalEntrega);
+	}
+
+	const vProd = itens.reduce(
+		(acc, item) => acc + item.quantidade * item.valorUnitario,
+		0,
+	);
+	const vFrete = totais?.frete ?? 0;
+	const totaisFiscais = calcularTotaisFiscaisEmissaoNfe(
+		crt,
+		itensComRastros,
+		totais ?? {},
+	);
+	const vDesc = totaisFiscais.desconto;
+
+	let pagamentoResolvido: PagamentoPayloadNfe | undefined =
+		pagamento?.formas && pagamento.formas.length > 0
+			? pagamento
+			: emissaoSalvaReemissao?.pagamento?.formas &&
+				  emissaoSalvaReemissao.pagamento.formas.length > 0
+				? emissaoSalvaReemissao.pagamento
+				: undefined;
+	if (
+		(!pagamentoResolvido?.formas || pagamentoResolvido.formas.length === 0) &&
+		idtipodocumentoResolvido
+	) {
+		const tipoDoc = await buscarTipoDocumentoFinanceiroPorId(
+			idtipodocumentoResolvido,
+		);
+		if (tipoDoc?.formapagamentonfe) {
+			pagamentoResolvido = {
+				formas: [
+					{
+						tPag: tipoDoc.formapagamentonfe,
+						vPag: totaisFiscais.totalNota,
+						indPag: tipoDoc.aprazo === 1 ? 1 : 0,
+					},
+				],
+			};
+		}
+	} else if (
+		(!pagamentoResolvido?.formas || pagamentoResolvido.formas.length === 0) &&
+		emissaoSalvaReemissao?.formaPagamento
+	) {
+		pagamentoResolvido = {
+			formas: [
+				{
+					tPag: emissaoSalvaReemissao.formaPagamento,
+					vPag: totaisFiscais.totalNota,
+				},
+			],
+		};
+	}
+
+	const pagamentoBase = normalizarPagamentoEmissaoNfe(pagamentoResolvido, {
+		finNFe,
+		valorNota: totaisFiscais.totalNota,
+	});
+	const pagamentoNormalizado: PagamentoPayloadNfe =
+		finNFe !== FIN_NFE_DEVOLUCAO && pagamentoResolvido?.vTroco !== undefined
+			? { ...pagamentoBase, vTroco: pagamentoResolvido.vTroco }
+			: pagamentoBase;
+
 	const enderecoEntregaParaEmissao =
 		enderecoEntregaResolvido &&
 		!omitirEnderecoEntregaCadastralPresencial({
@@ -812,11 +919,17 @@ export async function prepararPayloadEmissaoNfeVenda(
 			? enderecoEntregaResolvido
 			: undefined;
 
+	const idnotafiscalOperacao =
+		notaExistente?.id ??
+		(opcoes.modo === "preview"
+			? "00000000-0000-0000-0000-000000000000"
+			: uuidv4());
+
 	const { relatorio: relatorioFiscal, idAuditoria } =
 		await avaliarEmissaoFiscalService({
-			operacaoId: idnotafiscal,
+			operacaoId: idnotafiscalOperacao,
 			idempresa,
-			idnotafiscal,
+			idnotafiscal: idnotafiscalOperacao,
 			dataOperacao: agoraBrasiliaIsoOffset(),
 			crt,
 			ufEmitente: empresaFiscal.uf,
@@ -852,6 +965,46 @@ export async function prepararPayloadEmissaoNfeVenda(
 		});
 	}
 
+	const numeracao = await resolverNumeracaoEmissao({
+		preRequisitos: preReqNumeracao.body,
+		idnotafiscalPreGerado: idnotafiscalOperacao,
+		modo: opcoes.modo,
+	});
+
+	if (!numeracao.success || !numeracao.body) {
+		return {
+			success: false,
+			status: numeracao.status,
+			error:
+				numeracao.success === false ? numeracao.error : "Falha na numeração",
+			code: numeracao.success === false ? numeracao.code : "NUMERACAO",
+		};
+	}
+
+	const { numeroNf, serie, idserie, idnotafiscal, reemissao } = numeracao.body;
+
+	const cobrancaResolvida = await resolverCobrancaEmissaoNfe({
+		valorNota: totaisFiscais.totalNota,
+		dataFaturamento,
+		diasPagamento,
+		idcondicaopagto: idcondicaopagtoResolvido,
+		idtipodocumento: idtipodocumentoResolvido,
+		nFat: String(numeroNf),
+		gerarCobranca: finNFe !== 4 && gerarFinanceiroResolvido !== false,
+	});
+
+	const identidadeNfe = resolverIdentidadeEmissaoNfe({
+		dhEmiAgora: agoraBrasiliaIsoOffset(),
+		dhEmiFallback: notaExistente?.datahoraemissao,
+		cUF: obterCodigoUfIbge(empresaFiscal.uf ?? ""),
+		cnpj: empresa.cnpj,
+		serie,
+		numero: numeroNf,
+		chaveAtual: notaExistente?.chavenfe,
+		conciliacao: conciliacaoAnterior,
+		cStatAnterior: notaExistente?.codigostatusprotocolonfe,
+	});
+
 	const infoAdicBase =
 		opcoes.modo === "preview"
 			? anexarAvisoPreview(informacoesAdicionais)
@@ -883,6 +1036,8 @@ export async function prepararPayloadEmissaoNfeVenda(
 		certificadoAtivo,
 		numeroNf,
 		serie,
+		cNF: identidadeNfe.cNF,
+		dhEmi: identidadeNfe.dhEmi,
 		destinatario,
 		itens: itensComIbpt,
 		totais,
@@ -919,6 +1074,9 @@ export async function prepararPayloadEmissaoNfeVenda(
 		ambiente,
 		destinatario,
 		identidade,
+		identidadeNfe,
+		emissaoSalvaReemissao,
+		conciliacaoAnterior,
 		itensNormalizados: itensComIbpt,
 		transporteAjustado,
 		localEntrega: localEntregaNormalizado,

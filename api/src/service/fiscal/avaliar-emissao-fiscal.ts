@@ -10,15 +10,18 @@ import {
 	type RegraFiscalResolvida,
 	resolverRegrasFiscais,
 } from "@/service/fiscal/resolver-regras-fiscais.js";
-import { validarCoerenciaFiscalNfe } from "@/service/fiscal/validar-coerencia-fiscal-nfe.js";
+import {
+	type ItemCoerenciaFiscalNfe,
+	validarCoerenciaFiscalNfe,
+} from "@/service/fiscal/validar-coerencia-fiscal-nfe.js";
 import { validarTotaisNfe } from "@/service/fiscal/validar-totais-nfe.js";
-import type { ItemPayloadNfe } from "@/service/nfe-emissao/contexto-emissao-nfe.js";
 import { ehRetiradaPresencialSemFrete } from "@/util/resolver-ide-emissao-nfe.js";
 
 export type AvaliarEmissaoFiscalParams = {
 	operacaoId: string;
 	dataOperacao: string;
 	crt: number;
+	modelo?: "55" | "65";
 	ufEmitente?: string | null;
 	ufDestinatario?: string | null;
 	/** UF de entrega explícita (feira/endereço informado). */
@@ -32,7 +35,7 @@ export type AvaliarEmissaoFiscalParams = {
 	consumidorFinal?: boolean;
 	contribuinteIcms?: boolean;
 	indIEDest?: number | null;
-	itens: ItemPayloadNfe[];
+	itens: ItemCoerenciaFiscalNfe[];
 	/** Códigos CFOP (só dígitos) com interestadualdestmesmauf=1 */
 	cfopsInterestadualMesmaUf?: ReadonlySet<string>;
 	totais?: {
@@ -86,6 +89,8 @@ export function avaliarEmissaoFiscal(
 			idDest: operacao.idDest,
 			itens: params.itens,
 			cfopsInterestadualMesmaUf: params.cfopsInterestadualMesmaUf,
+			modelo: params.modelo,
+			indIEDest: params.indIEDest ?? undefined,
 		}),
 	];
 
@@ -128,12 +133,13 @@ export function avaliarEmissaoFiscal(
 			ufEmitente: params.ufEmitente ?? undefined,
 			ufDestinatario: params.ufDestinatario ?? undefined,
 			crt: params.crt,
+			idDest: operacao.idDest,
 			consumidorFinal: operacao.consumidorFinal,
 			contribuinteIcms: operacao.contribuinteIcms,
 		},
 	}).filter((regra) => regra.condicoes.escopo === "estrutural");
 
-	const regrasOperacaoPorItem = params.itens.map((item) =>
+	const regrasPorItem = params.itens.map((item) =>
 		resolverRegrasFiscais({
 			regras: params.regras,
 			contexto: {
@@ -143,11 +149,14 @@ export function avaliarEmissaoFiscal(
 				ncm: item.ncm,
 				cest: item.cest,
 				crt: params.crt,
+				idDest: operacao.idDest,
 				cfop: item.cfop,
+				csosn: item.csosn,
+				cst: item.cst,
 				consumidorFinal: operacao.consumidorFinal,
 				contribuinteIcms: operacao.contribuinteIcms,
 			},
-		}).filter((regra) => regra.condicoes.escopo !== "estrutural"),
+		}),
 	);
 
 	const exigeSt = params.itens.some((item) => cfopIndicaSt(item.cfop));
@@ -160,7 +169,7 @@ export function avaliarEmissaoFiscal(
 	if (exigeSt) {
 		stConfirmada = params.itens.every((item, indice) => {
 			if (!cfopIndicaSt(item.cfop)) return true;
-			return regrasOperacaoPorItem[indice]?.some(
+			return regrasPorItem[indice]?.some(
 				(regra) => regra.resultado.st_aplicavel != null,
 			);
 		});
@@ -176,9 +185,13 @@ export function avaliarEmissaoFiscal(
 	}
 
 	if (exigeDifal) {
-		difalConfirmado = regrasOperacaoPorItem.some((regras) =>
-			regras.some((regra) => regra.resultado.difal_aplicavel != null),
-		);
+		difalConfirmado =
+			regrasPorItem.some((regras) =>
+				regras.some((regra) => regra.resultado.difal_aplicavel != null),
+			) ||
+			regrasEstruturais.some(
+				(regra) => regra.resultado.difal_aplicavel != null,
+			);
 		if (!difalConfirmado) {
 			validacoes.push({
 				status: "REGRA_NAO_CONFIRMADA",
@@ -191,9 +204,11 @@ export function avaliarEmissaoFiscal(
 	}
 
 	if (exigeSt || exigeDifal) {
-		fcpConfirmado = regrasOperacaoPorItem.some((regras) =>
-			regras.some((regra) => regra.resultado.fcp_aplicavel != null),
-		);
+		fcpConfirmado =
+			regrasPorItem.some((regras) =>
+				regras.some((regra) => regra.resultado.fcp_aplicavel != null),
+			) ||
+			regrasEstruturais.some((regra) => regra.resultado.fcp_aplicavel != null);
 		if (!fcpConfirmado) {
 			validacoes.push({
 				status: "REGRA_NAO_CONFIRMADA",
@@ -216,15 +231,16 @@ export function avaliarEmissaoFiscal(
 	const permitir =
 		classificacao === "VALIDADO" || classificacao === "VALIDADO_COM_ALERTAS";
 
-	const regrasAplicadas = [
-		...regrasEstruturais.map((regra) => regra.ruleId),
-		...regrasOperacaoPorItem.flat().map((regra) => regra.ruleId),
-	];
+	const regrasUnicas = new Map<string, RegraFiscalResolvida>();
+	for (const regra of [...regrasEstruturais, ...regrasPorItem.flat()]) {
+		if (!regrasUnicas.has(regra.ruleId)) {
+			regrasUnicas.set(regra.ruleId, regra);
+		}
+	}
 
-	const fontes = [
-		...regrasEstruturais,
-		...regrasOperacaoPorItem.flat(),
-	].flatMap((regra) =>
+	const regrasAplicadas = [...regrasUnicas.keys()];
+
+	const fontes = [...regrasUnicas.values()].flatMap((regra) =>
 		(regra.fontes ?? []).map((fonte) => ({
 			orgao: fonte.orgao,
 			documento: [fonte.tipo, fonte.numero].filter(Boolean).join(" "),

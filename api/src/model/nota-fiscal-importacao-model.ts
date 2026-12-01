@@ -19,6 +19,9 @@ export type TributacaoImportacaoItem = {
 	icmsst?: string | undefined;
 	mvaicmsst?: string | undefined;
 	fcpst?: string | undefined;
+	basefcpst?: string | undefined;
+	aliquotafcpst?: string | undefined;
+	valoricmssubstituto?: string | undefined;
 	percentualdifericms?: string | undefined;
 	basepis?: string | undefined;
 	basecofins?: string | undefined;

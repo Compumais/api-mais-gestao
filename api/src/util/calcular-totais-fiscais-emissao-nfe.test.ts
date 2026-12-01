@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { calcularTotaisFiscaisEmissaoNfe as calcularTotaisShared } from "../../../packages/nfe-emissao-shared/src/calcular-totais-fiscais-emissao-nfe.js";
 import { calcularTotaisFiscaisEmissaoNfe } from "./calcular-totais-fiscais-emissao-nfe.js";
 
 describe("calcularTotaisFiscaisEmissaoNfe", () => {
@@ -26,8 +27,8 @@ describe("calcularTotaisFiscaisEmissaoNfe", () => {
 
 		expect(totais.baseIcms).toBe(200);
 		expect(totais.valorIcms).toBe(36);
-		expect(totais.valorPis).toBe(3.22);
-		expect(totais.valorCofins).toBe(14.82);
+		expect(totais.valorPis).toBe(3.38);
+		expect(totais.valorCofins).toBe(15.58);
 		expect(totais.valorIpi).toBe(10);
 		expect(totais.valorIcmsSt).toBe(5);
 		expect(totais.valorFcpSt).toBe(2);
@@ -311,5 +312,105 @@ describe("calcularTotaisFiscaisEmissaoNfe", () => {
 		expect(totais.valorIcms).toBe(0);
 		expect(totais.totalProdutos).toBe(4);
 		expect(totais.totalNota).toBe(4);
+	});
+
+	it("inclui frete/seguro/outrasDespesas rateados na base líquida de ICMS e PIS/COFINS", () => {
+		const itens = [
+			{
+				quantidade: 1,
+				valorUnitario: 100,
+				cst: "00",
+				aliquotaIcms: 18,
+				cstPis: "01",
+				cstCofins: "01",
+				aliquotaPis: 1.65,
+				aliquotaCofins: 7.6,
+			},
+			{
+				quantidade: 1,
+				valorUnitario: 100,
+				cst: "00",
+				aliquotaIcms: 18,
+				cstPis: "01",
+				cstCofins: "01",
+				aliquotaPis: 1.65,
+				aliquotaCofins: 7.6,
+			},
+		];
+		const totaisComerciais = {
+			frete: 10,
+			seguro: 4,
+			outrasDespesas: 6,
+			desconto: 20,
+		};
+
+		const apiTotais = calcularTotaisFiscaisEmissaoNfe(3, itens, totaisComerciais);
+		const sharedTotais = calcularTotaisShared(3, itens, totaisComerciais);
+
+		// BaseLiquida total = 200 - 20 + 10 + 4 + 6 = 200
+		expect(apiTotais.baseIcms).toBe(200);
+		expect(apiTotais.valorIcms).toBe(36);
+		expect(apiTotais.valorPis).toBe(3.3);
+		expect(apiTotais.valorCofins).toBe(15.2);
+		expect(apiTotais.totalNota).toBe(200);
+		expect(sharedTotais).toEqual(apiTotais);
+	});
+
+	it("abate ICMS da base de PIS/COFINS no CRT 3 via flag do item ou mapa de CFOP (paridade api vs shared)", () => {
+		const itens = [
+			{
+				quantidade: 1,
+				valorUnitario: 100,
+				cfop: "5102",
+				cst: "00",
+				aliquotaIcms: 18,
+				cstPis: "01",
+				cstCofins: "01",
+				aliquotaPis: 1.65,
+				aliquotaCofins: 7.6,
+			},
+		];
+		const cfopsAbate = new Map([["5102", true]]);
+
+		const apiTotais = calcularTotaisFiscaisEmissaoNfe(
+			3,
+			itens,
+			{ frete: 10, desconto: 10 },
+			{ abaterIcmsBasePorCfop: cfopsAbate },
+		);
+		const sharedTotais = calcularTotaisShared(
+			3,
+			itens,
+			{ frete: 10, desconto: 10 },
+			{ abaterIcmsBasePorCfop: cfopsAbate },
+		);
+
+		// BaseLiquida = 100; vICMS = 18; Base PIS/COFINS = 82
+		expect(apiTotais.valorIcms).toBe(18);
+		expect(apiTotais.valorPis).toBe(1.35);
+		expect(apiTotais.valorCofins).toBe(6.23);
+		expect(sharedTotais).toEqual(apiTotais);
+	});
+
+	it("alinha shared com api para CST PIS/COFINS 03 (qtde) e 49 (outr)", () => {
+		const itens = [
+			{
+				quantidade: 5,
+				valorUnitario: 20,
+				cst: "00",
+				cstPis: "03",
+				cstCofins: "49",
+				aliquotaPis: 0.5,
+				aliquotaCofins: 3,
+			},
+		];
+
+		const apiTotais = calcularTotaisFiscaisEmissaoNfe(3, itens, {});
+		const sharedTotais = calcularTotaisShared(3, itens, {});
+
+		// PIS CST 03: 5 * 0.5 = 2.50; COFINS CST 49: 100 * 3% = 3.00
+		expect(apiTotais.valorPis).toBe(2.5);
+		expect(apiTotais.valorCofins).toBe(3);
+		expect(sharedTotais).toEqual(apiTotais);
 	});
 });

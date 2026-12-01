@@ -178,14 +178,16 @@ export async function faturarDavNfeService({
 		return resultado;
 	}
 
-	const agora = new Date().toISOString();
+	if (resultado.body.cStat === "100") {
+		const agora = new Date().toISOString();
 
-	await atualizarDav(iddav, {
-		idnotafiscal: resultado.body.idnotafiscal,
-		datahorafaturamento: agora,
-		idusuariofaturamento: idusuario,
-		status: 4,
-	});
+		await atualizarDav(iddav, {
+			idnotafiscal: resultado.body.idnotafiscal,
+			datahorafaturamento: agora,
+			idusuariofaturamento: idusuario,
+			status: 4,
+		});
+	}
 
 	return resultado;
 }

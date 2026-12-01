@@ -6,6 +6,7 @@ import {
 import type { HttpResponse } from "@/model/http-model.js";
 import type { NovoNotaFiscalItem } from "@/model/nota-fiscal-item-model.js";
 import type { NovaNotaFiscal } from "@/model/nota-fiscal-model.js";
+import { buscarCfopPorCodigo } from "@/repositories/cfop-repositories.js";
 import {
 	atualizarDav,
 	buscarDavPorId,
@@ -43,6 +44,12 @@ import {
 	resolverAmbienteSefaz,
 } from "@/util/ambiente-sefaz.js";
 import { aplicarGrupoCombustivelItens } from "@/util/aplicar-grupo-combustivel-item-nfe.js";
+import {
+	distribuirValoresComerciaisEmissaoNfe,
+	type LinhaDistribuicaoComercialNfe,
+	recalcularIcmsStItensEmissao,
+} from "@/util/calcular-icms-st-item-emissao-nfe.js";
+import { ajustarBaseIcmsLiquidaItensCrt3 } from "@/util/ajustar-base-icms-liquida-itens-crt3.js";
 import { calcularTotaisFiscaisEmissaoNfe } from "@/util/calcular-totais-fiscais-emissao-nfe.js";
 import { camposTributariosItemEmissao } from "@/util/campos-tributarios-item-emissao.js";
 import {
@@ -172,39 +179,84 @@ async function resolverNumeracaoEmissaoNfce(
 	};
 }
 
+async function resolverAbaterIcmsPorCfop(
+	idempresa: string,
+	itens: Array<{ cfop?: string | null }>,
+): Promise<Map<string, boolean>> {
+	const mapa = new Map<string, boolean>();
+	const cfopsUnicos = [
+		...new Set(
+			itens
+				.map((item) => item.cfop?.replace(/\D/g, "") ?? "")
+				.filter((codigo) => codigo.length > 0),
+		),
+	];
+
+	for (const codigo of cfopsUnicos) {
+		const cfop = await buscarCfopPorCodigo(idempresa, codigo);
+		mapa.set(codigo, Number(cfop?.abatericmsbasepiscofins) === 1);
+	}
+
+	return mapa;
+}
+
 function montarItensPersistencia(
 	idnotafiscal: string,
 	itens: Awaited<ReturnType<typeof enriquecerItensEmissaoComProduto>>,
+	opcoes?: {
+		crt?: number;
+		linhasComerciais?: LinhaDistribuicaoComercialNfe[];
+		abaterIcmsPorCfop?: ReadonlyMap<string, boolean>;
+	},
 ): NovoNotaFiscalItem[] {
-	return itens.map((item, index) => ({
-		id: uuidv4(),
-		idnotafiscal,
-		idproduto: item.idproduto ?? null,
-		descricao: item.descricao,
-		quantidade: String(item.quantidade),
-		precounitario: String(item.valorUnitario),
-		total: String(item.quantidade * item.valorUnitario),
-		cfop: item.cfop,
-		ncm: item.ncm,
-		unidade: item.unidade,
-		situacaotributaria: item.cst ?? item.csosn ?? null,
-		cstpis: item.cstPis ?? null,
-		cstcofins: item.cstCofins ?? null,
-		aliquotapis: item.aliquotaPis != null ? String(item.aliquotaPis) : null,
-		aliquotacofins:
-			item.aliquotaCofins != null ? String(item.aliquotaCofins) : null,
-		baseicms: item.baseIcms != null ? String(item.baseIcms) : null,
-		percentualicms:
-			item.aliquotaIcms != null ? String(item.aliquotaIcms) : null,
-		icms: item.valorIcms != null ? String(item.valorIcms) : null,
-		ipi: item.valorIpi != null ? String(item.valorIpi) : null,
-		origem: item.orig ?? 0,
-		contador: index + 1,
-		tipo: "P",
-		currenttimemillis: Date.now(),
-		...camposTributariosItemEmissao(item),
-		dadosimportacao: montarDadosImportacaoItemEmissaoNfe(item) ?? null,
-	}));
+	return itens.map((item, index) => {
+		const linha = opcoes?.linhasComerciais?.[index];
+		const cfopNorm = item.cfop?.replace(/\D/g, "") ?? "";
+		const abaterIcmsBasePisCofins =
+			opcoes?.abaterIcmsPorCfop?.get(cfopNorm) ?? false;
+
+		return {
+			id: uuidv4(),
+			idnotafiscal,
+			idproduto: item.idproduto ?? null,
+			descricao: item.descricao,
+			quantidade: String(item.quantidade),
+			precounitario: String(item.valorUnitario),
+			total: String(item.quantidade * item.valorUnitario),
+			cfop: item.cfop,
+			ncm: item.ncm,
+			unidade: item.unidade,
+			situacaotributaria: item.cst ?? item.csosn ?? null,
+			cstpis: item.cstPis ?? null,
+			cstcofins: item.cstCofins ?? null,
+			aliquotapis: item.aliquotaPis != null ? String(item.aliquotaPis) : null,
+			aliquotacofins:
+				item.aliquotaCofins != null ? String(item.aliquotaCofins) : null,
+			baseicms: item.baseIcms != null ? String(item.baseIcms) : null,
+			percentualicms:
+				item.aliquotaIcms != null ? String(item.aliquotaIcms) : null,
+			icms: item.valorIcms != null ? String(item.valorIcms) : null,
+			ipi: item.valorIpi != null ? String(item.valorIpi) : null,
+			origem: item.orig ?? 0,
+			contador: index + 1,
+			tipo: "P",
+			currenttimemillis: Date.now(),
+			...camposTributariosItemEmissao(item, {
+				...(opcoes?.crt != null ? { crt: opcoes.crt } : {}),
+				...(linha
+					? {
+							baseLiquida: linha.baseLiquida,
+							frete: linha.frete,
+							seguro: linha.seguro,
+							outrasDespesas: linha.outrasDespesas,
+							descontoEfetivo: linha.descontoEfetivo,
+						}
+					: {}),
+				abaterIcmsBasePisCofins,
+			}),
+			dadosimportacao: montarDadosImportacaoItemEmissaoNfe(item) ?? null,
+		};
+	});
 }
 
 function parseValor(valor: string | null | undefined): number {
@@ -429,9 +481,24 @@ export async function faturarDavNfceService({
 		return httpBadRequest("Não foi possível reservar numeração da série NFC-e");
 	}
 
+	const desconto = parseValor(dav.descontosubtotal ?? dav.desconto);
+	const totaisComerciais = desconto > 0 ? { desconto } : undefined;
 	const itensEnriquecidos = await enriquecerItensEmissaoComProduto(itensBrutos);
-	const itensTributacao = normalizarGtinItensEmissao(
+	const itensBaseTributacao = normalizarGtinItensEmissao(
 		normalizarItensEmissaoNfe(crt, itensEnriquecidos),
+	);
+	const distribuicaoComercial = distribuirValoresComerciaisEmissaoNfe(
+		itensBaseTributacao,
+		totaisComerciais,
+	);
+	const itensBaseLiquida = ajustarBaseIcmsLiquidaItensCrt3(
+		crt,
+		itensBaseTributacao,
+		distribuicaoComercial.linhas,
+	);
+	const itensTributacao = recalcularIcmsStItensEmissao(
+		itensBaseLiquida,
+		totaisComerciais,
 	);
 	const { itens: itensNormalizados, pendencias: pendenciasCreditoSn } =
 		await aplicarCreditoIcmsSnItensEmissao(itensTributacao);
@@ -474,21 +541,20 @@ export async function faturarDavNfceService({
 		});
 	}
 
-	const valorTotalItens = itensNormalizados.reduce(
-		(acc, item) =>
-			acc + item.quantidade * item.valorUnitario - (item.desconto ?? 0),
-		0,
+	const abaterIcmsPorCfop = await resolverAbaterIcmsPorCfop(
+		idempresa,
+		itensNormalizados,
 	);
-	const desconto = parseValor(dav.descontosubtotal ?? dav.desconto);
-	const valorNota = Math.max(valorTotalItens - desconto, 0.01);
-
-	const pagamentoBruto = await montarPagamentoDavParaNfce(dav, valorNota);
 	const totaisFiscais = calcularTotaisFiscaisEmissaoNfe(
 		crt,
 		itensNormalizados,
-		{
-			...(desconto > 0 ? { desconto } : {}),
-		},
+		totaisComerciais ?? {},
+		{ abaterIcmsBasePorCfop: abaterIcmsPorCfop },
+	);
+	// vPag fallback deve acompanhar vNF (inclui ST/FCP-ST); caso contrário Rej. 865.
+	const pagamentoBruto = await montarPagamentoDavParaNfce(
+		dav,
+		totaisFiscais.totalNota,
 	);
 	const pagamentoNormalizado = normalizarPagamentoEmissaoNfe(pagamentoBruto, {
 		finNFe: 1,
@@ -571,6 +637,7 @@ export async function faturarDavNfceService({
 		natOp,
 		dhEmi: identidade.dhEmi,
 		cNF: identidade.cNF,
+		...(desconto > 0 ? { totais: { desconto } } : {}),
 		...(destinatario ? { destinatario } : {}),
 		...(dav.observacao?.trim()
 			? { informacoesAdicionais: dav.observacao.trim() }
@@ -613,7 +680,8 @@ export async function faturarDavNfceService({
 		totalproduto: totaisFiscais.totalProdutos.toFixed(2),
 		frete: null,
 		seguro: null,
-		descontosubtotal: desconto > 0 ? desconto.toFixed(2) : null,
+		descontosubtotal:
+			totaisFiscais.desconto > 0 ? totaisFiscais.desconto.toFixed(2) : null,
 		outrasdespesas: null,
 		tipofrete: 9,
 		baseicms: totaisFiscais.baseIcms.toFixed(2),
@@ -663,6 +731,11 @@ export async function faturarDavNfceService({
 	const itensTransmissao = montarItensPersistencia(
 		idnotafiscal,
 		itensNormalizados,
+		{
+			crt,
+			linhasComerciais: distribuicaoComercial.linhas,
+			abaterIcmsPorCfop,
+		},
 	);
 	if (reserva.reemissao) {
 		await atualizarNotaFiscal(idnotafiscal, dadosTransmissao);
@@ -775,7 +848,8 @@ export async function faturarDavNfceService({
 		totalproduto: totaisFiscais.totalProdutos.toFixed(2),
 		frete: null,
 		seguro: null,
-		descontosubtotal: desconto > 0 ? desconto.toFixed(2) : null,
+		descontosubtotal:
+			totaisFiscais.desconto > 0 ? totaisFiscais.desconto.toFixed(2) : null,
 		outrasdespesas: null,
 		tipofrete: 9,
 		baseicms: totaisFiscais.baseIcms.toFixed(2),
@@ -838,6 +912,11 @@ export async function faturarDavNfceService({
 	const itensPersistencia = montarItensPersistencia(
 		idnotafiscal,
 		itensNormalizados,
+		{
+			crt,
+			linhasComerciais: distribuicaoComercial.linhas,
+			abaterIcmsPorCfop,
+		},
 	);
 
 	await atualizarNotaFiscal(idnotafiscal, dadosNota);

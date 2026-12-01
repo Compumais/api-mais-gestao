@@ -51,6 +51,10 @@ export type ItemPayloadNfe = {
 	aliquotaCofins?: number;
 	baseIcms?: number;
 	aliquotaIcms?: number;
+	pRedBC?: number;
+	percentualReducaoBc?: number;
+	pDif?: number;
+	percentualDiferimento?: number;
 	/** Alíquota interna só para dedução do ICMS ST (não é crédito SN). */
 	aliquotaIcmsProprioSt?: number;
 	valorIcms?: number;
@@ -59,13 +63,38 @@ export type ItemPayloadNfe = {
 	baseIcmsSt?: number;
 	valorIcmsSt?: number;
 	percentualMvaSt?: number;
+	percentualReducaoBcSt?: number;
 	aliquotaIcmsSt?: number;
 	aliquotaFcpSt?: number;
 	valorFcpSt?: number;
+	baseIcmsStRet?: number;
+	vBCSTRet?: number;
+	percentualSt?: number;
+	pST?: number;
+	valorIcmsSubstituto?: number;
+	vICMSSubstituto?: number;
+	valorIcmsStRet?: number;
+	vICMSSTRet?: number;
+	baseFcpStRet?: number;
+	aliquotaFcpStRet?: number;
 	valorFcpStRet?: number;
 	valorIcmsDesonerado?: number;
+	motDesICMS?: number;
+	indDeduzDeson?: 0 | 1;
+	valorIcmsMono?: number;
 	valorIcmsMonoRet?: number;
 	valorIcmsMonoReten?: number;
+	icmsUfDest?: {
+		vBCUFDest: number;
+		vBCFCPUFDest?: number;
+		pFCPUFDest?: number;
+		pICMSUFDest: number;
+		pICMSInter: number;
+		pICMSInterPart?: number;
+		vFCPUFDest?: number;
+		vICMSUFDest?: number;
+		vICMSUFRemet?: number;
+	};
 	pCredSN?: number;
 	vCredICMSSN?: number;
 	valorTributosAproximados?: number;
@@ -79,7 +108,36 @@ export type ItemPayloadNfe = {
 		cst: string;
 		cClassTrib: string;
 		aliquotaIbs?: number;
+		aliquotaIbsUf?: number;
+		aliquotaIbsMun?: number;
 		aliquotaCbs?: number;
+		gRed?: {
+			pRedAliqIbsUf?: number;
+			pRedAliqIbsMun?: number;
+			pRedAliqCbs?: number;
+		};
+		gDif?: {
+			pDifIbsUf?: number;
+			pDifIbsMun?: number;
+			pDifCbs?: number;
+		};
+		gCredPres?: {
+			cCredPres?: string;
+			pCredPresIbs?: number;
+			pCredPresCbs?: number;
+		};
+		gTribRegular?: {
+			cstReg: string;
+			cClassTribReg: string;
+			pAliqEfetRegIbsUf?: number;
+			pAliqEfetRegIbsMun?: number;
+			pAliqEfetRegCbs?: number;
+		};
+		gIBSCBSMono?: {
+			qBCMono: number;
+			adRemIBS: number;
+			adRemCBS: number;
+		};
 	};
 	rastros?: Array<{
 		idlote?: string;
@@ -118,6 +176,7 @@ export type PagamentoPayloadNfe = {
 			cAut?: string;
 		};
 	}>;
+	vTroco?: number;
 };
 
 export type CobrancaPayloadNfe = {
@@ -143,6 +202,27 @@ export type TotaisPayloadNfe = {
 
 export type TransportePayloadNfe = {
 	modFrete?: number;
+	transportadora?: {
+		cnpjcpf?: string;
+		razaosocial?: string;
+		ie?: string;
+		endereco?: string;
+		municipio?: string;
+		uf?: string;
+	};
+	veiculo?: {
+		placa: string;
+		uf: string;
+		rntc?: string;
+	};
+	volumes?: Array<{
+		qVol?: number;
+		esp?: string;
+		marca?: string;
+		nVol?: string;
+		pesoL?: number;
+		pesoB?: number;
+	}>;
 };
 
 export type EnderecoEntregaPayloadNfe = {
@@ -342,6 +422,8 @@ export async function montarPayloadGatewayEmissaoItens({
 	documentosReferenciados,
 	indPres,
 	idDest,
+	cNF,
+	dhEmi,
 }: {
 	empresa: NonNullable<Awaited<ReturnType<typeof buscarEmpresaPorId>>>;
 	empresaFiscal: NonNullable<
@@ -370,6 +452,8 @@ export async function montarPayloadGatewayEmissaoItens({
 	documentosReferenciados?: DocumentoReferenciadoPayloadNfe[];
 	indPres?: number;
 	idDest?: number;
+	cNF?: string;
+	dhEmi?: string;
 }) {
 	const configJson = montarConfigJsonSpedNfe({
 		empresa,
@@ -441,7 +525,8 @@ export async function montarPayloadGatewayEmissaoItens({
 				natOp: natOp?.trim() || "VENDA",
 				serie: Number(serie),
 				nNF: numeroNf,
-				dhEmi: agoraBrasiliaIsoOffset(),
+				dhEmi: dhEmi?.trim() || agoraBrasiliaIsoOffset(),
+				...(cNF?.trim() ? { cNF: cNF.trim() } : {}),
 				tpAmb: nfeConfiguracao.ambiente,
 				verProc: NFE_CONFIG_PADRAO.verproc,
 				idDest: ide.idDest,

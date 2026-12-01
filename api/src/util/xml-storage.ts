@@ -2,7 +2,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export type TipoXmlNfe = "assinado" | "autorizado" | "cancelado" | "inutilizado";
+export type TipoXmlNfe =
+	| "assinado"
+	| "autorizado"
+	| "cancelado"
+	| "inutilizado"
+	| "cce";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 

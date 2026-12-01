@@ -1,14 +1,71 @@
 import { buscarCestPorId } from "@/repositories/cest-repositories.js";
 import { buscarProdutoPorId } from "@/repositories/produtos-repositories.js";
+import {
+	buscarTaxaUfPorId,
+	type TaxaUf,
+} from "@/repositories/taxauf-repositories.js";
 import type { ItemPayloadNfe } from "@/service/nfe-emissao/contexto-emissao-nfe.js";
+import { calcularDifalItemEmissaoNfe } from "@/util/calcular-difal-item-emissao-nfe.js";
+import { normalizarCodigoAnp } from "@/util/cfop-combustivel.js";
 import { buscarClassificacaoIbsCbs } from "@/util/catalogo-ibs-cbs.js";
 import { montarIbsCbsItemPayload } from "@/util/ibs-cbs-emissao-nfe.js";
 import {
 	cstPisCofinsAusenteOuInvalido,
 	normalizarCstPisCofins,
 } from "@/util/montar-grupo-pis-cofins-item-nfe.js";
-import { normalizarCodigoAnp } from "@/util/cfop-combustivel.js";
+import { empresaUsaCsosn } from "@/util/normalizar-tributacao-item-emissao-nfe.js";
+import { UFS_BRASIL } from "@/util/ufs-brasil.js";
 import { normalizarCodigoCest } from "@/util/validar-cest-item-emissao-nfe.js";
+
+export type ContextoEnriquecimentoProduto = {
+	ufEmitente?: string | undefined;
+	ufDestinatario?: string | undefined;
+	idDest?: number | undefined;
+	crt?: number | undefined;
+	regimeTributario?: string | undefined;
+	indFinal?: number | undefined;
+	indIEDest?: number | undefined;
+};
+
+export type ItemEnriquecidoProduto = ItemPayloadNfe & {
+	percentualReducaoBcIcms?: number;
+	pRedBC?: number;
+	percentualReducaoBc?: number;
+	percentualDiferimento?: number;
+	pDif?: number;
+	frete?: number;
+	vFrete?: number;
+	seguro?: number;
+	vSeg?: number;
+	outrasDespesas?: number;
+	vOutro?: number;
+};
+
+const UFS_VALIDAS = new Set<string>(UFS_BRASIL);
+
+function round2(valor: number): number {
+	return Math.round((valor + Number.EPSILON) * 100) / 100;
+}
+
+function round4(valor: number): number {
+	return Math.round((valor + Number.EPSILON) * 10000) / 10000;
+}
+
+function normalizarUfBrasil(uf?: string | null): string | undefined {
+	const texto = uf?.trim().toUpperCase();
+	if (!texto || !UFS_VALIDAS.has(texto)) return undefined;
+	return texto;
+}
+
+function normalizarCstIcms(cst?: string | null): string {
+	const digitos = (cst ?? "").replace(/\D/g, "");
+	if (!digitos) return "";
+	if (digitos.length === 1) return digitos.padStart(2, "0");
+	if (digitos.length === 3 && digitos.startsWith("0")) {
+		return digitos.slice(-2);
+	}
+	return digitos;
+}
 
 function sanitizarGtin(valor?: string | number | null): string | undefined {
 	if (valor == null) return undefined;
@@ -162,11 +219,94 @@ function codigoCsosnProduto(
 	return undefined;
 }
 
-function aplicarCsosnStDoProduto(
-	item: ItemPayloadNfe,
+async function resolverTaxaUfProduto(
 	produto: NonNullable<Awaited<ReturnType<typeof buscarProdutoPorId>>>,
-): ItemPayloadNfe {
-	const resultado = { ...item };
+	cachePorId: Map<string, Promise<TaxaUf | undefined>>,
+): Promise<TaxaUf | undefined> {
+	const idTaxa = produto.idtaxauf?.trim();
+	if (!idTaxa) return undefined;
+
+	let promessa = cachePorId.get(idTaxa);
+	if (!promessa) {
+		promessa = buscarTaxaUfPorId(idTaxa);
+		cachePorId.set(idTaxa, promessa);
+	}
+	const taxa = await promessa;
+	if (!taxa) return undefined;
+	if ((taxa.inativo ?? 0) !== 0) return undefined;
+	if (produto.idempresa && taxa.idempresa !== produto.idempresa) {
+		return undefined;
+	}
+	return taxa;
+}
+
+function resolverTributacaoTaxaUf(
+	taxa: TaxaUf,
+	contexto?: ContextoEnriquecimentoProduto,
+): {
+	ehInterestadual: boolean;
+	ufAlvo: string | undefined;
+	aliquotaUf: number | undefined;
+	percentualBaseBc: number | undefined;
+	percentualDiferimento: number | undefined;
+} {
+	const ufEmitente = normalizarUfBrasil(contexto?.ufEmitente);
+	const ufDestinatario = normalizarUfBrasil(contexto?.ufDestinatario);
+	const ehInterestadual =
+		contexto?.idDest === 2 ||
+		(contexto?.idDest == null &&
+			Boolean(ufEmitente && ufDestinatario && ufEmitente !== ufDestinatario));
+
+	const ufDestinatarioInformada = Boolean(contexto?.ufDestinatario?.trim());
+	const ufAlvo =
+		contexto?.idDest === 3
+			? undefined
+			: contexto?.idDest === 2
+				? ufDestinatario
+				: contexto?.idDest === 1
+					? (ufEmitente ?? ufDestinatario)
+					: ufDestinatarioInformada && !ufDestinatario
+						? undefined
+						: (ufDestinatario ?? ufEmitente);
+
+	const campoUf = ufAlvo ? (`uf_${ufAlvo.toLowerCase()}` as keyof TaxaUf) : null;
+	const aliquotaUf = campoUf
+		? paraNumeroOpcional(taxa[campoUf] as string | number | null | undefined)
+		: undefined;
+	const percentualBaseBc = ehInterestadual
+		? (paraNumeroOpcional(taxa.baseicmsfe) ?? paraNumeroOpcional(taxa.baseicms))
+		: paraNumeroOpcional(taxa.baseicms);
+	const percentualDiferimento = paraNumeroOpcional(taxa.pordif);
+
+	return {
+		ehInterestadual,
+		ufAlvo,
+		aliquotaUf,
+		percentualBaseBc,
+		percentualDiferimento,
+	};
+}
+
+function itemEhSimplesNacional(
+	item: ItemEnriquecidoProduto,
+	contexto?: ContextoEnriquecimentoProduto,
+): boolean {
+	if (contexto?.regimeTributario === "SN" || empresaUsaCsosn(contexto?.crt)) {
+		return true;
+	}
+	if (contexto?.regimeTributario === "NORMAL" || contexto?.crt === 3) {
+		return false;
+	}
+	return Boolean(item.csosn?.trim()) && !item.cst?.trim();
+}
+
+function aplicarIcmsETaxaUfDoProduto(
+	item: ItemEnriquecidoProduto,
+	produto: NonNullable<Awaited<ReturnType<typeof buscarProdutoPorId>>>,
+	taxaUf: TaxaUf | undefined,
+	contexto?: ContextoEnriquecimentoProduto,
+): ItemEnriquecidoProduto {
+	const resultado: ItemEnriquecidoProduto = { ...item };
 	const csosnItem = resultado.csosn?.replace(/\D/g, "") ?? "";
 
 	// Preenche CSOSN do cadastro quando o item não tem; não apaga CST.
@@ -200,23 +340,273 @@ function aplicarCsosnStDoProduto(
 		}
 	}
 
+	const taxaResolvida = taxaUf
+		? resolverTributacaoTaxaUf(taxaUf, contexto)
+		: undefined;
 	const aliquotaInterna = paraNumeroOpcional(produto.aliquotaicmsinterna);
-	if (aliquotaInterna != null) {
+	const aliquotaResolvida = taxaResolvida?.aliquotaUf ?? aliquotaInterna;
+
+	if (aliquotaResolvida != null) {
 		if (resultado.aliquotaIcmsProprioSt == null) {
-			resultado.aliquotaIcmsProprioSt = aliquotaInterna;
+			resultado.aliquotaIcmsProprioSt = aliquotaResolvida;
 		}
 		if (resultado.aliquotaIcms == null) {
-			resultado.aliquotaIcms = aliquotaInterna;
+			resultado.aliquotaIcms = aliquotaResolvida;
 		}
+	}
+
+	const ehSimples = itemEhSimplesNacional(resultado, contexto);
+	const cstNormalizado = normalizarCstIcms(resultado.cst);
+	const cstSemBase = [
+		"02",
+		"15",
+		"30",
+		"40",
+		"41",
+		"50",
+		"53",
+		"60",
+		"61",
+	].includes(cstNormalizado);
+
+	if (
+		!ehSimples &&
+		!cstSemBase &&
+		resultado.baseIcms == null &&
+		resultado.valorIcms == null
+	) {
+		const bruto = round2(
+			Math.max(0, resultado.quantidade) * Math.max(0, resultado.valorUnitario),
+		);
+		const descontoItem = Math.min(
+			bruto,
+			round2(Math.max(0, resultado.desconto ?? 0)),
+		);
+		const freteItem = round2(
+			Math.max(0, resultado.frete ?? resultado.vFrete ?? 0),
+		);
+		const seguroItem = round2(
+			Math.max(0, resultado.seguro ?? resultado.vSeg ?? 0),
+		);
+		const outrasItem = round2(
+			Math.max(0, resultado.outrasDespesas ?? resultado.vOutro ?? 0),
+		);
+		const liquidoItem = round2(
+			Math.max(0, bruto - descontoItem + freteItem + seguroItem + outrasItem),
+		);
+		const reducaoExplicita =
+			resultado.pRedBC ??
+			resultado.percentualReducaoBc ??
+			resultado.percentualReducaoBcIcms;
+
+		if (reducaoExplicita != null) {
+			if (reducaoExplicita > 0 && reducaoExplicita < 100) {
+				const reducaoNormalizada = round4(reducaoExplicita);
+				if (resultado.percentualReducaoBcIcms == null) {
+					resultado.percentualReducaoBcIcms = reducaoNormalizada;
+				}
+				if (resultado.pRedBC == null) {
+					resultado.pRedBC = reducaoNormalizada;
+				}
+				resultado.baseIcms = round2(
+					liquidoItem * ((100 - reducaoExplicita) / 100),
+				);
+			}
+		} else if (taxaResolvida?.percentualBaseBc != null) {
+			if (
+				taxaResolvida.percentualBaseBc > 0 &&
+				taxaResolvida.percentualBaseBc < 100
+			) {
+				const reducaoCalculada = round4(100 - taxaResolvida.percentualBaseBc);
+				resultado.percentualReducaoBcIcms = reducaoCalculada;
+				if (resultado.pRedBC == null) {
+					resultado.pRedBC = reducaoCalculada;
+				}
+				resultado.baseIcms = round2(
+					liquidoItem * (taxaResolvida.percentualBaseBc / 100),
+				);
+			}
+		} else {
+			const reducaoProduto = paraNumeroOpcional(produto.percentualreducaoicms);
+			if (
+				reducaoProduto != null &&
+				reducaoProduto > 0 &&
+				reducaoProduto < 100
+			) {
+				const reducaoCalculada = round4(reducaoProduto);
+				resultado.percentualReducaoBcIcms = reducaoCalculada;
+				if (resultado.pRedBC == null) {
+					resultado.pRedBC = reducaoCalculada;
+				}
+				resultado.baseIcms = round2(
+					liquidoItem * ((100 - reducaoProduto) / 100),
+				);
+			}
+		}
+	}
+
+	const diferimentoExplicito = resultado.percentualDiferimento ?? resultado.pDif;
+	if (
+		!ehSimples &&
+		diferimentoExplicito == null &&
+		taxaResolvida?.percentualDiferimento != null &&
+		taxaResolvida.percentualDiferimento > 0 &&
+		taxaResolvida.percentualDiferimento <= 100
+	) {
+		resultado.percentualDiferimento = taxaResolvida.percentualDiferimento;
 	}
 
 	return resultado;
 }
 
-function aplicarIbsCbsDoProduto(
-	item: ItemPayloadNfe,
+/**
+ * Auto-preenche vBCSTRet / vICMSSTRet / pST / vICMSSubstituto / FCP-ST Retido
+ * a partir do histórico da última compra do produto (equivalente ao `UltimaST` do Clipp)
+ * quando o item usa CST 60 ou CSOSN 500 e não trouxe valores explícitos.
+ */
+function aplicarUltimaStDoProduto(
+	item: ItemEnriquecidoProduto,
 	produto: NonNullable<Awaited<ReturnType<typeof buscarProdutoPorId>>>,
-): ItemPayloadNfe {
+): ItemEnriquecidoProduto {
+	const cstNormalizado = normalizarCstIcms(item.cst);
+	const csosnNormalizado = (item.csosn ?? "").replace(/\D/g, "");
+	if (cstNormalizado !== "60" && csosnNormalizado !== "500") {
+		return item;
+	}
+
+	const qtd = Math.max(0, item.quantidade);
+	if (qtd <= 0) {
+		return item;
+	}
+
+	const resultado: ItemEnriquecidoProduto = { ...item };
+
+	const pStProd = paraNumeroOpcional(produto.ultimaaliquotaicmsst);
+	const vStUnit = paraNumeroOpcional(produto.ultimovaloricmsst);
+	const vSubstUnit = paraNumeroOpcional(produto.ultimovaloricmssubstituto);
+	const bcFcpUnit = paraNumeroOpcional(produto.ultimabasefcpst);
+	const pFcpProd = paraNumeroOpcional(produto.ultimaaliquotafcpst);
+	const vFcpUnit = paraNumeroOpcional(produto.ultimovalorfcpst);
+
+	if (
+		resultado.percentualSt == null &&
+		resultado.pST == null &&
+		pStProd != null &&
+		pStProd > 0
+	) {
+		resultado.percentualSt = round4(pStProd);
+	}
+
+	if (
+		resultado.valorIcmsStRet == null &&
+		resultado.vICMSSTRet == null &&
+		vStUnit != null &&
+		vStUnit > 0
+	) {
+		resultado.valorIcmsStRet = round2(vStUnit * qtd);
+	}
+
+	if (
+		resultado.valorIcmsSubstituto == null &&
+		resultado.vICMSSubstituto == null &&
+		vSubstUnit != null &&
+		vSubstUnit > 0
+	) {
+		resultado.valorIcmsSubstituto = round2(vSubstUnit * qtd);
+	}
+
+	if (resultado.baseIcmsStRet == null && resultado.vBCSTRet == null) {
+		if (bcFcpUnit != null && bcFcpUnit > 0) {
+			resultado.baseIcmsStRet = round2(bcFcpUnit * qtd);
+		} else if (
+			resultado.valorIcmsStRet != null &&
+			resultado.valorIcmsStRet > 0 &&
+			pStProd != null &&
+			pStProd > 0
+		) {
+			resultado.baseIcmsStRet = round2(
+				(resultado.valorIcmsStRet * 100) / pStProd,
+			);
+		}
+	}
+
+	if (
+		resultado.baseFcpStRet == null &&
+		bcFcpUnit != null &&
+		bcFcpUnit > 0 &&
+		((pFcpProd != null && pFcpProd > 0) || (vFcpUnit != null && vFcpUnit > 0))
+	) {
+		resultado.baseFcpStRet = round2(bcFcpUnit * qtd);
+	}
+
+	if (
+		resultado.aliquotaFcpStRet == null &&
+		pFcpProd != null &&
+		pFcpProd > 0
+	) {
+		resultado.aliquotaFcpStRet = round4(pFcpProd);
+	}
+
+	if (resultado.valorFcpStRet == null && vFcpUnit != null && vFcpUnit > 0) {
+		resultado.valorFcpStRet = round2(vFcpUnit * qtd);
+	}
+
+	return resultado;
+}
+
+/**
+ * Calcula `<ICMSUFDest>` (DIFAL) automaticamente quando a operação é interestadual
+ * em CRT 3 para consumidor final não contribuinte e o item ainda não trouxe `icmsUfDest`.
+ */
+function aplicarDifalNoItem(
+	item: ItemEnriquecidoProduto,
+	produto: NonNullable<Awaited<ReturnType<typeof buscarProdutoPorId>>>,
+	contexto?: ContextoEnriquecimentoProduto,
+): ItemEnriquecidoProduto {
+	if (item.icmsUfDest != null || !contexto) {
+		return item;
+	}
+
+	const crt = contexto.crt ?? (itemEhSimplesNacional(item, contexto) ? 1 : 3);
+	const bruto = round2(
+		Math.max(0, item.quantidade) * Math.max(0, item.valorUnitario),
+	);
+	const desconto = Math.min(bruto, round2(Math.max(0, item.desconto ?? 0)));
+	const frete = round2(Math.max(0, item.frete ?? item.vFrete ?? 0));
+	const seguro = round2(Math.max(0, item.seguro ?? item.vSeg ?? 0));
+	const outras = round2(Math.max(0, item.outrasDespesas ?? item.vOutro ?? 0));
+	const baseLiquida = round2(
+		Math.max(0, bruto - desconto + frete + seguro + outras),
+	);
+
+	const icmsUfDest = calcularDifalItemEmissaoNfe({
+		crt,
+		ufEmitente: contexto.ufEmitente,
+		ufDestinatario: contexto.ufDestinatario,
+		idDest: contexto.idDest,
+		indFinal: contexto.indFinal,
+		indIEDest: contexto.indIEDest,
+		cst: item.cst,
+		orig: item.orig,
+		baseCalculo: item.baseIcms ?? baseLiquida,
+		aliquotaInterestadual: item.aliquotaIcms,
+		aliquotaFcpUfDest: paraNumeroOpcional(produto.aliquotafcpnf),
+	});
+
+	if (!icmsUfDest) {
+		return item;
+	}
+
+	return {
+		...item,
+		icmsUfDest,
+	};
+}
+
+function aplicarIbsCbsDoProduto(
+	item: ItemEnriquecidoProduto,
+	produto: NonNullable<Awaited<ReturnType<typeof buscarProdutoPorId>>>,
+): ItemEnriquecidoProduto {
 	if (item.ibsCbs?.cst && item.ibsCbs?.cClassTrib) {
 		return item;
 	}
@@ -260,11 +650,14 @@ function aplicarIbsCbsDoProduto(
 }
 
 export async function enriquecerItensEmissaoComProduto(
-	itens: ItemPayloadNfe[],
-): Promise<ItemPayloadNfe[]> {
+	itens: ItemEnriquecidoProduto[],
+	contexto?: ContextoEnriquecimentoProduto,
+): Promise<ItemEnriquecidoProduto[]> {
+	const cacheTaxaUfPorId = new Map<string, Promise<TaxaUf | undefined>>();
+
 	return Promise.all(
 		itens.map(async (item) => {
-			let resultado: ItemPayloadNfe = {
+			let resultado: ItemEnriquecidoProduto = {
 				...item,
 				cest: normalizarCodigoCest(item.cest),
 			};
@@ -286,6 +679,8 @@ export async function enriquecerItensEmissaoComProduto(
 				return resultado;
 			}
 
+			const taxaUf = await resolverTaxaUfProduto(produto, cacheTaxaUfPorId);
+
 			resultado = aplicarAnpDoProduto(resultado, produto);
 
 			if (produto.codigo != null && !resultado.codigoProduto) {
@@ -293,7 +688,14 @@ export async function enriquecerItensEmissaoComProduto(
 			}
 
 			resultado = aplicarPisCofinsDoProduto(resultado, produto);
-			resultado = aplicarCsosnStDoProduto(resultado, produto);
+			resultado = aplicarIcmsETaxaUfDoProduto(
+				resultado,
+				produto,
+				taxaUf,
+				contexto,
+			);
+			resultado = aplicarUltimaStDoProduto(resultado, produto);
+			resultado = aplicarDifalNoItem(resultado, produto, contexto);
 			resultado = aplicarIbsCbsDoProduto(resultado, produto);
 
 			if (!normalizarCodigoCest(resultado.cest)) {

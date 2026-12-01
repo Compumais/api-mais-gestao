@@ -4,6 +4,7 @@ import {
 	buscarNotaFiscalPorId,
 	listarItensPorNotaFiscal,
 } from "@/repositories/nota-fiscal-repositories.js";
+import { consultarSituacaoNfeVendaService } from "@/service/nfe-emissao/consultar-situacao-nfe-venda.js";
 import type { EnderecoEntregaPayloadNfe, LocalEntregaPayloadNfe } from "@/service/nfe-emissao/contexto-emissao-nfe.js";
 import {
 	emitirNfeVendaService,
@@ -18,6 +19,7 @@ import { extrairDadosEmissaoNfeSalvos } from "@/util/dados-emissao-nfe-nota.js";
 import {
 	httpBadRequest,
 	httpNaoEncontrado,
+	httpOk,
 	httpProibido,
 } from "@/util/http-util.js";
 import {
@@ -25,7 +27,7 @@ import {
 	notaEhModeloNfe55,
 } from "@/util/modelo-documento-fiscal-fluxo.js";
 import { STATUS_RASCUNHO_IMPORTACAO } from "@/util/nota-fiscal-constants.js";
-import { NFE_STATUS } from "@/util/nfe-status.js";
+import { NFE_STATUS, statusEhCancelada } from "@/util/nfe-status.js";
 import { normalizarPagamentoEmissaoNfe } from "@/util/normalizar-pagamento-emissao-nfe.js";
 
 type TransmitirNfeVendaParametros = {
@@ -88,7 +90,76 @@ export async function transmitirNfeVendaService({
 		);
 	}
 
+	if (statusEhCancelada(nota.status)) {
+		return httpBadRequest("NF-e cancelada não pode ser transmitida");
+	}
+
+	if (nota.codigostatusprotocolonfe === 206) {
+		return httpBadRequest(
+			"NF-e com numeração inutilizada ou encerrada na SEFAZ (cStat 206) não pode ser transmitida",
+		);
+	}
+
 	if (
+		nota.status === NFE_STATUS.INUTILIZADA ||
+		nota.status === NFE_STATUS.DENEGADA ||
+		nota.status === NFE_STATUS.CONFLITO
+	) {
+		return httpBadRequest(
+			"NF-e inutilizada, denegada ou em conflito não pode ser transmitida",
+		);
+	}
+
+	const deveConsultarSefazAntes =
+		nota.status === NFE_STATUS.TRANSMITINDO ||
+		nota.status === NFE_STATUS.PENDENTE_CONSULTA ||
+		nota.status === NFE_STATUS.RECUPERANDO ||
+		(nota.status === NFE_STATUS.REJEITADA &&
+			(nota.codigostatusprotocolonfe === 204 ||
+				nota.codigostatusprotocolonfe === 539));
+
+	if (deveConsultarSefazAntes) {
+		const consulta = await consultarSituacaoNfeVendaService({
+			idusuario,
+			idnotafiscal,
+		});
+
+		if (!consulta.success || !consulta.body) {
+			return {
+				success: false,
+				status: consulta.status,
+				error:
+					consulta.success === false
+						? consulta.error
+						: "Não foi possível consultar a situação da NF-e na SEFAZ",
+				code: consulta.success === false ? consulta.code : "CONSULTA_SEFAZ",
+			};
+		}
+
+		if (
+			consulta.body.status === NFE_STATUS.AUTORIZADA ||
+			statusEhCancelada(consulta.body.status) ||
+			consulta.body.status === NFE_STATUS.DENEGADA ||
+			consulta.body.status === NFE_STATUS.CONFLITO
+		) {
+			return httpOk({
+				idnotafiscal,
+				ambiente: nota.tipoambientenfe ?? undefined,
+				reemissao: true,
+				...(consulta.body.chave || nota.chavenfe
+					? { chave: consulta.body.chave ?? nota.chavenfe ?? undefined }
+					: {}),
+				...(consulta.body.protocolo || nota.protocolonfe
+					? {
+							protocolo:
+								consulta.body.protocolo ?? nota.protocolonfe ?? undefined,
+						}
+					: {}),
+				...(consulta.body.cStat ? { cStat: consulta.body.cStat } : {}),
+				...(consulta.body.xMotivo ? { xMotivo: consulta.body.xMotivo } : {}),
+			});
+		}
+	} else if (
 		nota.status !== NFE_STATUS.PENDENTE &&
 		nota.status !== NFE_STATUS.REJEITADA &&
 		nota.status !== STATUS_RASCUNHO_IMPORTACAO
@@ -121,6 +192,26 @@ export async function transmitirNfeVendaService({
 		nota.chavedocumentoreferenciado
 			? FIN_NFE_DEVOLUCAO
 			: undefined;
+
+	const pagamentoSalvo =
+		emissaoSalva?.pagamento?.formas && emissaoSalva.pagamento.formas.length > 0
+			? emissaoSalva.pagamento
+			: {
+					formas: [
+						{
+							tPag: formaPagamento,
+							vPag: valorTotal > 0 ? valorTotal : 0.01,
+						},
+					],
+				};
+	const pagamentoBase = normalizarPagamentoEmissaoNfe(pagamentoSalvo, {
+		finNFe,
+		valorNota: valorTotal,
+	});
+	const pagamentoParaEmissao =
+		finNFe !== FIN_NFE_DEVOLUCAO && pagamentoSalvo.vTroco !== undefined
+			? { ...pagamentoBase, vTroco: pagamentoSalvo.vTroco }
+			: pagamentoBase;
 
 	return emitirNfeVendaService({
 		idusuario,
@@ -166,17 +257,7 @@ export async function transmitirNfeVendaService({
 		localEntrega: localEntregaCompleto(emissaoSalva?.localEntrega)
 			? emissaoSalva.localEntrega
 			: undefined,
-		pagamento: normalizarPagamentoEmissaoNfe(
-			{
-				formas: [
-					{
-						tPag: formaPagamento,
-						vPag: valorTotal > 0 ? valorTotal : 0.01,
-					},
-				],
-			},
-			{ finNFe, valorNota: valorTotal },
-		),
+		pagamento: pagamentoParaEmissao,
 		informacoesAdicionais: nota.observacao ?? undefined,
 		documentoReferenciado:
 			documentoSalvo?.chaveNfe ||

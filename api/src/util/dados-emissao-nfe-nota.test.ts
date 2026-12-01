@@ -56,4 +56,41 @@ describe("montarSnapshotEmissaoNfe", () => {
 			endereco,
 		);
 	});
+
+	it("preserva múltiplas formas de pagamento, card, vTroco e conciliação junto com formaPagamento legado", () => {
+		const pagamento = {
+			formas: [
+				{ tPag: "01", vPag: 50, indPag: 0 },
+				{
+					tPag: "03",
+					vPag: 60,
+					indPag: 1,
+					card: { tpIntegra: 2, CNPJ: "10579611000190", tBand: "01", cAut: "123" },
+				},
+			],
+			vTroco: 5,
+		};
+		const conciliacao = {
+			cNF: "48291037",
+			tpEmis: 1,
+			dhEmi: "2026-11-26T10:15:30-03:00",
+			chavePrevista: "35261110579611000190550010000000421482910370",
+		};
+		const integracao = {
+			financeiroGeradoEm: "2026-11-26T10:16:00-03:00",
+			lancamentosCaixa: 1,
+		};
+
+		const snapshot = montarSnapshotEmissaoNfe({
+			pagamento,
+			conciliacao,
+			integracao,
+		});
+
+		expect(snapshot.emissao?.formaPagamento).toBe("01");
+		expect(snapshot.emissao?.pagamento).toEqual(pagamento);
+		expect(snapshot.emissao?.integracao).toEqual(integracao);
+		expect(snapshot.conciliacao).toEqual(conciliacao);
+		expect(extrairDadosEmissaoNfeSalvos(snapshot)?.pagamento).toEqual(pagamento);
+	});
 });

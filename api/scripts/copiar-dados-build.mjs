@@ -10,12 +10,20 @@ const origemPdvVersion = join(
 	rootDir,
 	"../src/data/pdv-updates/version.json",
 );
+const origemMatrizCompatibilidade = join(
+	rootDir,
+	"../src/data/matriz-compatibilidade-fiscal.json",
+);
 const destinoDir = join(rootDir, "../dist/src/data");
 const destinoPdvUpdatesDir = join(destinoDir, "pdv-updates");
 const destinoCfop = join(destinoDir, "cfop-padrao.json");
 const destinoTaxa = join(destinoDir, "taxauf-padrao.json");
 const destinoCest = join(destinoDir, "cest-globais.json");
 const destinoPdvVersion = join(destinoPdvUpdatesDir, "version.json");
+const destinoMatrizCompatibilidade = join(
+	destinoDir,
+	"matriz-compatibilidade-fiscal.json",
+);
 
 await mkdir(destinoDir, { recursive: true });
 await mkdir(destinoPdvUpdatesDir, { recursive: true });
@@ -23,3 +31,4 @@ await copyFile(origemCfop, destinoCfop);
 await copyFile(origemTaxa, destinoTaxa);
 await copyFile(origemCest, destinoCest);
 await copyFile(origemPdvVersion, destinoPdvVersion);
+await copyFile(origemMatrizCompatibilidade, destinoMatrizCompatibilidade);

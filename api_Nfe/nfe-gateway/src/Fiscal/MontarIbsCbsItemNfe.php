@@ -49,10 +49,17 @@ final class MontarIbsCbsItemNfe
 
 		$totais = [
 			'vBCIBSCBS' => 0.0,
+			'vDifIbsUf' => 0.0,
 			'vIBSUF' => 0.0,
+			'vDifIbsMun' => 0.0,
 			'vIBSMun' => 0.0,
 			'vIBS' => 0.0,
+			'vCredPresIbs' => 0.0,
+			'vDifCbs' => 0.0,
 			'vCBS' => 0.0,
+			'vCredPresCbs' => 0.0,
+			'vIBSMono' => 0.0,
+			'vCBSMono' => 0.0,
 		];
 		$algumInjetado = false;
 
@@ -94,32 +101,107 @@ final class MontarIbsCbsItemNfe
 
 			$vProd = self::resolverBaseCalculo($item, $xpath, $det);
 			$pIbs = self::paraFloat($ibs['aliquotaIbs'] ?? $ibs['aliquotaibs'] ?? 0);
+			$pIbsUf = array_key_exists('aliquotaIbsUf', $ibs) && $ibs['aliquotaIbsUf'] !== null && $ibs['aliquotaIbsUf'] !== ''
+				? self::paraFloat($ibs['aliquotaIbsUf'])
+				: $pIbs;
+			$pIbsMun = array_key_exists('aliquotaIbsMun', $ibs) && $ibs['aliquotaIbsMun'] !== null && $ibs['aliquotaIbsMun'] !== ''
+				? self::paraFloat($ibs['aliquotaIbsMun'])
+				: 0.0;
 			$pCbs = self::paraFloat($ibs['aliquotaCbs'] ?? $ibs['aliquotacbs'] ?? 0);
-			// Sem alíquota municipal dedicada no cadastro: IBS inteiro na UF.
-			$pIbsUf = $pIbs;
-			$pIbsMun = 0.0;
 
-			$vIbsUf = round($vProd * $pIbsUf / 100, 2);
-			$vIbsMun = round($vProd * $pIbsMun / 100, 2);
+			$gRed = is_array($ibs['gRed'] ?? null) ? $ibs['gRed'] : null;
+			$gDif = is_array($ibs['gDif'] ?? null) ? $ibs['gDif'] : null;
+			$gCredPres = is_array($ibs['gCredPres'] ?? null) ? $ibs['gCredPres'] : null;
+			$gTribRegular = is_array($ibs['gTribRegular'] ?? null) ? $ibs['gTribRegular'] : null;
+			$gMono = is_array($ibs['gIBSCBSMono'] ?? null) ? $ibs['gIBSCBSMono'] : null;
+
+			$pRedIbsUf = $gRed !== null ? self::paraFloat($gRed['pRedAliqIbsUf'] ?? 0) : 0.0;
+			$pRedIbsMun = $gRed !== null ? self::paraFloat($gRed['pRedAliqIbsMun'] ?? 0) : 0.0;
+			$pRedCbs = $gRed !== null ? self::paraFloat($gRed['pRedAliqCbs'] ?? 0) : 0.0;
+
+			$pEfetIbsUf = $pRedIbsUf > 0 ? round($pIbsUf * (1 - $pRedIbsUf / 100), 4) : $pIbsUf;
+			$pEfetIbsMun = $pRedIbsMun > 0 ? round($pIbsMun * (1 - $pRedIbsMun / 100), 4) : $pIbsMun;
+			$pEfetCbs = $pRedCbs > 0 ? round($pCbs * (1 - $pRedCbs / 100), 4) : $pCbs;
+
+			$pDifIbsUf = $gDif !== null ? self::paraFloat($gDif['pDifIbsUf'] ?? 0) : 0.0;
+			$pDifIbsMun = $gDif !== null ? self::paraFloat($gDif['pDifIbsMun'] ?? 0) : 0.0;
+			$pDifCbs = $gDif !== null ? self::paraFloat($gDif['pDifCbs'] ?? 0) : 0.0;
+
+			$vBrutoIbsUf = round($vProd * $pEfetIbsUf / 100, 2);
+			$vDifIbsUf = $pDifIbsUf > 0 ? round($vBrutoIbsUf * $pDifIbsUf / 100, 2) : 0.0;
+			$vIbsUf = round(max(0.0, $vBrutoIbsUf - $vDifIbsUf), 2);
+
+			$vBrutoIbsMun = round($vProd * $pEfetIbsMun / 100, 2);
+			$vDifIbsMun = $pDifIbsMun > 0 ? round($vBrutoIbsMun * $pDifIbsMun / 100, 2) : 0.0;
+			$vIbsMun = round(max(0.0, $vBrutoIbsMun - $vDifIbsMun), 2);
+
 			$vIbs = round($vIbsUf + $vIbsMun, 2);
-			$vCbs = round($vProd * $pCbs / 100, 2);
+
+			$vBrutoCbs = round($vProd * $pEfetCbs / 100, 2);
+			$vDifCbs = $pDifCbs > 0 ? round($vBrutoCbs * $pDifCbs / 100, 2) : 0.0;
+			$vCbs = round(max(0.0, $vBrutoCbs - $vDifCbs), 2);
 
 			$ns = $imposto->namespaceURI ?: 'http://www.portalfiscal.inf.br/nfe';
 			$ibsCbs = $dom->createElementNS($ns, 'IBSCBS');
 			$ibsCbs->appendChild($dom->createElementNS($ns, 'CST', $cst));
 			$ibsCbs->appendChild($dom->createElementNS($ns, 'cClassTrib', $cClassTrib));
 
-			if (in_array($cst, self::CST_COM_GIBSCBS, true)) {
+			if ($cst === '620' && $gMono !== null) {
+				$qBcMono = self::paraFloat($gMono['qBCMono'] ?? 0);
+				$adRemIbs = self::paraFloat($gMono['adRemIBS'] ?? 0);
+				$adRemCbs = self::paraFloat($gMono['adRemCBS'] ?? 0);
+				$vIbsMono = round($qBcMono * $adRemIbs, 2);
+				$vCbsMono = round($qBcMono * $adRemCbs, 2);
+
+				$monoEl = $dom->createElementNS($ns, 'gIBSCBSMono');
+				$gMonoPadrao = $dom->createElementNS($ns, 'gMonoPadrao');
+				$gMonoPadrao->appendChild($dom->createElementNS($ns, 'qBCMono', self::fmt4($qBcMono)));
+				$gMonoPadrao->appendChild($dom->createElementNS($ns, 'adRemIBS', self::fmt4($adRemIbs)));
+				$gMonoPadrao->appendChild($dom->createElementNS($ns, 'adRemCBS', self::fmt4($adRemCbs)));
+				$gMonoPadrao->appendChild($dom->createElementNS($ns, 'vIBSMono', self::fmt2($vIbsMono)));
+				$gMonoPadrao->appendChild($dom->createElementNS($ns, 'vCBSMono', self::fmt2($vCbsMono)));
+				$monoEl->appendChild($gMonoPadrao);
+				$monoEl->appendChild($dom->createElementNS($ns, 'vTotIBSMonoItem', self::fmt2($vIbsMono)));
+				$monoEl->appendChild($dom->createElementNS($ns, 'vTotCBSMonoItem', self::fmt2($vCbsMono)));
+				$ibsCbs->appendChild($monoEl);
+
+				$totais['vIBSMono'] += $vIbsMono;
+				$totais['vCBSMono'] += $vCbsMono;
+			} elseif (in_array($cst, self::CST_COM_GIBSCBS, true)) {
 				$g = $dom->createElementNS($ns, 'gIBSCBS');
 				$g->appendChild($dom->createElementNS($ns, 'vBC', self::fmt2($vProd)));
 
 				$gUf = $dom->createElementNS($ns, 'gIBSUF');
 				$gUf->appendChild($dom->createElementNS($ns, 'pIBSUF', self::fmt4($pIbsUf)));
+				if ($pDifIbsUf > 0) {
+					$elDifUf = $dom->createElementNS($ns, 'gDif');
+					$elDifUf->appendChild($dom->createElementNS($ns, 'pDif', self::fmt4($pDifIbsUf)));
+					$elDifUf->appendChild($dom->createElementNS($ns, 'vDif', self::fmt2($vDifIbsUf)));
+					$gUf->appendChild($elDifUf);
+				}
+				if ($pRedIbsUf > 0) {
+					$elRedUf = $dom->createElementNS($ns, 'gRed');
+					$elRedUf->appendChild($dom->createElementNS($ns, 'pRedAliq', self::fmt4($pRedIbsUf)));
+					$elRedUf->appendChild($dom->createElementNS($ns, 'pAliqEfet', self::fmt4($pEfetIbsUf)));
+					$gUf->appendChild($elRedUf);
+				}
 				$gUf->appendChild($dom->createElementNS($ns, 'vIBSUF', self::fmt2($vIbsUf)));
 				$g->appendChild($gUf);
 
 				$gMun = $dom->createElementNS($ns, 'gIBSMun');
 				$gMun->appendChild($dom->createElementNS($ns, 'pIBSMun', self::fmt4($pIbsMun)));
+				if ($pDifIbsMun > 0) {
+					$elDifMun = $dom->createElementNS($ns, 'gDif');
+					$elDifMun->appendChild($dom->createElementNS($ns, 'pDif', self::fmt4($pDifIbsMun)));
+					$elDifMun->appendChild($dom->createElementNS($ns, 'vDif', self::fmt2($vDifIbsMun)));
+					$gMun->appendChild($elDifMun);
+				}
+				if ($pRedIbsMun > 0) {
+					$elRedMun = $dom->createElementNS($ns, 'gRed');
+					$elRedMun->appendChild($dom->createElementNS($ns, 'pRedAliq', self::fmt4($pRedIbsMun)));
+					$elRedMun->appendChild($dom->createElementNS($ns, 'pAliqEfet', self::fmt4($pEfetIbsMun)));
+					$gMun->appendChild($elRedMun);
+				}
 				$gMun->appendChild($dom->createElementNS($ns, 'vIBSMun', self::fmt2($vIbsMun)));
 				$g->appendChild($gMun);
 
@@ -127,15 +209,70 @@ final class MontarIbsCbsItemNfe
 
 				$gCbs = $dom->createElementNS($ns, 'gCBS');
 				$gCbs->appendChild($dom->createElementNS($ns, 'pCBS', self::fmt4($pCbs)));
+				if ($pDifCbs > 0) {
+					$elDifCbs = $dom->createElementNS($ns, 'gDif');
+					$elDifCbs->appendChild($dom->createElementNS($ns, 'pDif', self::fmt4($pDifCbs)));
+					$elDifCbs->appendChild($dom->createElementNS($ns, 'vDif', self::fmt2($vDifCbs)));
+					$gCbs->appendChild($elDifCbs);
+				}
+				if ($pRedCbs > 0) {
+					$elRedCbs = $dom->createElementNS($ns, 'gRed');
+					$elRedCbs->appendChild($dom->createElementNS($ns, 'pRedAliq', self::fmt4($pRedCbs)));
+					$elRedCbs->appendChild($dom->createElementNS($ns, 'pAliqEfet', self::fmt4($pEfetCbs)));
+					$gCbs->appendChild($elRedCbs);
+				}
 				$gCbs->appendChild($dom->createElementNS($ns, 'vCBS', self::fmt2($vCbs)));
 				$g->appendChild($gCbs);
+
+				if ($gTribRegular !== null && !empty($gTribRegular['cstReg']) && !empty($gTribRegular['cClassTribReg'])) {
+					$pRegUf = self::paraFloat($gTribRegular['pAliqEfetRegIbsUf'] ?? 0);
+					$pRegMun = self::paraFloat($gTribRegular['pAliqEfetRegIbsMun'] ?? 0);
+					$pRegCbs = self::paraFloat($gTribRegular['pAliqEfetRegCbs'] ?? 0);
+					$elReg = $dom->createElementNS($ns, 'gTribRegular');
+					$elReg->appendChild($dom->createElementNS($ns, 'CSTReg', (string) $gTribRegular['cstReg']));
+					$elReg->appendChild($dom->createElementNS($ns, 'cClassTribReg', (string) $gTribRegular['cClassTribReg']));
+					$elReg->appendChild($dom->createElementNS($ns, 'pAliqEfetRegIBSUF', self::fmt4($pRegUf)));
+					$elReg->appendChild($dom->createElementNS($ns, 'vTribRegIBSUF', self::fmt2(round($vProd * $pRegUf / 100, 2))));
+					$elReg->appendChild($dom->createElementNS($ns, 'pAliqEfetRegIBSMun', self::fmt4($pRegMun)));
+					$elReg->appendChild($dom->createElementNS($ns, 'vTribRegIBSMun', self::fmt2(round($vProd * $pRegMun / 100, 2))));
+					$elReg->appendChild($dom->createElementNS($ns, 'pAliqEfetRegCBS', self::fmt4($pRegCbs)));
+					$elReg->appendChild($dom->createElementNS($ns, 'vTribRegCBS', self::fmt2(round($vProd * $pRegCbs / 100, 2))));
+					$g->appendChild($elReg);
+				}
+
+				if ($gCredPres !== null) {
+					$cCredPres = trim((string) ($gCredPres['cCredPres'] ?? ''));
+					$pCredIbs = self::paraFloat($gCredPres['pCredPresIbs'] ?? 0);
+					$pCredCbs = self::paraFloat($gCredPres['pCredPresCbs'] ?? 0);
+					if ($cCredPres !== '' && $pCredIbs > 0) {
+						$vCredIbs = round($vProd * $pCredIbs / 100, 2);
+						$elCredIbs = $dom->createElementNS($ns, 'gIBSCredPres');
+						$elCredIbs->appendChild($dom->createElementNS($ns, 'cCredPres', $cCredPres));
+						$elCredIbs->appendChild($dom->createElementNS($ns, 'pCredPres', self::fmt4($pCredIbs)));
+						$elCredIbs->appendChild($dom->createElementNS($ns, 'vCredPres', self::fmt2($vCredIbs)));
+						$g->appendChild($elCredIbs);
+						$totais['vCredPresIbs'] += $vCredIbs;
+					}
+					if ($cCredPres !== '' && $pCredCbs > 0) {
+						$vCredCbs = round($vProd * $pCredCbs / 100, 2);
+						$elCredCbs = $dom->createElementNS($ns, 'gCBSCredPres');
+						$elCredCbs->appendChild($dom->createElementNS($ns, 'cCredPres', $cCredPres));
+						$elCredCbs->appendChild($dom->createElementNS($ns, 'pCredPres', self::fmt4($pCredCbs)));
+						$elCredCbs->appendChild($dom->createElementNS($ns, 'vCredPres', self::fmt2($vCredCbs)));
+						$g->appendChild($elCredCbs);
+						$totais['vCredPresCbs'] += $vCredCbs;
+					}
+				}
 
 				$ibsCbs->appendChild($g);
 
 				$totais['vBCIBSCBS'] += $vProd;
+				$totais['vDifIbsUf'] += $vDifIbsUf;
 				$totais['vIBSUF'] += $vIbsUf;
+				$totais['vDifIbsMun'] += $vDifIbsMun;
 				$totais['vIBSMun'] += $vIbsMun;
 				$totais['vIBS'] += $vIbs;
+				$totais['vDifCbs'] += $vDifCbs;
 				$totais['vCBS'] += $vCbs;
 			}
 
@@ -223,29 +360,40 @@ final class MontarIbsCbsItemNfe
 		// PL_010 / TIBSCBSMonoTot: vBCIBSCBS → gIBS? → gCBS? → gMono? → gEstornoCred?
 		$gIbs = $dom->createElementNS($ns, 'gIBS');
 		$gUf = $dom->createElementNS($ns, 'gIBSUF');
-		$gUf->appendChild($dom->createElementNS($ns, 'vDif', $zero));
+		$gUf->appendChild($dom->createElementNS($ns, 'vDif', self::fmt2($totais['vDifIbsUf'] ?? 0.0)));
 		$gUf->appendChild($dom->createElementNS($ns, 'vDevTrib', $zero));
 		$gUf->appendChild($dom->createElementNS($ns, 'vIBSUF', self::fmt2($totais['vIBSUF'])));
 		$gIbs->appendChild($gUf);
 
 		$gMun = $dom->createElementNS($ns, 'gIBSMun');
-		$gMun->appendChild($dom->createElementNS($ns, 'vDif', $zero));
+		$gMun->appendChild($dom->createElementNS($ns, 'vDif', self::fmt2($totais['vDifIbsMun'] ?? 0.0)));
 		$gMun->appendChild($dom->createElementNS($ns, 'vDevTrib', $zero));
 		$gMun->appendChild($dom->createElementNS($ns, 'vIBSMun', self::fmt2($totais['vIBSMun'])));
 		$gIbs->appendChild($gMun);
 
 		$gIbs->appendChild($dom->createElementNS($ns, 'vIBS', self::fmt2($totais['vIBS'])));
-		$gIbs->appendChild($dom->createElementNS($ns, 'vCredPres', $zero));
+		$gIbs->appendChild($dom->createElementNS($ns, 'vCredPres', self::fmt2($totais['vCredPresIbs'] ?? 0.0)));
 		$gIbs->appendChild($dom->createElementNS($ns, 'vCredPresCondSus', $zero));
 		$ibsTot->appendChild($gIbs);
 
 		$gCbs = $dom->createElementNS($ns, 'gCBS');
-		$gCbs->appendChild($dom->createElementNS($ns, 'vDif', $zero));
+		$gCbs->appendChild($dom->createElementNS($ns, 'vDif', self::fmt2($totais['vDifCbs'] ?? 0.0)));
 		$gCbs->appendChild($dom->createElementNS($ns, 'vDevTrib', $zero));
 		$gCbs->appendChild($dom->createElementNS($ns, 'vCBS', self::fmt2($totais['vCBS'])));
-		$gCbs->appendChild($dom->createElementNS($ns, 'vCredPres', $zero));
+		$gCbs->appendChild($dom->createElementNS($ns, 'vCredPres', self::fmt2($totais['vCredPresCbs'] ?? 0.0)));
 		$gCbs->appendChild($dom->createElementNS($ns, 'vCredPresCondSus', $zero));
 		$ibsTot->appendChild($gCbs);
+
+		if (($totais['vIBSMono'] ?? 0.0) > 0 || ($totais['vCBSMono'] ?? 0.0) > 0) {
+			$gMonoTot = $dom->createElementNS($ns, 'gMono');
+			$gMonoTot->appendChild($dom->createElementNS($ns, 'vIBSMono', self::fmt2($totais['vIBSMono'] ?? 0.0)));
+			$gMonoTot->appendChild($dom->createElementNS($ns, 'vCBSMono', self::fmt2($totais['vCBSMono'] ?? 0.0)));
+			$gMonoTot->appendChild($dom->createElementNS($ns, 'vIBSMonoReten', $zero));
+			$gMonoTot->appendChild($dom->createElementNS($ns, 'vCBSMonoReten', $zero));
+			$gMonoTot->appendChild($dom->createElementNS($ns, 'vIBSMonoRet', $zero));
+			$gMonoTot->appendChild($dom->createElementNS($ns, 'vCBSMonoRet', $zero));
+			$ibsTot->appendChild($gMonoTot);
+		}
 
 		// PL_010b: ICMSTot → ISSQNtot? → retTrib? → ISTot? → IBSCBSTot → vNFTot?
 		$ancoragem = null;

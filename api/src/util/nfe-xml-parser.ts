@@ -26,6 +26,9 @@ export type ItemNFeXml = {
 	icmsst?: string | undefined;
 	mvaicmsst?: string | undefined;
 	fcpst?: string | undefined;
+	basefcpst?: string | undefined;
+	aliquotafcpst?: string | undefined;
+	valoricmssubstituto?: string | undefined;
 	aliquotapis?: string | undefined;
 	pis?: string | undefined;
 	aliquotacofins?: string | undefined;
@@ -222,6 +225,9 @@ function extrairIcmsItem(imposto: Record<string, unknown>): {
 	icmsst?: string | undefined;
 	mvaicmsst?: string | undefined;
 	fcpst?: string | undefined;
+	basefcpst?: string | undefined;
+	aliquotafcpst?: string | undefined;
+	valoricmssubstituto?: string | undefined;
 	aliquotaicmsst?: string | undefined;
 	basefcp?: string | undefined;
 	valorfcp?: string | undefined;
@@ -245,11 +251,14 @@ function extrairIcmsItem(imposto: Record<string, unknown>): {
 				percentualicms: paraStr(dados.pICMS),
 				icms: paraStr(dados.vICMS),
 				origem: toNumber(dados.orig),
-				baseicmsst: paraStr(dados.vBCST),
-				icmsst: paraStr(dados.vICMSST),
+				baseicmsst: paraStr(dados.vBCST ?? dados.vBCSTRet),
+				icmsst: paraStr(dados.vICMSST ?? dados.vICMSSTRet),
 				mvaicmsst: paraStr(dados.pMVAST ?? dados.pRedBCST),
-				fcpst: paraStr(dados.vFCPST),
-				aliquotaicmsst: paraStr(dados.pICMSST),
+				fcpst: paraStr(dados.vFCPST ?? dados.vFCPSTRet),
+				basefcpst: paraStr(dados.vBCFCPST ?? dados.vBCFCPSTRet),
+				aliquotafcpst: paraStr(dados.pFCPST ?? dados.pFCPSTRet),
+				aliquotaicmsst: paraStr(dados.pICMSST ?? dados.pST),
+				valoricmssubstituto: paraStr(dados.vICMSSubstituto),
 				basefcp: paraStr(dados.vBCFCP),
 				valorfcp: paraStr(dados.vFCP),
 			};

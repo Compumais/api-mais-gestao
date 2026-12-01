@@ -130,3 +130,34 @@ export function distribuirDescontosEmissaoNfe(
 		erros,
 	};
 }
+
+/**
+ * Variante tolerante para cálculo/rateio de totais: aplica as regras de
+ * `distribuirDescontosEmissaoNfe`, mas limita (clamp) o desconto do item ao
+ * bruto e o global à capacidade restante em vez de abortar o rateio
+ * (espelha `NfeEmissaoService.php`). A rejeição com erro permanece nos
+ * schemas de entrada, que usam `distribuirDescontosEmissaoNfe`.
+ */
+export function distribuirDescontosEmissaoNfeLimitado(
+	itens: ItemDescontoEmissao[],
+	descontoGlobalInformado = 0,
+): DistribuicaoDescontoEmissao {
+	let capacidadeTotal = 0;
+	const itensLimitados = itens.map((item) => {
+		const bruto = round2(
+			Math.max(0, item.quantidade) * Math.max(0, item.valorUnitario),
+		);
+		const desconto = Math.min(round2(Math.max(0, item.desconto ?? 0)), bruto);
+		capacidadeTotal = round2(capacidadeTotal + (bruto - desconto));
+		return {
+			quantidade: item.quantidade,
+			valorUnitario: item.valorUnitario,
+			desconto,
+		};
+	});
+	const global = Math.min(
+		round2(Math.max(0, descontoGlobalInformado || 0)),
+		capacidadeTotal,
+	);
+	return distribuirDescontosEmissaoNfe(itensLimitados, global);
+}

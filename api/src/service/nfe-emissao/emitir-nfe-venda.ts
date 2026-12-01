@@ -1,11 +1,15 @@
 import { v4 as uuidv4 } from "uuid";
-import { emitirNfeGateway } from "@/lib/nfe-gateway-client.js";
+import {
+	emitirNfeGateway,
+	formatarErroConexaoGateway,
+} from "@/lib/nfe-gateway-client.js";
 import type { HttpResponse } from "@/model/http-model.js";
 import type { NovoNotaFiscalItem } from "@/model/nota-fiscal-item-model.js";
 import type { NovaNotaFiscal } from "@/model/nota-fiscal-model.js";
-import { atualizarDav } from "@/repositories/dav-repositories.js";
+import { atualizarDav, buscarDavPorId } from "@/repositories/dav-repositories.js";
 import {
 	atualizarNotaFiscal,
+	buscarNotaFiscalPorChaveNfe,
 	criarNotaFiscalComItens,
 	substituirItensNotaFiscal,
 } from "@/repositories/nota-fiscal-repositories.js";
@@ -13,6 +17,7 @@ import { vincularAuditoriaFiscalNfeNota } from "@/repositories/regra-fiscal-repo
 import { enfileirarEnvioDominioSilencioso } from "@/service/dominio/enfileirar-envio-dominio.js";
 import { persistirLotesItensNotaEmissao } from "@/service/lote/persistir-lotes-itens-nota-emissao.js";
 import { salvarUltimaPreferenciaEmissaoNfe } from "@/service/nfe-configuracao/salvar-ultima-preferencia-emissao-nfe.js";
+import { consultarSituacaoNfeVendaService } from "@/service/nfe-emissao/consultar-situacao-nfe-venda.js";
 import type {
 	DestinatarioPayloadNfe,
 	DocumentoReferenciadoPayloadNfe,
@@ -38,6 +43,7 @@ import {
 	type TipoDevolucaoNfe,
 } from "@/util/cfop-devolucao-emissao-nfe.js";
 import {
+	type DadosEmissaoNfeSalvos,
 	montarDadosImportacaoItemEmissaoNfe,
 	montarSnapshotEmissaoNfe,
 } from "@/util/dados-emissao-nfe-nota.js";
@@ -46,13 +52,21 @@ import {
 	hojeBrasiliaIsoDate,
 } from "@/util/data-hora-brasilia.js";
 import { resolverDataHoraAutorizacao } from "@/util/extrair-dh-recbto-xml.js";
-import { httpOk } from "@/util/http-util.js";
+import { httpBadRequest, httpOk } from "@/util/http-util.js";
+import {
+	classificarResultadoEmissaoNfe55,
+	type ConciliacaoPersistidaNfe,
+	mesclarConciliacaoNfe,
+} from "@/util/identidade-emissao-nfe.js";
 import { NFE_STATUS } from "@/util/nfe-status.js";
 import {
 	normalizarCodigoStatusNfe,
 	normalizarCStatGateway,
-	resolverStatusPersistenciaEmissao,
 } from "@/util/resolver-status-emissao-nfe.js";
+import {
+	classificarRejeicaoSefazNfe,
+	type DiagnosticoRejeicaoSefazNfe,
+} from "@/util/classificar-rejeicao-sefaz-nfe.js";
 
 export type EmitirNfeVendaParametros = PrepararPayloadEmissaoNfeVendaParams;
 
@@ -65,6 +79,7 @@ export type ResultadoEmissaoNfeVenda = {
 	ambiente?: number;
 	reemissao?: boolean;
 	pendencias?: Array<{ codigo: string; mensagem: string }>;
+	diagnosticoRejeicao?: DiagnosticoRejeicaoSefazNfe;
 	integracao?: {
 		parcelasGeradas: number;
 		lancamentosCaixa: number;
@@ -192,6 +207,8 @@ function montarDadosNotaPersistencia(params: {
 	gerarEstoque?: boolean;
 	dataFaturamento?: string;
 	diasPagamento?: number;
+	conciliacao?: ConciliacaoPersistidaNfe;
+	integracaoSalva?: DadosEmissaoNfeSalvos["integracao"];
 }): NovaNotaFiscal {
 	const {
 		idnotafiscal,
@@ -241,6 +258,8 @@ function montarDadosNotaPersistencia(params: {
 		gerarEstoque,
 		dataFaturamento,
 		diasPagamento,
+		conciliacao,
+		integracaoSalva,
 	} = params;
 
 	const totais = totaisFiscais;
@@ -346,6 +365,8 @@ function montarDadosNotaPersistencia(params: {
 			gerarFinanceiro,
 			gerarEstoque,
 			pagamento,
+			integracao: integracaoSalva,
+			conciliacao,
 			dataFaturamento,
 			diasPagamento,
 			transporte,
@@ -416,6 +437,9 @@ export async function emitirNfeVendaService(
 		ambiente,
 		destinatario,
 		identidade,
+		identidadeNfe,
+		emissaoSalvaReemissao,
+		conciliacaoAnterior,
 		itensNormalizados,
 		transporteAjustado,
 		localEntrega,
@@ -452,32 +476,19 @@ export async function emitirNfeVendaService(
 
 	const { numeroNf, serie, idserie, idnotafiscal, reemissao } = numeracao;
 
-	const respostaGateway = await emitirNfeGateway(payloadGateway);
-
-	const cStat = normalizarCStatGateway(respostaGateway.cStat);
-	const cStatLote = normalizarCStatGateway(respostaGateway.cStatLote);
-	const xMotivo =
-		respostaGateway.xMotivo?.trim() ||
-		(!respostaGateway.sucesso ? respostaGateway.erro?.trim() : undefined) ||
-		null;
-	const erroTransmissao =
-		!respostaGateway.sucesso && !cStat ? (respostaGateway.erro ?? null) : null;
-
-	const statusPersistido = resolverStatusPersistenciaEmissao({
-		cStat,
-		protocolo: respostaGateway.protocolo,
-		erroTransmissao,
-	});
-
-	const cStatProtocolo = normalizarCodigoStatusNfe(cStat);
-	const cStatTransmissao = normalizarCodigoStatusNfe(cStatLote ?? cStat);
-
 	const agora = agoraBrasiliaIsoOffset();
 	const dataEmissao = hojeBrasiliaIsoDate();
-
 	const valortotalnota = totaisFiscais.totalNota.toFixed(2);
+	const conciliacaoPre: ConciliacaoPersistidaNfe = {
+		...conciliacaoAnterior,
+		cNF: identidadeNfe.cNF,
+		tpEmis: identidadeNfe.tpEmis,
+		dhEmi: identidadeNfe.dhEmi,
+		chavePrevista: identidadeNfe.chavePrevista,
+		tentativas: (conciliacaoAnterior?.tentativas ?? 0) + 1,
+	};
 
-	const dadosNota = montarDadosNotaPersistencia({
+	const dadosNotaPre = montarDadosNotaPersistencia({
 		idnotafiscal,
 		idempresa,
 		idusuario,
@@ -490,17 +501,13 @@ export async function emitirNfeVendaService(
 		vProd,
 		vFrete,
 		vDesc,
-		statusPersistido,
+		statusPersistido: NFE_STATUS.TRANSMITINDO,
 		resposta: {
-			chave: respostaGateway.chave,
-			protocolo: respostaGateway.protocolo,
-			xmlEnviado: respostaGateway.xmlEnviado,
-			xmlRetorno: respostaGateway.xmlRetorno,
-			xMotivo: xMotivo ?? undefined,
+			chave: identidadeNfe.chavePrevista,
 		},
-		cStatProtocolo,
-		cStatTransmissao,
-		mensagemTransmissao: xMotivo,
+		cStatProtocolo: null,
+		cStatTransmissao: null,
+		mensagemTransmissao: "Transmitindo NF-e para a SEFAZ.",
 		informacoesAdicionais,
 		documentoReferenciado,
 		finNFe,
@@ -531,6 +538,8 @@ export async function emitirNfeVendaService(
 		gerarEstoque: gerarEstoqueResolvido,
 		dataFaturamento: dataFaturamentoResolvida,
 		diasPagamento: diasPagamentoResolvido,
+		conciliacao: conciliacaoPre,
+		integracaoSalva: emissaoSalvaReemissao?.integracao,
 	});
 
 	const itensPersistencia = montarItensPersistencia(
@@ -538,17 +547,33 @@ export async function emitirNfeVendaService(
 		itensNormalizados,
 	);
 
-	if (reemissao) {
-		const { id, datainclusao, idusuarioinclusao, ...dadosAtualizacao } =
-			dadosNota;
-		void id;
-		void datainclusao;
-		void idusuarioinclusao;
+	try {
+		if (reemissao) {
+			const { id, datainclusao, idusuarioinclusao, ...dadosAtualizacao } =
+				dadosNotaPre;
+			void id;
+			void datainclusao;
+			void idusuarioinclusao;
 
-		await atualizarNotaFiscal(idnotafiscal, dadosAtualizacao);
-		await substituirItensNotaFiscal(idnotafiscal, itensPersistencia);
-	} else {
-		await criarNotaFiscalComItens(dadosNota, itensPersistencia);
+			await atualizarNotaFiscal(idnotafiscal, dadosAtualizacao);
+			await substituirItensNotaFiscal(idnotafiscal, itensPersistencia);
+		} else {
+			await criarNotaFiscalComItens(dadosNotaPre, itensPersistencia);
+		}
+	} catch (erro) {
+		const rec = erro as { code?: string; cause?: { code?: string }; message?: string };
+		const codigoPg = rec?.code ?? rec?.cause?.code;
+		const msg = rec?.message ?? "";
+		if (codigoPg === "23505" || msg.includes("Chave fiscal ativa")) {
+			return httpBadRequest(
+				"Já existe outra NF-e ativa com a mesma chave de acesso prevista nesta empresa",
+				{ code: "CHAVE_DUPLICADA" },
+			);
+		}
+		console.error("Erro ao persistir NF-e antes da transmissão:", erro);
+		return httpBadRequest(
+			"Não foi possível gravar a NF-e antes da transmissão à SEFAZ",
+		);
 	}
 
 	if (idAuditoriaFiscal) {
@@ -566,31 +591,6 @@ export async function emitirNfeVendaService(
 		})),
 	});
 
-	if (respostaGateway.xmlEnviado && respostaGateway.chave) {
-		await arquivarXmlNotaFiscal({
-			idnotafiscal,
-			idempresa,
-			xml: respostaGateway.xmlEnviado,
-			chavenfe: respostaGateway.chave,
-			tipo: "assinado",
-		}).catch(console.error);
-	}
-
-	if (
-		statusPersistido === NFE_STATUS.AUTORIZADA &&
-		respostaGateway.xmlRetorno &&
-		respostaGateway.chave
-	) {
-		await arquivarXmlNotaFiscal({
-			idnotafiscal,
-			idempresa,
-			xml: respostaGateway.xmlRetorno,
-			chavenfe: respostaGateway.chave,
-			protocolonfe: respostaGateway.protocolo,
-			tipo: "autorizado",
-		}).catch(console.error);
-	}
-
 	await salvarUltimaPreferenciaEmissaoNfe({
 		idempresa,
 		cfop: itens[0]?.cfop,
@@ -599,13 +599,175 @@ export async function emitirNfeVendaService(
 		indPres: ideEmissao.indPres,
 	}).catch(console.error);
 
-	const corpo: ResultadoEmissaoNfeVenda = { idnotafiscal, ambiente, reemissao };
-	if (respostaGateway.chave) corpo.chave = respostaGateway.chave;
-	if (respostaGateway.protocolo) corpo.protocolo = respostaGateway.protocolo;
-	if (cStat) corpo.cStat = cStat;
-	if (xMotivo) corpo.xMotivo = xMotivo;
+	let respostaGateway: Awaited<ReturnType<typeof emitirNfeGateway>>;
+	try {
+		respostaGateway = await emitirNfeGateway(payloadGateway);
+	} catch (erro) {
+		const mensagemErro = formatarErroConexaoGateway("", erro);
+		await atualizarNotaFiscal(idnotafiscal, {
+			mensagemtransmissaonfe: mensagemErro,
+		}).catch(console.error);
 
-	if (statusPersistido === NFE_STATUS.AUTORIZADA) {
+		return httpOk({
+			idnotafiscal,
+			ambiente,
+			reemissao,
+			chave: identidadeNfe.chavePrevista,
+			xMotivo: mensagemErro,
+		});
+	}
+
+	const cStat = normalizarCStatGateway(respostaGateway.cStat);
+	const cStatLote = normalizarCStatGateway(respostaGateway.cStatLote);
+	const xMotivo =
+		respostaGateway.xMotivo?.trim() ||
+		(!respostaGateway.sucesso ? respostaGateway.erro?.trim() : undefined) ||
+		null;
+
+	const classe = classificarResultadoEmissaoNfe55({
+		cStat,
+		protocolo: respostaGateway.protocolo,
+		erro: respostaGateway.erro,
+		xMotivo: respostaGateway.xMotivo,
+		sucesso: respostaGateway.sucesso,
+	});
+
+	const cStatProtocolo = normalizarCodigoStatusNfe(cStat);
+	const cStatTransmissao = normalizarCodigoStatusNfe(cStatLote ?? cStat);
+	const chaveResposta = respostaGateway.chave?.replace(/\D/g, "") || "";
+	const chavePersistida =
+		chaveResposta.length === 44 ? chaveResposta : identidadeNfe.chavePrevista;
+
+	if (respostaGateway.xmlEnviado && chavePersistida) {
+		await arquivarXmlNotaFiscal({
+			idnotafiscal,
+			idempresa,
+			xml: respostaGateway.xmlEnviado,
+			chavenfe: chavePersistida,
+			tipo: "assinado",
+		}).catch(console.error);
+	}
+
+	if (classe === "duplicidade") {
+		await atualizarNotaFiscal(idnotafiscal, {
+			status: NFE_STATUS.RECUPERANDO,
+			codigostatusprotocolonfe: cStatProtocolo,
+			codigostatustransmissaonfe: cStatTransmissao,
+			mensagemprotocolonfe: xMotivo,
+			mensagemtransmissaonfe: xMotivo,
+			arquivoxmlassinado: respostaGateway.xmlEnviado ?? null,
+		});
+
+		const consulta = await consultarSituacaoNfeVendaService({
+			idusuario,
+			idnotafiscal,
+		});
+
+		if (consulta.success && consulta.body) {
+			return httpOk({
+				idnotafiscal,
+				ambiente,
+				reemissao,
+				chave: consulta.body.chave ?? chavePersistida,
+				...(consulta.body.protocolo
+					? { protocolo: consulta.body.protocolo }
+					: {}),
+				...(consulta.body.cStat
+					? { cStat: consulta.body.cStat }
+					: cStat
+						? { cStat }
+						: {}),
+				...(consulta.body.xMotivo
+					? { xMotivo: consulta.body.xMotivo }
+					: xMotivo
+						? { xMotivo }
+						: {}),
+			});
+		}
+
+		return httpOk({
+			idnotafiscal,
+			ambiente,
+			reemissao,
+			chave: chavePersistida,
+			...(cStat ? { cStat } : {}),
+			...(!consulta.success && consulta.error
+				? { xMotivo: consulta.error }
+				: xMotivo
+					? { xMotivo }
+					: {}),
+		});
+	}
+
+	if (classe === "autorizada") {
+		if (chavePersistida !== identidadeNfe.chavePrevista) {
+			const outraNota = await buscarNotaFiscalPorChaveNfe(
+				idempresa,
+				chavePersistida,
+				idnotafiscal,
+			);
+			if (outraNota) {
+				const motivoConflito =
+					"Chave fiscal retornada pelo gateway já pertence a outra NF-e no sistema";
+				await atualizarNotaFiscal(idnotafiscal, {
+					status: NFE_STATUS.CONFLITO,
+					mensagemtransmissaonfe: motivoConflito,
+					dadosimportacao: mesclarConciliacaoNfe(dadosNotaPre.dadosimportacao, {
+						...conciliacaoPre,
+						conflito: {
+							motivo: motivoConflito,
+							chaveDivergente: chavePersistida,
+							idnotafiscalConflitante: outraNota.id,
+						},
+					}),
+				});
+				return httpBadRequest(motivoConflito, {
+					code: "CONFLITO_CHAVE_NFE",
+				});
+			}
+		}
+
+		await atualizarNotaFiscal(idnotafiscal, {
+			status: NFE_STATUS.AUTORIZADA,
+			chavenfe: chavePersistida,
+			protocolonfe: respostaGateway.protocolo ?? null,
+			codigostatusprotocolonfe: cStatProtocolo,
+			codigostatustransmissaonfe: cStatTransmissao,
+			mensagemprotocolonfe: xMotivo,
+			mensagemtransmissaonfe: xMotivo,
+			arquivoxmlassinado: respostaGateway.xmlEnviado ?? null,
+			arquivoxmlautorizada: respostaGateway.xmlRetorno ?? null,
+			datahoraautorizacao: resolverDataHoraAutorizacao({
+				xmlAutorizado: respostaGateway.xmlRetorno,
+				fallbackIso: agora,
+			}),
+			dadosimportacao: mesclarConciliacaoNfe(dadosNotaPre.dadosimportacao, {
+				...conciliacaoPre,
+				chaveSefaz: chavePersistida,
+			}),
+		});
+
+		if (respostaGateway.xmlRetorno && chavePersistida) {
+			await arquivarXmlNotaFiscal({
+				idnotafiscal,
+				idempresa,
+				xml: respostaGateway.xmlRetorno,
+				chavenfe: chavePersistida,
+				protocolonfe: respostaGateway.protocolo,
+				tipo: "autorizado",
+			}).catch(console.error);
+		}
+
+		const corpo: ResultadoEmissaoNfeVenda = {
+			idnotafiscal,
+			ambiente,
+			reemissao,
+			chave: chavePersistida,
+		};
+		if (respostaGateway.protocolo) corpo.protocolo = respostaGateway.protocolo;
+		if (cStat) corpo.cStat = cStat;
+		if (xMotivo) corpo.xMotivo = xMotivo;
+
 		const idsDavParaAtualizar =
 			iddavsResolvidos && iddavsResolvidos.length > 0
 				? iddavsResolvidos
@@ -614,6 +776,14 @@ export async function emitirNfeVendaService(
 					: [];
 
 		for (const idDav of idsDavParaAtualizar) {
+			const davAtual = await buscarDavPorId(idDav).catch(() => undefined);
+			if (
+				davAtual &&
+				((davAtual.idnotafiscal && davAtual.idnotafiscal !== idnotafiscal) ||
+					davAtual.status === 4)
+			) {
+				continue;
+			}
 			await atualizarDav(idDav, {
 				idnotafiscal,
 				datahorafaturamento: agora,
@@ -622,18 +792,26 @@ export async function emitirNfeVendaService(
 			}).catch(console.error);
 		}
 
-		const integracao = await integrarNotaFiscalVendaAutorizadaService({
-			idusuario,
-			idnotafiscal,
-			gerarFinanceiro: gerarFinanceiroResolvido,
-			gerarEstoque: gerarEstoqueResolvido,
-		}).catch((erro) => {
-			console.error("Erro na integração operacional da NF venda:", erro);
-			return null;
-		});
+		const integracaoJaExecutada = Boolean(
+			emissaoSalvaReemissao?.integracao?.financeiroGeradoEm ||
+				emissaoSalvaReemissao?.integracao?.estoqueGeradoEm ||
+				emissaoSalvaReemissao?.integracao?.vendaDashboardGeradaEm,
+		);
 
-		if (integracao?.success && integracao.body) {
-			corpo.integracao = integracao.body;
+		if (!integracaoJaExecutada) {
+			const integracao = await integrarNotaFiscalVendaAutorizadaService({
+				idusuario,
+				idnotafiscal,
+				gerarFinanceiro: gerarFinanceiroResolvido,
+				gerarEstoque: gerarEstoqueResolvido,
+			}).catch((erro) => {
+				console.error("Erro na integração operacional da NF venda:", erro);
+				return null;
+			});
+
+			if (integracao?.success && integracao.body) {
+				corpo.integracao = integracao.body;
+			}
 		}
 
 		void enfileirarEnvioDominioSilencioso({
@@ -641,6 +819,51 @@ export async function emitirNfeVendaService(
 			idnotafiscal,
 			tipo: "autorizada",
 		});
+
+		return httpOk(corpo);
+	}
+
+	if (classe === "denegada") {
+		await atualizarNotaFiscal(idnotafiscal, {
+			status: NFE_STATUS.DENEGADA,
+			codigostatusprotocolonfe: cStatProtocolo,
+			codigostatustransmissaonfe: cStatTransmissao,
+			mensagemprotocolonfe: xMotivo,
+			mensagemtransmissaonfe: xMotivo,
+			arquivoxmlassinado: respostaGateway.xmlEnviado ?? null,
+			arquivoxmldenegada: respostaGateway.xmlRetorno ?? null,
+		});
+	} else if (classe === "desconhecida") {
+		await atualizarNotaFiscal(idnotafiscal, {
+			status: NFE_STATUS.TRANSMITINDO,
+			codigostatusprotocolonfe: cStatProtocolo,
+			codigostatustransmissaonfe: cStatTransmissao,
+			mensagemprotocolonfe: xMotivo,
+			mensagemtransmissaonfe: xMotivo ?? "Aguardando retorno da SEFAZ.",
+			arquivoxmlassinado: respostaGateway.xmlEnviado ?? null,
+		});
+	} else {
+		await atualizarNotaFiscal(idnotafiscal, {
+			status: NFE_STATUS.REJEITADA,
+			codigostatusprotocolonfe: cStatProtocolo,
+			codigostatustransmissaonfe: cStatTransmissao,
+			mensagemprotocolonfe: xMotivo,
+			mensagemtransmissaonfe: xMotivo,
+			arquivoxmlassinado: respostaGateway.xmlEnviado ?? null,
+		});
+	}
+
+	const corpo: ResultadoEmissaoNfeVenda = {
+		idnotafiscal,
+		ambiente,
+		reemissao,
+		chave: chavePersistida,
+	};
+	if (respostaGateway.protocolo) corpo.protocolo = respostaGateway.protocolo;
+	if (cStat) corpo.cStat = cStat;
+	if (xMotivo) corpo.xMotivo = xMotivo;
+	if (classe === "rejeitada" || classe === "denegada") {
+		corpo.diagnosticoRejeicao = classificarRejeicaoSefazNfe(cStat, xMotivo);
 	}
 
 	return httpOk(corpo);

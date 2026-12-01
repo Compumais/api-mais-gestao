@@ -2,8 +2,12 @@ import type {
 	EnderecoEntregaPayloadNfe,
 	ItemPayloadNfe,
 	LocalEntregaPayloadNfe,
+	PagamentoPayloadNfe,
 } from "@/service/nfe-emissao/contexto-emissao-nfe.js";
 import type { TipoDevolucaoNfe } from "@/util/cfop-devolucao-emissao-nfe.js";
+import type { ConciliacaoPersistidaNfe } from "@/util/identidade-emissao-nfe.js";
+
+export type PagamentoSalvoEmissaoNfe = PagamentoPayloadNfe;
 
 export type DadosTributacaoItemEmissaoNfe = {
 	cest?: string;
@@ -81,6 +85,7 @@ export type DadosEmissaoNfeSalvos = {
 	indPres?: number;
 	idDest?: number;
 	formaPagamento?: string;
+	pagamento?: PagamentoSalvoEmissaoNfe;
 	idserienfe?: string;
 	iddav?: string;
 	iddavs?: string[];
@@ -128,7 +133,59 @@ export type DadosEmissaoNfeSalvos = {
 
 export type DadosImportacaoEmissaoNfe = {
 	emissao?: DadosEmissaoNfeSalvos;
+	conciliacao?: ConciliacaoPersistidaNfe;
 };
+
+function normalizarPagamentoSnapshot(
+	pagamento?: {
+		formas?: Array<{
+			tPag?: string;
+			vPag?: number;
+			indPag?: number;
+			card?: {
+				tpIntegra?: number;
+				CNPJ?: string;
+				tBand?: string;
+				cAut?: string;
+			};
+		}>;
+		vTroco?: number;
+	},
+): PagamentoSalvoEmissaoNfe | undefined {
+	if (!pagamento?.formas || pagamento.formas.length === 0) {
+		return undefined;
+	}
+
+	const formas = pagamento.formas
+		.map((forma) => {
+			const tPag = forma.tPag?.trim();
+			const vPag = forma.vPag;
+			if (!tPag || vPag == null || !Number.isFinite(vPag)) {
+				return null;
+			}
+			return {
+				tPag,
+				vPag,
+				...(forma.indPag !== undefined ? { indPag: forma.indPag } : {}),
+				...(forma.card ? { card: forma.card } : {}),
+			};
+		})
+		.filter(
+			(forma): forma is PagamentoSalvoEmissaoNfe["formas"][number] =>
+				forma !== null,
+		);
+
+	if (formas.length === 0) {
+		return undefined;
+	}
+
+	return {
+		formas,
+		...(pagamento.vTroco !== undefined && Number.isFinite(pagamento.vTroco)
+			? { vTroco: pagamento.vTroco }
+			: {}),
+	};
+}
 
 export function montarSnapshotEmissaoNfe(params: {
 	natOp?: string;
@@ -147,7 +204,22 @@ export function montarSnapshotEmissaoNfe(params: {
 	}>;
 	gerarFinanceiro?: boolean;
 	gerarEstoque?: boolean;
-	pagamento?: { formas?: Array<{ tPag?: string }> };
+	pagamento?: {
+		formas?: Array<{
+			tPag?: string;
+			vPag?: number;
+			indPag?: number;
+			card?: {
+				tpIntegra?: number;
+				CNPJ?: string;
+				tBand?: string;
+				cAut?: string;
+			};
+		}>;
+		vTroco?: number;
+	};
+	integracao?: DadosEmissaoNfeSalvos["integracao"];
+	conciliacao?: ConciliacaoPersistidaNfe;
 	dataFaturamento?: string;
 	diasPagamento?: number;
 	transporte?: { modFrete?: number };
@@ -171,6 +243,7 @@ export function montarSnapshotEmissaoNfe(params: {
 	const chaveRef =
 		params.documentoReferenciado?.chave ??
 		params.documentoReferenciado?.chaveNfe;
+	const pagamentoSnapshot = normalizarPagamentoSnapshot(params.pagamento);
 
 	return {
 		emissao: {
@@ -187,6 +260,8 @@ export function montarSnapshotEmissaoNfe(params: {
 			gerarFinanceiro: params.gerarFinanceiro,
 			gerarEstoque: params.gerarEstoque,
 			formaPagamento: params.pagamento?.formas?.[0]?.tPag ?? "01",
+			...(pagamentoSnapshot ? { pagamento: pagamentoSnapshot } : {}),
+			...(params.integracao ? { integracao: params.integracao } : {}),
 			dataFaturamento: params.dataFaturamento,
 			diasPagamento: params.diasPagamento,
 			transporte: {
@@ -217,6 +292,7 @@ export function montarSnapshotEmissaoNfe(params: {
 						}
 					: undefined,
 		},
+		...(params.conciliacao ? { conciliacao: params.conciliacao } : {}),
 	};
 }
 

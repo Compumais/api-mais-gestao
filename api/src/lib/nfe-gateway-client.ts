@@ -266,6 +266,26 @@ export async function cancelarNfeGateway(payload: {
 	return chamarNfeGateway<NfeGatewayEventoResposta>("/nfe/cancelar", payload);
 }
 
+export type NfeGatewayCartaCorrecaoResposta = NfeGatewayEventoResposta & {
+	nSeqEvento?: number;
+};
+
+export async function cartaCorrecaoNfeGateway(payload: {
+	configJson: Record<string, unknown>;
+	pfxBase64: string;
+	senha: string;
+	dados: {
+		chave: string;
+		correcao: string;
+		sequencia?: number;
+	};
+}): Promise<NfeGatewayCartaCorrecaoResposta> {
+	return chamarNfeGateway<NfeGatewayCartaCorrecaoResposta>(
+		"/nfe/carta-correcao",
+		payload,
+	);
+}
+
 export async function inutilizarNfeGateway(payload: {
 	configJson: Record<string, unknown>;
 	pfxBase64: string;

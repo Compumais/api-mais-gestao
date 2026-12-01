@@ -7,6 +7,7 @@ namespace MaisGestao\NfeGateway\Services;
 use MaisGestao\NfeGateway\Fiscal\MontarIbsCbsItemNfe;
 use MaisGestao\NfeGateway\Fiscal\MontarPisCofinsItemNfe;
 use MaisGestao\NfeGateway\Fiscal\MontarRastroItemNfe;
+use MaisGestao\NfeGateway\Fiscal\ValidarXmlXsdNfe;
 use NFePHP\NFe\Complements;
 use NFePHP\NFe\Common\Standardize;
 use NFePHP\NFe\Make;
@@ -260,21 +261,30 @@ final class NfeEmissaoService
 		}
 
 		// ── itens ────────────────────────────────────────────────────────────
-		$vProdTotal = 0;
-		$vIcmsTotal = 0;
-		$vBcTotal   = 0;
-		$vBcStTotal = 0;
-		$vStTotal   = 0;
-		$vIpiTotal  = 0;
-		$vIpiDevolTotal = 0;
-		$vFcpStTotal = 0;
-		$vFcpStRetTotal = 0;
-		$vIcmsDesonTotal = 0;
-		$vIcmsMonoRetTotal = 0;
-		$vIcmsMonoRetenTotal = 0;
-		$vPisTotal  = 0;
-		$vCofinsTotal = 0;
-		$vTotTribTotal = 0;
+		$vProdTotal = 0.0;
+		$vIcmsTotal = 0.0;
+		$vBcTotal   = 0.0;
+		$vFcpTotal  = 0.0;
+		$vFcpUfDestTotal = 0.0;
+		$vIcmsUfDestTotal = 0.0;
+		$vIcmsUfRemetTotal = 0.0;
+		$vBcStTotal = 0.0;
+		$vStTotal   = 0.0;
+		$vIpiTotal  = 0.0;
+		$vIpiDevolTotal = 0.0;
+		$vFcpStTotal = 0.0;
+		$vFcpStRetTotal = 0.0;
+		$vIcmsDesonTotal = 0.0;
+		$vIcmsDesonDeduzidoTotal = 0.0;
+		$qBcMonoTotal = 0.0;
+		$vIcmsMonoTotal = 0.0;
+		$qBcMonoRetenTotal = 0.0;
+		$vIcmsMonoRetenTotal = 0.0;
+		$qBcMonoRetTotal = 0.0;
+		$vIcmsMonoRetTotal = 0.0;
+		$vPisTotal  = 0.0;
+		$vCofinsTotal = 0.0;
+		$vTotTribTotal = 0.0;
 
 		$vFreteTotal = (float) ($totais['frete'] ?? 0);
 		$vSegTotal = (float) ($totais['seguro'] ?? 0);
@@ -308,7 +318,7 @@ final class NfeEmissaoService
 			$vSegItem = (float) ($item['vSeg'] ?? 0);
 			$vDescItem = (float) ($item['vDesc'] ?? 0);
 			$vOutroItem = (float) ($item['vOutro'] ?? 0);
-			$vProdLiquido = round(max(0, $vProd - $vDescItem), 2);
+			$vProdLiquido = round(max(0, $vProd - $vDescItem + $vFreteItem + $vSegItem + $vOutroItem), 2);
 			$vFreteSomadoItens = round($vFreteSomadoItens + $vFreteItem, 2);
 			$vSegSomadoItens = round($vSegSomadoItens + $vSegItem, 2);
 			$vDescSomadoItens = round($vDescSomadoItens + $vDescItem, 2);
@@ -385,74 +395,35 @@ final class NfeEmissaoService
 					$csosn = $cst;
 				}
 
-				$mk->tagICMSSN(self::montarTagIcmsSn($nItem, $orig, $csosn, $item, $vProd));
+				$tagSn = self::montarTagIcmsSn($nItem, $orig, $csosn, $item, $vProdLiquido);
+				$mk->tagICMSSN($tagSn);
+				if ($csosn === '900') {
+					$vBcTotal = round($vBcTotal + (float) ($tagSn->vBC ?? 0), 2);
+					$vIcmsTotal = round($vIcmsTotal + (float) ($tagSn->vICMS ?? 0), 2);
+				}
 			} else {
 				$cstDigitos = preg_replace('/\D/', '', $cst);
 				$cstIcms = ($cstDigitos !== null && $cstDigitos !== '')
 					? substr(str_pad($cstDigitos, 2, '0', STR_PAD_LEFT), -2)
 					: '00';
-				// Grupo ICMS40 (leiaute 4.00): CST 40/41/50 sem vBC/pICMS/vICMS.
-				if (in_array($cstIcms, ['40', '41', '50'], true)) {
-					$tagIcms40 = [
-						'item' => $nItem,
-						'orig' => $orig,
-						'CST'  => $cstIcms,
-					];
-					$vIcmsDesonItem = round((float) ($item['valorIcmsDesonerado'] ?? 0), 2);
-					if ($vIcmsDesonItem > 0) {
-						$tagIcms40['vICMSDeson'] = $vIcmsDesonItem;
-						if (isset($item['motDesICMS']) && $item['motDesICMS'] !== '' && $item['motDesICMS'] !== null) {
-							$tagIcms40['motDesICMS'] = (int) $item['motDesICMS'];
-						}
-					}
-					$mk->tagICMS((object) $tagIcms40);
-				} elseif ($cstIcms === '60') {
-					// Grupo ICMS60: ICMS cobrado anteriormente por ST — sem vBC próprio.
-					// Acumular vBC aqui gera rejeição 531 (ICMSTot/vBC ≠ Σ vBC dos itens).
-					$tagIcms60 = [
-						'item' => $nItem,
-						'orig' => $orig,
-						'CST'  => '60',
-					];
-					foreach ([
-						'vBCSTRet' => ['vBCSTRet', 'baseIcmsStRet'],
-						'pST' => ['pST', 'percentualSt'],
-						'vICMSSubstituto' => ['vICMSSubstituto', 'valorIcmsSubstituto'],
-						'vICMSSTRet' => ['vICMSSTRet', 'valorIcmsStRet'],
-						'vBCFCPSTRet' => ['vBCFCPSTRet', 'baseFcpStRet'],
-						'pFCPSTRet' => ['pFCPSTRet', 'aliquotaFcpStRet'],
-						'vFCPSTRet' => ['vFCPSTRet', 'valorFcpStRet'],
-					] as $campoXml => $aliases) {
-						$valor = self::resolverNumeroItem($item, $aliases);
-						if ($valor !== null && $valor > 0) {
-							$tagIcms60[$campoXml] = round($valor, 2);
-						}
-					}
-					$mk->tagICMS((object) $tagIcms60);
-				} else {
-					$vBC = self::resolverBaseIcmsItem($item, $vProdLiquido);
-					$pICMS = (float) ($item['aliquotaIcms'] ?? 0);
-					$vICMS = array_key_exists('valorIcms', $item)
-						&& $item['valorIcms'] !== null
-						&& $item['valorIcms'] !== ''
-						? round((float) $item['valorIcms'], 2)
-						: round($vBC * $pICMS / 100, 2);
-					if ($pICMS <= 0 && $vBC > 0 && $vICMS > 0) {
-						$pICMS = round($vICMS / $vBC * 100, 4);
-					}
-					// Arredonda por item antes de acumular (evita rejeição 531: BC total ≠ Σ itens).
-					$vBcTotal = round($vBcTotal + $vBC, 2);
-					$vIcmsTotal = round($vIcmsTotal + $vICMS, 2);
-					$mk->tagICMS((object) [
-						'item'  => $nItem,
-						'orig'  => $orig,
-						'CST'   => $cstIcms,
-						'modBC' => 3,
-						'vBC'   => $vBC,
-						'pICMS' => $pICMS,
-						'vICMS' => $vICMS,
-					]);
-				}
+				$icmsNormal = self::montarTagIcmsNormal($nItem, $orig, $cstIcms, $item, $vProdLiquido);
+				$mk->tagICMS($icmsNormal['tag']);
+				$vBcTotal = round($vBcTotal + $icmsNormal['vBC'], 2);
+				$vIcmsTotal = round($vIcmsTotal + $icmsNormal['vICMS'], 2);
+				$vFcpTotal = round($vFcpTotal + $icmsNormal['vFCP'], 2);
+				$vIcmsDesonDeduzidoTotal = round($vIcmsDesonDeduzidoTotal + $icmsNormal['vICMSDesonDeduzido'], 2);
+				$qBcMonoTotal = round($qBcMonoTotal + $icmsNormal['qBCMono'], 4);
+				$vIcmsMonoTotal = round($vIcmsMonoTotal + $icmsNormal['vICMSMono'], 2);
+				$qBcMonoRetenTotal = round($qBcMonoRetenTotal + $icmsNormal['qBCMonoReten'], 4);
+				$qBcMonoRetTotal = round($qBcMonoRetTotal + $icmsNormal['qBCMonoRet'], 4);
+			}
+
+			$tagUfDest = self::montarTagIcmsUfDest($nItem, $item);
+			if ($tagUfDest !== null) {
+				$mk->tagICMSUFDest($tagUfDest);
+				$vFcpUfDestTotal = round($vFcpUfDestTotal + (float) ($tagUfDest->vFCPUFDest ?? 0), 2);
+				$vIcmsUfDestTotal = round($vIcmsUfDestTotal + (float) ($tagUfDest->vICMSUFDest ?? 0), 2);
+				$vIcmsUfRemetTotal = round($vIcmsUfRemetTotal + (float) ($tagUfDest->vICMSUFRemet ?? 0), 2);
 			}
 
 			$vIPI = round((float) ($item['valorIpi'] ?? 0), 2);
@@ -509,15 +480,15 @@ final class NfeEmissaoService
 		$vDesc    = $vDescSomadoItens;
 		$vOutro   = $vOutroSomadoItens;
 		$vNF      = round(
-			$vProdTotal + $vFrete + $vSeg + $vOutro - $vDesc + $vIpiTotal + $vIpiDevolTotal + $vStTotal + $vFcpStTotal,
+			$vProdTotal - $vDesc - $vIcmsDesonDeduzidoTotal + $vStTotal + $vFcpStTotal + $vFrete + $vSeg + $vOutro + $vIpiTotal + $vIpiDevolTotal + $vIcmsMonoTotal + $vIcmsMonoRetenTotal,
 			2
 		);
 
-		$mk->tagICMSTot((object) [
+		$icmsTotTag = [
 			'vBC'        => round($vBcTotal, 2),
 			'vICMS'      => round($vIcmsTotal, 2),
 			'vICMSDeson' => round($vIcmsDesonTotal, 2),
-			'vFCP'       => 0,
+			'vFCP'       => round($vFcpTotal, 2),
 			'vBCST'      => round($vBcStTotal, 2),
 			'vST'        => round($vStTotal, 2),
 			'vFCPST'     => round($vFcpStTotal, 2),
@@ -534,17 +505,43 @@ final class NfeEmissaoService
 			'vOutro'     => $vOutro,
 			'vNF'        => $vNF,
 			'vTotTrib'   => round($vTotTribTotal, 2),
-		]);
+		];
+		if ($vFcpUfDestTotal > 0 || $vIcmsUfDestTotal > 0 || $vIcmsUfRemetTotal > 0) {
+			$icmsTotTag['vFCPUFDest'] = round($vFcpUfDestTotal, 2);
+			$icmsTotTag['vICMSUFDest'] = round($vIcmsUfDestTotal, 2);
+			$icmsTotTag['vICMSUFRemet'] = round($vIcmsUfRemetTotal, 2);
+		}
+		if ($qBcMonoTotal > 0 || $vIcmsMonoTotal > 0) {
+			$icmsTotTag['qBCMono'] = round($qBcMonoTotal, 4);
+			$icmsTotTag['vICMSMono'] = round($vIcmsMonoTotal, 2);
+		}
+		if ($qBcMonoRetenTotal > 0 || $vIcmsMonoRetenTotal > 0) {
+			$icmsTotTag['qBCMonoReten'] = round($qBcMonoRetenTotal, 4);
+			$icmsTotTag['vICMSMonoReten'] = round($vIcmsMonoRetenTotal, 2);
+		}
+		if ($qBcMonoRetTotal > 0 || $vIcmsMonoRetTotal > 0) {
+			$icmsTotTag['qBCMonoRet'] = round($qBcMonoRetTotal, 4);
+			$icmsTotTag['vICMSMonoRet'] = round($vIcmsMonoRetTotal, 2);
+		}
+		$mk->tagICMSTot((object) $icmsTotTag);
 
 		// ── transporte ───────────────────────────────────────────────────────
-		$modFrete = (int) ($transporte['modFrete'] ?? 9);
-		if ($vFrete > 0 && $modFrete === 9) {
-			$modFrete = 0;
+		$idDest = (int) ($ide['idDest'] ?? 1);
+		$gruposTransp = self::montarGruposTransporte(
+			is_array($transporte) ? $transporte : [],
+			$vFrete,
+			$idDest,
+		);
+		$mk->tagtransp($gruposTransp['transp']);
+		if ($gruposTransp['transporta'] !== null) {
+			$mk->tagtransporta($gruposTransp['transporta']);
 		}
-
-		$mk->tagtransp((object) [
-			'modFrete' => $modFrete,
-		]);
+		if ($gruposTransp['veicTransp'] !== null) {
+			$mk->tagveicTransp($gruposTransp['veicTransp']);
+		}
+		foreach ($gruposTransp['volumes'] as $vol) {
+			$mk->tagvol($vol);
+		}
 
 		// ── pagamento ────────────────────────────────────────────────────────
 		$mk->tagpag((object) []);
@@ -634,6 +631,10 @@ final class NfeEmissaoService
 		$tools = SpedNfeFactory::criarTools($configJson, $pfxBase64, $senha);
 		$tools->model($mod);
 		$xmlAssinado = $tools->signNFe($xml);
+
+		if (($configJson['validarXsdLocal'] ?? true) !== false) {
+			ValidarXmlXsdNfe::validarSeDisponivel($xmlAssinado, 'nfe', $schema);
+		}
 
 		return [
 			'xmlAssinado' => $xmlAssinado,
@@ -1221,7 +1222,7 @@ final class NfeEmissaoService
 	 *
 	 * @param array<string, mixed> $item
 	 */
-	private static function montarTagIcmsSn(
+	public static function montarTagIcmsSn(
 		int $nItem,
 		int $orig,
 		string $csosn,
@@ -1254,17 +1255,38 @@ final class NfeEmissaoService
 		}
 
 		if ($csosn === '500') {
-			$vBCSTRet = self::resolverNumeroItem($item, ['vBCSTRet', 'baseIcmsStRet']);
-			$vICMSSTRet = self::resolverNumeroItem($item, ['vICMSSTRet', 'valorIcmsStRet']);
-			if ($vBCSTRet !== null) {
-				$dados['vBCSTRet'] = round($vBCSTRet, 2);
-			}
-			if ($vICMSSTRet !== null) {
-				$dados['vICMSSTRet'] = round($vICMSSTRet, 2);
+			foreach ([
+				'vBCSTRet' => ['vBCSTRet', 'baseIcmsStRet'],
+				'pST' => ['pST', 'percentualSt'],
+				'vICMSSubstituto' => ['vICMSSubstituto', 'valorIcmsSubstituto'],
+				'vICMSSTRet' => ['vICMSSTRet', 'valorIcmsStRet'],
+				'vBCFCPSTRet' => ['vBCFCPSTRet', 'baseFcpStRet'],
+				'pFCPSTRet' => ['pFCPSTRet', 'aliquotaFcpStRet'],
+				'vFCPSTRet' => ['vFCPSTRet', 'valorFcpStRet'],
+			] as $campoXml => $aliases) {
+				$valor = self::resolverNumeroItem($item, $aliases);
+				if ($valor !== null) {
+					$dados[$campoXml] = round($valor, $campoXml === 'pST' || $campoXml === 'pFCPSTRet' ? 4 : 2);
+				}
 			}
 		}
 
-		if (in_array($csosn, ['201', '202', '203'], true)) {
+		if (in_array($csosn, ['201', '202', '203', '900'], true)) {
+			if ($csosn === '900') {
+				$vBc900 = self::resolverNumeroItem($item, ['vBC', 'baseIcms']);
+				$pIcms900 = self::resolverNumeroItem($item, ['pICMS', 'aliquotaIcms']);
+				$vIcms900 = self::resolverNumeroItem($item, ['vICMS', 'valorIcms']);
+				if ($vBc900 !== null && $vBc900 > 0) {
+					$dados['modBC'] = (int) (self::resolverNumeroItem($item, ['modBC']) ?? 3);
+					$dados['vBC'] = round($vBc900, 2);
+					$pRedBc900 = self::resolverNumeroItem($item, ['pRedBC', 'percentualReducaoBc', 'percentualReducaoBcIcms']);
+					if ($pRedBc900 !== null && $pRedBc900 > 0) {
+						$dados['pRedBC'] = round($pRedBc900, 4);
+					}
+					$dados['pICMS'] = round($pIcms900 ?? 0.0, 4);
+					$dados['vICMS'] = $vIcms900 !== null ? round($vIcms900, 2) : round($dados['vBC'] * $dados['pICMS'] / 100, 2);
+				}
+			}
 			foreach ([
 				'modBCST' => ['modBCST'],
 				'pMVAST' => ['pMVAST', 'percentualMvaSt'],
@@ -1281,12 +1303,446 @@ final class NfeEmissaoService
 					$dados[$campoXml] = round($valor, $campoXml === 'modBCST' ? 0 : 2);
 				}
 			}
-			if (isset($dados['pMVAST']) && !isset($dados['modBCST'])) {
+			if (!isset($dados['modBCST']) && (isset($dados['pMVAST']) || isset($dados['vBCST']) || isset($dados['vICMSST']))) {
 				$dados['modBCST'] = 4;
 			}
 		}
 
 		return (object) $dados;
+	}
+
+	/**
+	 * Monta o grupo ICMS para Regime Normal (CRT = 3) cobrindo todos os CSTs:
+	 * 00, 10, 20, 30, 40/41/50, 51, 60, 70, 90 e monofásicos 02, 15, 53, 61.
+	 *
+	 * @param array<string, mixed> $item
+	 * @return array{
+	 *   tag: object,
+	 *   vBC: float,
+	 *   vICMS: float,
+	 *   vFCP: float,
+	 *   vICMSDesonDeduzido: float,
+	 *   qBCMono: float,
+	 *   vICMSMono: float,
+	 *   qBCMonoReten: float,
+	 *   qBCMonoRet: float
+	 * }
+	 */
+	public static function montarTagIcmsNormal(
+		int $nItem,
+		int $orig,
+		string $cstIcms,
+		array $item,
+		float $vProdLiquido,
+	): array {
+		$tag = [
+			'item' => $nItem,
+			'orig' => $orig,
+			'CST' => $cstIcms,
+		];
+		$vBC = 0.0;
+		$vICMS = 0.0;
+		$vFCP = 0.0;
+		$vICMSDesonDeduzido = 0.0;
+		$qBCMono = 0.0;
+		$vICMSMono = 0.0;
+		$qBCMonoReten = 0.0;
+		$qBCMonoRet = 0.0;
+
+		$anexarDesoneracao = static function (array &$destino, array $src) use (&$vICMSDesonDeduzido): void {
+			$vDeson = self::resolverNumeroItem($src, ['vICMSDeson', 'valorIcmsDesonerado']);
+			if ($vDeson !== null && $vDeson > 0) {
+				$destino['vICMSDeson'] = round($vDeson, 2);
+				if (isset($src['motDesICMS']) && $src['motDesICMS'] !== '' && $src['motDesICMS'] !== null) {
+					$destino['motDesICMS'] = (int) $src['motDesICMS'];
+				}
+				if (isset($src['indDeduzDeson']) && $src['indDeduzDeson'] !== '' && $src['indDeduzDeson'] !== null) {
+					$ind = (int) $src['indDeduzDeson'];
+					$destino['indDeduzDeson'] = $ind;
+					if ($ind === 1) {
+						$vICMSDesonDeduzido = round($vDeson, 2);
+					}
+				}
+			}
+		};
+
+		$anexarSt = static function (array &$destino, array $src): void {
+			$mapaSt = [
+				'modBCST' => ['modBCST'],
+				'pMVAST' => ['pMVAST', 'percentualMvaSt'],
+				'pRedBCST' => ['pRedBCST', 'percentualReducaoBcSt'],
+				'vBCST' => ['vBCST', 'baseIcmsSt'],
+				'pICMSST' => ['pICMSST', 'aliquotaIcmsSt'],
+				'vICMSST' => ['vICMSST', 'valorIcmsSt'],
+				'vBCFCPST' => ['vBCFCPST', 'baseFcpSt'],
+				'pFCPST' => ['pFCPST', 'aliquotaFcpSt'],
+				'vFCPST' => ['vFCPST', 'valorFcpSt'],
+				'vICMSSTDeson' => ['vICMSSTDeson', 'valorIcmsStDesonerado'],
+			];
+			foreach ($mapaSt as $campoXml => $aliases) {
+				$valor = self::resolverNumeroItem($src, $aliases);
+				if ($valor !== null) {
+					$precisao = in_array($campoXml, ['pMVAST', 'pRedBCST', 'pICMSST', 'pFCPST'], true)
+						? 4
+						: ($campoXml === 'modBCST' ? 0 : 2);
+					$destino[$campoXml] = round($valor, $precisao);
+				}
+			}
+			if (isset($src['motDesICMSST']) && $src['motDesICMSST'] !== '' && $src['motDesICMSST'] !== null) {
+				$destino['motDesICMSST'] = (int) $src['motDesICMSST'];
+			}
+			if (!isset($destino['modBCST']) && (isset($destino['pMVAST']) || isset($destino['vBCST']) || isset($destino['vICMSST']))) {
+				$destino['modBCST'] = 4;
+			}
+		};
+
+		$anexarFcpProprio = static function (array &$destino, array $src, float $vBcRef) use (&$vFCP): void {
+			$pFcp = self::resolverNumeroItem($src, ['pFCP', 'aliquotaFcp']);
+			$vFcpItem = self::resolverNumeroItem($src, ['vFCP', 'valorFcp']);
+			if ($pFcp !== null && $pFcp > 0) {
+				$vBcFcp = self::resolverNumeroItem($src, ['vBCFCP', 'baseFcp']) ?? $vBcRef;
+				$destino['vBCFCP'] = round($vBcFcp, 2);
+				$destino['pFCP'] = round($pFcp, 4);
+				$vFCP = $vFcpItem !== null ? round($vFcpItem, 2) : round($vBcFcp * $pFcp / 100, 2);
+				$destino['vFCP'] = $vFCP;
+			} elseif ($vFcpItem !== null && $vFcpItem > 0) {
+				$vFCP = round($vFcpItem, 2);
+				$destino['vFCP'] = $vFCP;
+			}
+		};
+
+		if (in_array($cstIcms, ['40', '41', '50'], true)) {
+			$anexarDesoneracao($tag, $item);
+		} elseif ($cstIcms === '60') {
+			foreach ([
+				'vBCSTRet' => ['vBCSTRet', 'baseIcmsStRet'],
+				'pST' => ['pST', 'percentualSt'],
+				'vICMSSubstituto' => ['vICMSSubstituto', 'valorIcmsSubstituto'],
+				'vICMSSTRet' => ['vICMSSTRet', 'valorIcmsStRet'],
+				'vBCFCPSTRet' => ['vBCFCPSTRet', 'baseFcpStRet'],
+				'pFCPSTRet' => ['pFCPSTRet', 'aliquotaFcpStRet'],
+				'vFCPSTRet' => ['vFCPSTRet', 'valorFcpStRet'],
+				'pRedBCEfet' => ['pRedBCEfet'],
+				'vBCEfet' => ['vBCEfet'],
+				'pICMSEfet' => ['pICMSEfet'],
+				'vICMSEfet' => ['vICMSEfet'],
+			] as $campoXml => $aliases) {
+				$valor = self::resolverNumeroItem($item, $aliases);
+				if ($valor !== null && $valor > 0) {
+					$precisao = in_array($campoXml, ['pST', 'pFCPSTRet', 'pRedBCEfet', 'pICMSEfet'], true) ? 4 : 2;
+					$tag[$campoXml] = round($valor, $precisao);
+				}
+			}
+		} elseif ($cstIcms === '30') {
+			$anexarSt($tag, $item);
+			if (!isset($tag['modBCST'])) {
+				$tag['modBCST'] = 4;
+			}
+			$tag['vBCST'] = $tag['vBCST'] ?? 0.0;
+			$tag['pICMSST'] = $tag['pICMSST'] ?? 0.0;
+			$tag['vICMSST'] = $tag['vICMSST'] ?? 0.0;
+			$anexarDesoneracao($tag, $item);
+		} elseif (in_array($cstIcms, ['02', '15', '53', '61'], true)) {
+			$qCom = max(0.0, (float) ($item['quantidade'] ?? 0));
+			if (in_array($cstIcms, ['02', '15', '53'], true)) {
+				$qBCMono = round(self::resolverNumeroItem($item, ['qBCMono', 'quantidadeBcMono']) ?? $qCom, 4);
+				$adRem = round(self::resolverNumeroItem($item, ['adRemICMS', 'aliquotaAdRemIcms']) ?? 0.0, 4);
+				$vMonoCalc = round($qBCMono * $adRem, 2);
+				$vICMSMono = round(self::resolverNumeroItem($item, ['vICMSMono', 'valorIcmsMono']) ?? $vMonoCalc, 2);
+				if ($cstIcms === '53') {
+					$pDifMono = self::resolverNumeroItem($item, ['pDif', 'percentualDiferimento']);
+					if ($qBCMono > 0) {
+						$tag['qBCMono'] = $qBCMono;
+					}
+					if ($adRem > 0) {
+						$tag['adRemICMS'] = $adRem;
+					}
+					$vOpMono = round(self::resolverNumeroItem($item, ['vICMSMonoOp']) ?? $vMonoCalc, 2);
+					if ($vOpMono > 0) {
+						$tag['vICMSMonoOp'] = $vOpMono;
+					}
+					if ($pDifMono !== null && $pDifMono > 0) {
+						$tag['pDif'] = round($pDifMono, 4);
+						$vDifMono = round(self::resolverNumeroItem($item, ['vICMSMonoDif']) ?? ($vOpMono * $pDifMono / 100), 2);
+						$tag['vICMSMonoDif'] = $vDifMono;
+						$vICMSMono = round(max(0.0, $vOpMono - $vDifMono), 2);
+					}
+					$tag['vICMSMono'] = $vICMSMono;
+				} else {
+					$tag['qBCMono'] = $qBCMono;
+					$tag['adRemICMS'] = $adRem;
+					$tag['vICMSMono'] = $vICMSMono;
+				}
+				if ($cstIcms === '15') {
+					$qBCMonoReten = round(self::resolverNumeroItem($item, ['qBCMonoReten', 'quantidadeBcMonoReten']) ?? $qCom, 4);
+					$adRemReten = round(self::resolverNumeroItem($item, ['adRemICMSReten', 'aliquotaAdRemIcmsReten']) ?? 0.0, 4);
+					$vMonoReten = round(self::resolverNumeroItem($item, ['vICMSMonoReten', 'valorIcmsMonoReten']) ?? ($qBCMonoReten * $adRemReten), 2);
+					$tag['qBCMonoReten'] = $qBCMonoReten;
+					$tag['adRemICMSReten'] = $adRemReten;
+					$tag['vICMSMonoReten'] = $vMonoReten;
+					$pRedAdRem = self::resolverNumeroItem($item, ['pRedAdRem']);
+					if ($pRedAdRem !== null && $pRedAdRem > 0) {
+						$tag['pRedAdRem'] = round($pRedAdRem, 4);
+						$tag['motRedAdRem'] = (int) ($item['motRedAdRem'] ?? 9);
+					}
+				}
+			} else {
+				// CST 61: tributação monofásica cobrada anteriormente
+				$qBCMonoRet = round(self::resolverNumeroItem($item, ['qBCMonoRet', 'quantidadeBcMonoRet']) ?? $qCom, 4);
+				$adRemRet = round(self::resolverNumeroItem($item, ['adRemICMSRet', 'aliquotaAdRemIcmsRet']) ?? 0.0, 4);
+				$vMonoRet = round(self::resolverNumeroItem($item, ['vICMSMonoRet', 'valorIcmsMonoRet']) ?? ($qBCMonoRet * $adRemRet), 2);
+				$tag['qBCMonoRet'] = $qBCMonoRet;
+				$tag['adRemICMSRet'] = $adRemRet;
+				$tag['vICMSMonoRet'] = $vMonoRet;
+			}
+		} else {
+			// CST 00, 10, 20, 51, 70, 90
+			$pRedBC = self::resolverNumeroItem($item, ['pRedBC', 'percentualReducaoBc', 'percentualReducaoBcIcms']);
+			$baseCalculoPadrao = $vProdLiquido;
+			if ($pRedBC !== null && $pRedBC > 0 && $pRedBC < 100 && (!array_key_exists('baseIcms', $item) || $item['baseIcms'] === null || $item['baseIcms'] === '' || (float) $item['baseIcms'] <= 0)) {
+				$baseCalculoPadrao = round($vProdLiquido * (1 - $pRedBC / 100), 2);
+			}
+			$vBC = self::resolverBaseIcmsItem($item, $baseCalculoPadrao);
+			$pICMS = (float) ($item['aliquotaIcms'] ?? 0);
+			$vICMS = array_key_exists('valorIcms', $item)
+				&& $item['valorIcms'] !== null
+				&& $item['valorIcms'] !== ''
+				? round((float) $item['valorIcms'], 2)
+				: round($vBC * $pICMS / 100, 2);
+			if ($pICMS <= 0 && $vBC > 0 && $vICMS > 0) {
+				$pICMS = round($vICMS / $vBC * 100, 4);
+			}
+
+			$tag['modBC'] = (int) (self::resolverNumeroItem($item, ['modBC']) ?? 3);
+
+			if (in_array($cstIcms, ['20', '70'], true)) {
+				$tag['pRedBC'] = round($pRedBC ?? 0.0, 4);
+			} elseif (in_array($cstIcms, ['51', '90'], true) && $pRedBC !== null && $pRedBC > 0) {
+				$tag['pRedBC'] = round($pRedBC, 4);
+			}
+
+			if ($cstIcms === '51') {
+				$pDif = self::resolverNumeroItem($item, ['pDif', 'percentualDiferimento']);
+				$vIcmsOp = round($vBC * $pICMS / 100, 2);
+				$tag['vBC'] = $vBC;
+				$tag['pICMS'] = $pICMS;
+				if ($pDif !== null && $pDif > 0) {
+					$vIcmsDif = round(self::resolverNumeroItem($item, ['vICMSDif', 'valorIcmsDiferido']) ?? ($vIcmsOp * $pDif / 100), 2);
+					$vICMS = round(max(0.0, $vIcmsOp - $vIcmsDif), 2);
+					$tag['vICMSOp'] = $vIcmsOp;
+					$tag['pDif'] = round($pDif, 4);
+					$tag['vICMSDif'] = $vIcmsDif;
+				}
+				$tag['vICMS'] = $vICMS;
+			} else {
+				$tag['vBC'] = $vBC;
+				$tag['pICMS'] = $pICMS;
+				$tag['vICMS'] = $vICMS;
+			}
+
+			$anexarFcpProprio($tag, $item, $vBC);
+
+			if (in_array($cstIcms, ['10', '70', '90'], true)) {
+				$anexarSt($tag, $item);
+				if (in_array($cstIcms, ['10', '70'], true)) {
+					$tag['modBCST'] = $tag['modBCST'] ?? 4;
+					$tag['vBCST'] = $tag['vBCST'] ?? 0.0;
+					$tag['pICMSST'] = $tag['pICMSST'] ?? 0.0;
+					$tag['vICMSST'] = $tag['vICMSST'] ?? 0.0;
+				}
+			}
+
+			if (in_array($cstIcms, ['20', '70', '90'], true)) {
+				$anexarDesoneracao($tag, $item);
+			}
+		}
+
+		return [
+			'tag' => (object) $tag,
+			'vBC' => round($vBC, 2),
+			'vICMS' => round($vICMS, 2),
+			'vFCP' => round($vFCP, 2),
+			'vICMSDesonDeduzido' => round($vICMSDesonDeduzido, 2),
+			'qBCMono' => round($qBCMono, 4),
+			'vICMSMono' => round($vICMSMono, 2),
+			'qBCMonoReten' => round($qBCMonoReten, 4),
+			'qBCMonoRet' => round($qBCMonoRet, 4),
+		];
+	}
+
+	/**
+	 * Monta o grupo ICMSUFDest (DIFAL interestadual para consumidor final não contribuinte — EC 87/2015).
+	 *
+	 * @param array<string, mixed> $item
+	 */
+	public static function montarTagIcmsUfDest(int $nItem, array $item): ?object
+	{
+		$difal = is_array($item['icmsUfDest'] ?? null) ? $item['icmsUfDest'] : null;
+		if ($difal === null) {
+			return null;
+		}
+
+		$vBCUFDest = self::resolverNumeroItem($difal, ['vBCUFDest', 'baseCalculoUfDest']);
+		$pICMSUFDest = self::resolverNumeroItem($difal, ['pICMSUFDest', 'aliquotaInternaUfDest']);
+		$pICMSInter = self::resolverNumeroItem($difal, ['pICMSInter', 'aliquotaInterestadual']);
+		if ($vBCUFDest === null || $vBCUFDest <= 0 || $pICMSUFDest === null || $pICMSInter === null) {
+			return null;
+		}
+
+		$pICMSInterPart = self::resolverNumeroItem($difal, ['pICMSInterPart', 'percentualPartilha']) ?? 100.0;
+		$pFCPUFDest = self::resolverNumeroItem($difal, ['pFCPUFDest', 'aliquotaFcpUfDest']) ?? 0.0;
+		$vBCFCPUFDest = self::resolverNumeroItem($difal, ['vBCFCPUFDest', 'baseFcpUfDest']) ?? ($pFCPUFDest > 0 ? $vBCUFDest : null);
+		$vFCPUFDest = self::resolverNumeroItem($difal, ['vFCPUFDest', 'valorFcpUfDest'])
+			?? ($pFCPUFDest > 0 ? round(($vBCFCPUFDest ?? $vBCUFDest) * $pFCPUFDest / 100, 2) : 0.0);
+
+		$diferencial = max(0.0, $pICMSUFDest - $pICMSInter);
+		$vDifalTotal = round($vBCUFDest * $diferencial / 100, 2);
+		$vICMSUFDest = self::resolverNumeroItem($difal, ['vICMSUFDest', 'valorIcmsUfDest'])
+			?? round($vDifalTotal * $pICMSInterPart / 100, 2);
+		$vICMSUFRemet = self::resolverNumeroItem($difal, ['vICMSUFRemet', 'valorIcmsUfRemet'])
+			?? round(max(0.0, $vDifalTotal - $vICMSUFDest), 2);
+
+		$tag = [
+			'item' => $nItem,
+			'vBCUFDest' => round($vBCUFDest, 2),
+			'pFCPUFDest' => round($pFCPUFDest, 4),
+			'pICMSUFDest' => round($pICMSUFDest, 4),
+			'pICMSInter' => round($pICMSInter, 2),
+			'pICMSInterPart' => round($pICMSInterPart, 4),
+			'vFCPUFDest' => round($vFCPUFDest, 2),
+			'vICMSUFDest' => round($vICMSUFDest, 2),
+			'vICMSUFRemet' => round($vICMSUFRemet, 2),
+		];
+		if ($vBCFCPUFDest !== null && $vBCFCPUFDest > 0) {
+			$tag['vBCFCPUFDest'] = round($vBCFCPUFDest, 2);
+		}
+
+		return (object) $tag;
+	}
+
+	/**
+	 * Monta os grupos de transporte (<transp>, <transporta>, <veicTransp>, <vol>).
+	 * Em operação interestadual (idDest === 2), remove automaticamente <veicTransp>
+	 * para prevenir a rejeição SEFAZ 868 (Grupos Veículo Transporte e Reboque não devem ser informados).
+	 *
+	 * @param array<string, mixed> $transporte
+	 * @return array{transp: object, transporta: ?object, veicTransp: ?object, volumes: list<object>}
+	 */
+	public static function montarGruposTransporte(
+		array $transporte,
+		float $vFrete,
+		int $idDest,
+	): array {
+		$modFrete = (int) ($transporte['modFrete'] ?? 9);
+		if ($vFrete > 0 && $modFrete === 9) {
+			$modFrete = 0;
+		}
+
+		$transporta = null;
+		$tRaw = is_array($transporte['transportadora'] ?? null)
+			? $transporte['transportadora']
+			: (is_array($transporte['transporta'] ?? null) ? $transporte['transporta'] : null);
+		if ($tRaw !== null) {
+			$doc = preg_replace('/\D/', '', (string) ($tRaw['cnpjcpf'] ?? $tRaw['CNPJ'] ?? $tRaw['CPF'] ?? '')) ?? '';
+			$tObj = [];
+			if (strlen($doc) === 14) {
+				$tObj['CNPJ'] = $doc;
+			} elseif (strlen($doc) === 11) {
+				$tObj['CPF'] = $doc;
+			}
+			$xNome = trim((string) ($tRaw['razaosocial'] ?? $tRaw['xNome'] ?? ''));
+			if ($xNome !== '') {
+				$tObj['xNome'] = mb_substr($xNome, 0, 60);
+			}
+			$ie = preg_replace('/[^0-9A-Za-z]/', '', (string) ($tRaw['ie'] ?? $tRaw['IE'] ?? '')) ?? '';
+			if ($ie !== '') {
+				$tObj['IE'] = strtoupper($ie);
+			}
+			$xEnder = trim((string) ($tRaw['endereco'] ?? $tRaw['xEnder'] ?? ''));
+			if ($xEnder !== '') {
+				$tObj['xEnder'] = mb_substr($xEnder, 0, 60);
+			}
+			$xMun = trim((string) ($tRaw['municipio'] ?? $tRaw['xMun'] ?? ''));
+			if ($xMun !== '') {
+				$tObj['xMun'] = mb_substr($xMun, 0, 60);
+			}
+			$uf = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', (string) ($tRaw['uf'] ?? $tRaw['UF'] ?? '')) ?? '', 0, 2));
+			if (strlen($uf) === 2) {
+				$tObj['UF'] = $uf;
+			}
+			if (!empty($tObj)) {
+				$transporta = (object) $tObj;
+			}
+		}
+
+		$veicTransp = null;
+		// Rejeição SEFAZ 868: não informar <veicTransp> em operações interestaduais (idDest === 2).
+		if ($idDest !== 2) {
+			$vRaw = is_array($transporte['veiculo'] ?? null)
+				? $transporte['veiculo']
+				: (is_array($transporte['veicTransp'] ?? null) ? $transporte['veicTransp'] : null);
+			if ($vRaw !== null) {
+				$placa = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($vRaw['placa'] ?? '')) ?? '');
+				$ufVeic = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', (string) ($vRaw['uf'] ?? $vRaw['UF'] ?? '')) ?? '', 0, 2));
+				if (strlen($placa) === 7 && strlen($ufVeic) === 2) {
+					$vObj = [
+						'placa' => $placa,
+						'UF' => $ufVeic,
+					];
+					$rntc = trim((string) ($vRaw['rntc'] ?? $vRaw['RNTC'] ?? ''));
+					if ($rntc !== '') {
+						$vObj['RNTC'] = mb_substr($rntc, 0, 20);
+					}
+					$veicTransp = (object) $vObj;
+				}
+			}
+		}
+
+		$volumes = [];
+		$volsRaw = is_array($transporte['volumes'] ?? null) ? $transporte['volumes'] : [];
+		foreach ($volsRaw as $idxVol => $vol) {
+			if (!is_array($vol)) {
+				continue;
+			}
+			$volObj = ['item' => $idxVol + 1];
+			if (isset($vol['qVol']) || isset($vol['quantidade'])) {
+				$qVol = (int) ($vol['qVol'] ?? $vol['quantidade']);
+				if ($qVol > 0) {
+					$volObj['qVol'] = $qVol;
+				}
+			}
+			foreach ([
+				'esp' => ['esp', 'especie'],
+				'marca' => ['marca'],
+				'nVol' => ['nVol', 'numeracao'],
+			] as $xmlKey => $aliases) {
+				foreach ($aliases as $alias) {
+					$val = trim((string) ($vol[$alias] ?? ''));
+					if ($val !== '') {
+						$volObj[$xmlKey] = mb_substr($val, 0, 60);
+						break;
+					}
+				}
+			}
+			$pesoL = self::resolverNumeroItem($vol, ['pesoL', 'pesoLiquido']);
+			if ($pesoL !== null && $pesoL > 0) {
+				$volObj['pesoL'] = round($pesoL, 3);
+			}
+			$pesoB = self::resolverNumeroItem($vol, ['pesoB', 'pesoBruto']);
+			if ($pesoB !== null && $pesoB > 0) {
+				$volObj['pesoB'] = round($pesoB, 3);
+			}
+			if (count($volObj) > 1) {
+				$volumes[] = (object) $volObj;
+			}
+		}
+
+		return [
+			'transp' => (object) ['modFrete' => $modFrete],
+			'transporta' => $transporta,
+			'veicTransp' => $veicTransp,
+			'volumes' => $volumes,
+		];
 	}
 
 	/**

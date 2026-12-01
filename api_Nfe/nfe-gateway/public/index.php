@@ -12,6 +12,7 @@ use MaisGestao\NfeGateway\Services\DistDfeService;
 use MaisGestao\NfeGateway\Services\HomologacaoNfeService;
 use MaisGestao\NfeGateway\Services\ManifestacaoDestinatarioService;
 use MaisGestao\NfeGateway\Services\NfeCancelamentoService;
+use MaisGestao\NfeGateway\Services\NfeCartaCorrecaoService;
 use MaisGestao\NfeGateway\Services\NfeEmissaoService;
 use MaisGestao\NfeGateway\Services\NfeInutilizacaoService;
 use MaisGestao\NfeGateway\Services\SefazService;
@@ -258,6 +259,25 @@ try {
         $dados = is_array($body['dados'] ?? null) ? $body['dados'] : [];
 
         $resultado = NfeCancelamentoService::cancelar(
+            $configJson,
+            $pfxBase64,
+            $senha,
+            $dados,
+        );
+
+        jsonResponse([
+            'sucesso' => (bool) ($resultado['sucesso'] ?? false),
+            ...$resultado,
+        ]);
+    }
+
+    if ($method === 'POST' && $path === '/nfe/carta-correcao') {
+        $configJson = $body['configJson'] ?? [];
+        $pfxBase64 = (string) ($body['pfxBase64'] ?? '');
+        $senha = (string) ($body['senha'] ?? '');
+        $dados = is_array($body['dados'] ?? null) ? $body['dados'] : [];
+
+        $resultado = NfeCartaCorrecaoService::registrar(
             $configJson,
             $pfxBase64,
             $senha,

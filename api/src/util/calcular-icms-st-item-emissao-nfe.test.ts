@@ -3,7 +3,9 @@ import {
 	calcularBaseIcmsSt,
 	calcularIcmsStItemEmissao,
 	calcularValorIcmsSt,
+	distribuirValoresComerciaisEmissaoNfe,
 	recalcularIcmsStItemEmissao,
+	recalcularIcmsStItensEmissao,
 } from "@/util/calcular-icms-st-item-emissao-nfe.js";
 
 describe("calcular-icms-st-item-emissao-nfe", () => {
@@ -132,5 +134,143 @@ describe("calcular-icms-st-item-emissao-nfe", () => {
 				aliquotaIcmsProprioSt: 0,
 			}),
 		).toEqual({});
+	});
+
+	it("trata baseManual igual a 0 como não preenchida e aplica pRedBCST", () => {
+		expect(calcularBaseIcmsSt(100, 40, 0)).toBe(140);
+		expect(calcularBaseIcmsSt(100, 40, null, 20)).toBe(112);
+		expect(calcularBaseIcmsSt(100, 40, 150, 20)).toBe(150);
+	});
+
+	it("calcula ICMS-ST sobre base líquida (pós-desconto + frete/seguro/outros) + IPI e pRedBCST", () => {
+		const resultado = calcularIcmsStItemEmissao({
+			quantidade: 2,
+			valorUnitario: 100,
+			desconto: 20,
+			frete: 10,
+			seguro: 5,
+			outrasDespesas: 5,
+			valorIpi: 20,
+			cst: "10",
+			percentualMvaSt: 50,
+			pRedBCST: 10,
+			aliquotaIcmsSt: 18,
+			aliquotaIcms: 12,
+			aliquotaFcpSt: 2,
+		});
+
+		// BaseLiquida = 200 - 20 + 10 + 5 + 5 = 200
+		// BaseST = (200 + 20) * (1 - 0.10) * 1.50 = 220 * 0.9 * 1.5 = 297.00
+		// ICMS próprio = 200 * 12% = 24.00
+		// ST = 297 * 18% - 24 = 53.46 - 24.00 = 29.46
+		// FCP-ST = 297 * 2% = 5.94
+		expect(resultado.baseIcmsSt).toBe(297);
+		expect(resultado.valorIcmsSt).toBe(29.46);
+		expect(resultado.valorFcpSt).toBe(5.94);
+	});
+
+	it("aplica redução de BC própria (pRedBC) na dedução do ICMS próprio da ST", () => {
+		const resultado = calcularIcmsStItemEmissao({
+			quantidade: 1,
+			valorUnitario: 100,
+			cst: "70",
+			percentualMvaSt: 40,
+			aliquotaIcmsSt: 18,
+			aliquotaIcms: 18,
+			pRedBC: 30,
+		});
+
+		// BaseST = 140; ST bruto = 25.20
+		// ICMS próprio = (100 * 0.70) * 18% = 12.60
+		// vICMSST = 25.20 - 12.60 = 12.60
+		expect(resultado.baseIcmsSt).toBe(140);
+		expect(resultado.valorIcmsSt).toBe(12.6);
+	});
+
+	it("rateia frete/seguro/outrasDespesas/desconto com fechamento no último item e recalcula ST em lote", () => {
+		const itens = [
+			{
+				descricao: "Item 1",
+				ncm: "22084000",
+				cfop: "5401",
+				unidade: "UN",
+				quantidade: 1,
+				valorUnitario: 33.33,
+				csosn: "202",
+				percentualMvaSt: 40,
+				aliquotaIcmsSt: 18,
+				aliquotaIcmsProprioSt: 18,
+			},
+			{
+				descricao: "Item 2",
+				ncm: "22084000",
+				cfop: "5401",
+				unidade: "UN",
+				quantidade: 1,
+				valorUnitario: 33.33,
+				csosn: "202",
+				percentualMvaSt: 40,
+				aliquotaIcmsSt: 18,
+				aliquotaIcmsProprioSt: 18,
+			},
+			{
+				descricao: "Item 3",
+				ncm: "22084000",
+				cfop: "5401",
+				unidade: "UN",
+				quantidade: 1,
+				valorUnitario: 33.34,
+				csosn: "202",
+				percentualMvaSt: 40,
+				aliquotaIcmsSt: 18,
+				aliquotaIcmsProprioSt: 18,
+			},
+		];
+
+		const dist = distribuirValoresComerciaisEmissaoNfe(itens, {
+			frete: 10,
+			seguro: 5,
+			outrasDespesas: 2,
+			desconto: 10,
+		});
+		expect(dist.freteTotal).toBe(10);
+		expect(dist.seguroTotal).toBe(5);
+		expect(dist.outrasDespesasTotal).toBe(2);
+		expect(dist.descontoTotal).toBe(10);
+
+		const recalculados = recalcularIcmsStItensEmissao(itens, {
+			frete: 10,
+			seguro: 5,
+			outrasDespesas: 2,
+			desconto: 10,
+		});
+
+		// Base líquida total = 100 - 10 + 10 + 5 + 2 = 107.00
+		const somaBasesSt = recalculados.reduce(
+			(acc, item) => acc + (item.baseIcmsSt ?? 0),
+			0,
+		);
+		expect(Number(somaBasesSt.toFixed(2))).toBe(149.8);
+		expect(recalculados[0]?.valorIcmsSt).toBeGreaterThan(0);
+	});
+
+	it("recalcularIcmsStItensEmissao sem totais mantém compatibilidade retroativa", () => {
+		const itens = recalcularIcmsStItensEmissao([
+			{
+				descricao: "Produto",
+				ncm: "22084000",
+				cfop: "5401",
+				unidade: "UN",
+				quantidade: 1,
+				valorUnitario: 8,
+				csosn: "202",
+				percentualMvaSt: 61.05,
+				aliquotaIcmsSt: 18,
+				aliquotaIcmsProprioSt: 18,
+			},
+		]);
+
+		expect(itens[0]?.baseIcmsSt).toBe(12.88);
+		expect(itens[0]?.valorIcmsSt).toBe(0.88);
 	});
 });

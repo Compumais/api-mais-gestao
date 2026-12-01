@@ -73,6 +73,35 @@ export function montarDadosProdutoNfImportacao(
 
 	const trib = dados.tributacao;
 	const situacaoEntrada = trib.situacaotributaria;
+	const qtdBase = (() => {
+		const qEst = Number.parseFloat(
+			(dados.quantidadeEstoque ?? "").replace(",", "."),
+		);
+		if (Number.isFinite(qEst) && qEst > 0) return qEst;
+		const qXml = Number.parseFloat(
+			(dados.quantidadeXml ?? "").replace(",", "."),
+		);
+		return Number.isFinite(qXml) && qXml > 0 ? qXml : 0;
+	})();
+	const unitarioPositivo = (valor?: string | null): string | undefined => {
+		if (!valor || qtdBase <= 0) return undefined;
+		const num = Number.parseFloat(String(valor).replace(",", "."));
+		if (!Number.isFinite(num) || num <= 0) return undefined;
+		return (num / qtdBase).toFixed(2);
+	};
+	const percentualPositivo = (valor?: string | null): string | undefined => {
+		if (!valor) return undefined;
+		const num = Number.parseFloat(String(valor).replace(",", "."));
+		if (!Number.isFinite(num) || num <= 0) return undefined;
+		return num.toFixed(2);
+	};
+
+	const ultimaaliquotaicmsst = percentualPositivo(trib.aliquotaicmsst);
+	const ultimovaloricmsst = unitarioPositivo(trib.icmsst);
+	const ultimovaloricmssubstituto = unitarioPositivo(trib.valoricmssubstituto);
+	const ultimabasefcpst = unitarioPositivo(trib.basefcpst ?? trib.baseicmsst);
+	const ultimaaliquotafcpst = percentualPositivo(trib.aliquotafcpst);
+	const ultimovalorfcpst = unitarioPositivo(trib.fcpst);
 
 	return {
 		idempresa,
@@ -103,5 +132,11 @@ export function montarDadosProdutoNfImportacao(
 		cstpisentrada: truncarTexto(trib.cstpis, 2) ?? undefined,
 		cstcofinsentrada: truncarTexto(trib.cstcofins, 2) ?? undefined,
 		cstipientrada: truncarTexto(trib.cstipi, 3) ?? undefined,
+		...(ultimaaliquotaicmsst ? { ultimaaliquotaicmsst } : {}),
+		...(ultimovaloricmsst ? { ultimovaloricmsst } : {}),
+		...(ultimovaloricmssubstituto ? { ultimovaloricmssubstituto } : {}),
+		...(ultimabasefcpst ? { ultimabasefcpst } : {}),
+		...(ultimaaliquotafcpst ? { ultimaaliquotafcpst } : {}),
+		...(ultimovalorfcpst ? { ultimovalorfcpst } : {}),
 	};
 }

@@ -16,7 +16,7 @@ import {
 import { garantirRegrasFiscaisOperacionaisSeed } from "@/service/fiscal/garantir-regras-fiscais-seed.js";
 import { normalizarCfop } from "@/service/fiscal/indicadores-st-nfe.js";
 import type { RegraFiscalResolvida } from "@/service/fiscal/resolver-regras-fiscais.js";
-import type { ItemPayloadNfe } from "@/service/nfe-emissao/contexto-emissao-nfe.js";
+import type { ItemCoerenciaFiscalNfe } from "@/service/fiscal/validar-coerencia-fiscal-nfe.js";
 
 export type AvaliarEmissaoFiscalServiceParams = {
 	operacaoId: string;
@@ -24,6 +24,7 @@ export type AvaliarEmissaoFiscalServiceParams = {
 	idnotafiscal?: string;
 	dataOperacao: string;
 	crt: number;
+	modelo?: "55" | "65";
 	ufEmitente?: string | null;
 	ufDestinatario?: string | null;
 	ufLocalEntrega?: string | null;
@@ -34,7 +35,7 @@ export type AvaliarEmissaoFiscalServiceParams = {
 	consumidorFinal?: boolean;
 	contribuinteIcms?: boolean;
 	indIEDest?: number | null;
-	itens: ItemPayloadNfe[];
+	itens: ItemCoerenciaFiscalNfe[];
 	totais?: {
 		frete?: number;
 		seguro?: number;
@@ -69,7 +70,7 @@ function mapearRegraBanco(
 
 async function carregarCfopsInterestadualMesmaUf(
 	idempresa: string,
-	itens: ItemPayloadNfe[],
+	itens: ItemCoerenciaFiscalNfe[],
 ): Promise<Set<string>> {
 	const codigos = [
 		...new Set(

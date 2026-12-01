@@ -6,6 +6,7 @@ import {
 import type { HttpResponse } from "@/model/http-model.js";
 import type { NovoNotaFiscalItem } from "@/model/nota-fiscal-item-model.js";
 import type { NovaNotaFiscal } from "@/model/nota-fiscal-model.js";
+import { buscarCfopPorCodigo } from "@/repositories/cfop-repositories.js";
 import { verificarUsuarioPertenceEmpresa } from "@/repositories/entidade-repositories.js";
 import {
 	buscarNfeSeriePorId,
@@ -51,6 +52,12 @@ import {
 	mensagemNfceRecuperada,
 } from "@/util/conciliacao-nfce/mensagens-conciliacao-nfce.js";
 import { decidirProximaAcaoEmissaoNfce } from "@/util/conciliacao-nfce/regras-conciliacao-nfce.js";
+import {
+	distribuirValoresComerciaisEmissaoNfe,
+	type LinhaDistribuicaoComercialNfe,
+	recalcularIcmsStItensEmissao,
+} from "@/util/calcular-icms-st-item-emissao-nfe.js";
+import { ajustarBaseIcmsLiquidaItensCrt3 } from "@/util/ajustar-base-icms-liquida-itens-crt3.js";
 import { calcularTotaisFiscaisEmissaoNfe } from "@/util/calcular-totais-fiscais-emissao-nfe.js";
 import { camposTributariosItemEmissao } from "@/util/campos-tributarios-item-emissao.js";
 import { montarDadosImportacaoItemEmissaoNfe } from "@/util/dados-emissao-nfe-nota.js";
@@ -310,39 +317,84 @@ async function resolverNumeracaoEmissaoNfce(
 	};
 }
 
+async function resolverAbaterIcmsPorCfop(
+	idempresa: string,
+	itens: Array<{ cfop?: string | null }>,
+): Promise<Map<string, boolean>> {
+	const mapa = new Map<string, boolean>();
+	const cfopsUnicos = [
+		...new Set(
+			itens
+				.map((item) => item.cfop?.replace(/\D/g, "") ?? "")
+				.filter((codigo) => codigo.length > 0),
+		),
+	];
+
+	for (const codigo of cfopsUnicos) {
+		const cfop = await buscarCfopPorCodigo(idempresa, codigo);
+		mapa.set(codigo, Number(cfop?.abatericmsbasepiscofins) === 1);
+	}
+
+	return mapa;
+}
+
 function montarItensPersistencia(
 	idnotafiscal: string,
 	itens: Awaited<ReturnType<typeof enriquecerItensEmissaoComProduto>>,
+	opcoes?: {
+		crt?: number;
+		linhasComerciais?: LinhaDistribuicaoComercialNfe[];
+		abaterIcmsPorCfop?: ReadonlyMap<string, boolean>;
+	},
 ): NovoNotaFiscalItem[] {
-	return itens.map((item, index) => ({
-		id: uuidv4(),
-		idnotafiscal,
-		idproduto: item.idproduto ?? null,
-		descricao: item.descricao,
-		quantidade: String(item.quantidade),
-		precounitario: String(item.valorUnitario),
-		total: String(item.quantidade * item.valorUnitario),
-		cfop: item.cfop,
-		ncm: item.ncm,
-		unidade: item.unidade,
-		situacaotributaria: item.cst ?? item.csosn ?? null,
-		cstpis: item.cstPis ?? null,
-		cstcofins: item.cstCofins ?? null,
-		aliquotapis: item.aliquotaPis != null ? String(item.aliquotaPis) : null,
-		aliquotacofins:
-			item.aliquotaCofins != null ? String(item.aliquotaCofins) : null,
-		baseicms: item.baseIcms != null ? String(item.baseIcms) : null,
-		percentualicms:
-			item.aliquotaIcms != null ? String(item.aliquotaIcms) : null,
-		icms: item.valorIcms != null ? String(item.valorIcms) : null,
-		ipi: item.valorIpi != null ? String(item.valorIpi) : null,
-		origem: item.orig ?? 0,
-		contador: index + 1,
-		tipo: "P",
-		currenttimemillis: Date.now(),
-		...camposTributariosItemEmissao(item),
-		dadosimportacao: montarDadosImportacaoItemEmissaoNfe(item) ?? null,
-	}));
+	return itens.map((item, index) => {
+		const linha = opcoes?.linhasComerciais?.[index];
+		const cfopNorm = item.cfop?.replace(/\D/g, "") ?? "";
+		const abaterIcmsBasePisCofins =
+			opcoes?.abaterIcmsPorCfop?.get(cfopNorm) ?? false;
+
+		return {
+			id: uuidv4(),
+			idnotafiscal,
+			idproduto: item.idproduto ?? null,
+			descricao: item.descricao,
+			quantidade: String(item.quantidade),
+			precounitario: String(item.valorUnitario),
+			total: String(item.quantidade * item.valorUnitario),
+			cfop: item.cfop,
+			ncm: item.ncm,
+			unidade: item.unidade,
+			situacaotributaria: item.cst ?? item.csosn ?? null,
+			cstpis: item.cstPis ?? null,
+			cstcofins: item.cstCofins ?? null,
+			aliquotapis: item.aliquotaPis != null ? String(item.aliquotaPis) : null,
+			aliquotacofins:
+				item.aliquotaCofins != null ? String(item.aliquotaCofins) : null,
+			baseicms: item.baseIcms != null ? String(item.baseIcms) : null,
+			percentualicms:
+				item.aliquotaIcms != null ? String(item.aliquotaIcms) : null,
+			icms: item.valorIcms != null ? String(item.valorIcms) : null,
+			ipi: item.valorIpi != null ? String(item.valorIpi) : null,
+			origem: item.orig ?? 0,
+			contador: index + 1,
+			tipo: "P",
+			currenttimemillis: Date.now(),
+			...camposTributariosItemEmissao(item, {
+				...(opcoes?.crt != null ? { crt: opcoes.crt } : {}),
+				...(linha
+					? {
+							baseLiquida: linha.baseLiquida,
+							frete: linha.frete,
+							seguro: linha.seguro,
+							outrasDespesas: linha.outrasDespesas,
+							descontoEfetivo: linha.descontoEfetivo,
+						}
+					: {}),
+				abaterIcmsBasePisCofins,
+			}),
+			dadosimportacao: montarDadosImportacaoItemEmissaoNfe(item) ?? null,
+		};
+	});
 }
 
 async function emitirNfceVendaPdvInterno({
@@ -549,9 +601,35 @@ async function emitirNfceVendaPdvInterno({
 		});
 	}
 
+	const desconto = parseValorMonetario(pagamentos.desconto);
+	const valorentrega = parseValorMonetario(
+		(pagamentos as { valorentrega?: string | null }).valorentrega,
+	);
+	const valoracrescimo = parseValorMonetario(
+		(pagamentos as { valoracrescimo?: string | null }).valoracrescimo,
+	);
+	const totaisComerciais = {
+		...(desconto > 0 ? { desconto } : {}),
+		...(valorentrega > 0 ? { frete: valorentrega } : {}),
+		...(valoracrescimo > 0 ? { outrasDespesas: valoracrescimo } : {}),
+	};
+
 	const itensEnriquecidos = await enriquecerItensEmissaoComProduto(itensBrutos);
-	const itensTributacao = normalizarGtinItensEmissao(
+	const itensBaseTributacao = normalizarGtinItensEmissao(
 		normalizarItensEmissaoNfe(crt, itensEnriquecidos),
+	);
+	const distribuicaoComercial = distribuirValoresComerciaisEmissaoNfe(
+		itensBaseTributacao,
+		totaisComerciais,
+	);
+	const itensBaseLiquida = ajustarBaseIcmsLiquidaItensCrt3(
+		crt,
+		itensBaseTributacao,
+		distribuicaoComercial.linhas,
+	);
+	const itensTributacao = recalcularIcmsStItensEmissao(
+		itensBaseLiquida,
+		totaisComerciais,
 	);
 	const { itens: itensNormalizados, pendencias: pendenciasCreditoSn } =
 		await aplicarCreditoIcmsSnItensEmissao(itensTributacao);
@@ -632,21 +710,15 @@ async function emitirNfceVendaPdvInterno({
 		valorTotalVenda,
 	);
 
-	const desconto = parseValorMonetario(pagamentos.desconto);
-	const valorentrega = parseValorMonetario(
-		(pagamentos as { valorentrega?: string | null }).valorentrega,
-	);
-	const valoracrescimo = parseValorMonetario(
-		(pagamentos as { valoracrescimo?: string | null }).valoracrescimo,
+	const abaterIcmsPorCfop = await resolverAbaterIcmsPorCfop(
+		idempresa,
+		itensNormalizados,
 	);
 	const totaisFiscais = calcularTotaisFiscaisEmissaoNfe(
 		crt,
 		itensNormalizados,
-		{
-			...(desconto > 0 ? { desconto } : {}),
-			...(valorentrega > 0 ? { frete: valorentrega } : {}),
-			...(valoracrescimo > 0 ? { outrasDespesas: valoracrescimo } : {}),
-		},
+		totaisComerciais,
+		{ abaterIcmsBasePorCfop: abaterIcmsPorCfop },
 	);
 	const pagamentoNormalizado = normalizarPagamentoEmissaoNfe(pagamentoBruto, {
 		finNFe: 1,
@@ -715,10 +787,11 @@ async function emitirNfceVendaPdvInterno({
 		natOp,
 		dhEmi: identidade.dhEmi,
 		cNF: identidade.cNF,
-		...(desconto > 0 || valoracrescimo > 0
+		...(desconto > 0 || valorentrega > 0 || valoracrescimo > 0
 			? {
 					totais: {
 						...(desconto > 0 ? { desconto } : {}),
+						...(valorentrega > 0 ? { frete: valorentrega } : {}),
 						...(valoracrescimo > 0 ? { outrasDespesas: valoracrescimo } : {}),
 					},
 				}
@@ -765,7 +838,7 @@ async function emitirNfceVendaPdvInterno({
 		estado: destinatarioResolvido?.destinatario?.estado ?? null,
 		valortotalnota,
 		totalproduto: totaisFiscais.totalProdutos.toFixed(2),
-		frete: null,
+		frete: valorentrega > 0 ? valorentrega.toFixed(2) : null,
 		seguro: null,
 		descontosubtotal: desconto > 0 ? desconto.toFixed(2) : null,
 		outrasdespesas: valoracrescimo > 0 ? valoracrescimo.toFixed(2) : null,
@@ -814,6 +887,11 @@ async function emitirNfceVendaPdvInterno({
 	const itensPersistencia = montarItensPersistencia(
 		idnotafiscal,
 		itensNormalizados,
+		{
+			crt,
+			linhasComerciais: distribuicaoComercial.linhas,
+			abaterIcmsPorCfop,
+		},
 	);
 
 	if (reserva.reemissao) {

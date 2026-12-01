@@ -16,8 +16,14 @@ export type CondicoesRegraFiscal = {
 	cest?: string;
 	crt?: number;
 	regime_tributario?: "SN" | "NORMAL";
+	id_dest?: number;
 	cfop?: string;
 	cfop_prefixo?: string;
+	cfop_lista?: string[];
+	csosn?: string;
+	csosn_lista?: string[];
+	cst?: string;
+	cst_lista?: string[];
 	consumidor_final?: boolean;
 	contribuinte_icms?: boolean;
 };

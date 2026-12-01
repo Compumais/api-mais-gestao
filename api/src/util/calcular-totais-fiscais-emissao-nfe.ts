@@ -1,4 +1,4 @@
-import { distribuirDescontosEmissaoNfe } from "@/util/distribuir-descontos-emissao-nfe.js";
+import { distribuirValoresComerciaisEmissaoNfe } from "@/util/calcular-icms-st-item-emissao-nfe.js";
 import {
 	montarCofinsItemNfe,
 	montarPisItemNfe,
@@ -8,6 +8,13 @@ export type ItemTributacaoEmissaoNfe = {
 	quantidade: number;
 	valorUnitario: number;
 	desconto?: number;
+	cfop?: string;
+	frete?: number;
+	vFrete?: number;
+	seguro?: number;
+	vSeg?: number;
+	outrasDespesas?: number;
+	vOutro?: number;
 	cst?: string;
 	csosn?: string;
 	cstPis?: string;
@@ -16,6 +23,8 @@ export type ItemTributacaoEmissaoNfe = {
 	aliquotaCofins?: number;
 	baseIcms?: number;
 	aliquotaIcms?: number;
+	pRedBC?: number;
+	percentualReducaoBc?: number;
 	valorIcms?: number;
 	valorIpi?: number;
 	valorIpiDevol?: number;
@@ -26,6 +35,7 @@ export type ItemTributacaoEmissaoNfe = {
 	valorIcmsDesonerado?: number;
 	valorIcmsMonoRet?: number;
 	valorIcmsMonoReten?: number;
+	abaterIcmsBasePisCofins?: boolean | number;
 };
 
 export type TotaisComerciaisEmissaoNfe = {
@@ -33,6 +43,14 @@ export type TotaisComerciaisEmissaoNfe = {
 	seguro?: number;
 	desconto?: number;
 	outrasDespesas?: number;
+};
+
+export type OpcoesTotaisFiscaisEmissaoNfe = {
+	abaterIcmsBasePisCofins?: boolean | number;
+	abaterIcmsBasePorCfop?:
+		| ReadonlyMap<string, boolean>
+		| ReadonlySet<string>
+		| Record<string, boolean>;
 };
 
 export type TotaisFiscaisEmissaoNfe = {
@@ -61,7 +79,7 @@ export type TotaisFiscaisEmissaoNfe = {
 };
 
 function round2(value: number): number {
-	return Math.round(value * 100) / 100;
+	return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
 function paraNumero(valor?: number | string | null): number {
@@ -71,7 +89,7 @@ function paraNumero(valor?: number | string | null): number {
 }
 
 function valorProdutoItem(item: ItemTributacaoEmissaoNfe): number {
-	return round2(item.quantidade * item.valorUnitario);
+	return round2(Math.max(0, item.quantidade) * Math.max(0, item.valorUnitario));
 }
 
 /** CSTs sem ICMS próprio no leiaute (sem vBC/pICMS/vICMS no item → ICMSTot/vBC). */
@@ -85,7 +103,7 @@ function cstSemIcmsProprio(cst?: string): boolean {
 function calcularIcmsItem(
 	crt: number,
 	item: ItemTributacaoEmissaoNfe,
-	liquido: number,
+	baseLiquida: number,
 ): { base: number; valor: number } {
 	const crtNumero = Number(crt);
 
@@ -100,8 +118,12 @@ function calcularIcmsItem(
 		return { base: 0, valor: 0 };
 	}
 
+	const pRedBC = paraNumero(item.pRedBC ?? item.percentualReducaoBc);
+	const fatorRed = pRedBC > 0 ? Math.max(0, 1 - pRedBC / 100) : 1;
 	const baseInformada = round2(paraNumero(item.baseIcms));
-	const base = round2(baseInformada > 0 ? baseInformada : liquido);
+	const base = round2(
+		baseInformada > 0 ? baseInformada : round2(baseLiquida * fatorRed),
+	);
 	const valor =
 		item.valorIcms !== undefined
 			? round2(paraNumero(item.valorIcms))
@@ -109,9 +131,44 @@ function calcularIcmsItem(
 	return { base, valor };
 }
 
+function resolverAbaterIcmsItem(
+	item: ItemTributacaoEmissaoNfe,
+	opcoes?: OpcoesTotaisFiscaisEmissaoNfe,
+): boolean {
+	if (item.abaterIcmsBasePisCofins !== undefined) {
+		return (
+			item.abaterIcmsBasePisCofins === true ||
+			Number(item.abaterIcmsBasePisCofins) === 1
+		);
+	}
+
+	if (opcoes?.abaterIcmsBasePorCfop && item.cfop) {
+		const codigoCfop = item.cfop.replace(/\D/g, "");
+		if (codigoCfop) {
+			const mapa = opcoes.abaterIcmsBasePorCfop;
+			if (mapa instanceof Map) {
+				return mapa.get(codigoCfop) === true;
+			}
+			if (mapa instanceof Set) {
+				return mapa.has(codigoCfop);
+			}
+			return (mapa as Record<string, boolean>)[codigoCfop] === true;
+		}
+	}
+
+	if (opcoes?.abaterIcmsBasePisCofins !== undefined) {
+		return (
+			opcoes.abaterIcmsBasePisCofins === true ||
+			Number(opcoes.abaterIcmsBasePisCofins) === 1
+		);
+	}
+
+	return false;
+}
+
 function calcularPisCofinsItem(
 	item: ItemTributacaoEmissaoNfe,
-	liquido: number,
+	basePisCofins: number,
 ): {
 	pis: number;
 	cofins: number;
@@ -119,13 +176,13 @@ function calcularPisCofinsItem(
 	const pis = montarPisItemNfe({
 		cstPis: item.cstPis,
 		aliquotaPis: item.aliquotaPis,
-		valorProduto: liquido,
+		valorProduto: basePisCofins,
 		quantidade: item.quantidade,
 	});
 	const cofins = montarCofinsItemNfe({
 		cstCofins: item.cstCofins,
 		aliquotaCofins: item.aliquotaCofins,
-		valorProduto: liquido,
+		valorProduto: basePisCofins,
 		quantidade: item.quantidade,
 	});
 
@@ -136,6 +193,7 @@ export function calcularTotaisFiscaisEmissaoNfe(
 	crt: number,
 	itens: ItemTributacaoEmissaoNfe[],
 	totais: TotaisComerciaisEmissaoNfe = {},
+	opcoes?: OpcoesTotaisFiscaisEmissaoNfe,
 ): TotaisFiscaisEmissaoNfe {
 	let baseIcms = 0;
 	let valorIcms = 0;
@@ -151,14 +209,16 @@ export function calcularTotaisFiscaisEmissaoNfe(
 	let valorPis = 0;
 	let valorCofins = 0;
 	let totalProdutos = 0;
-	const distribuicao = distribuirDescontosEmissaoNfe(itens, totais.desconto);
+	const distribuicao = distribuirValoresComerciaisEmissaoNfe(itens, totais);
+	const ehRegimeNormal = Number(crt) === 3;
 
 	for (const [index, item] of itens.entries()) {
-		const vProd = valorProdutoItem(item);
-		const liquido = distribuicao.linhas[index]?.liquido ?? vProd;
+		const linha = distribuicao.linhas[index];
+		const vProd = linha?.bruto ?? valorProdutoItem(item);
+		const baseLiquida = linha?.baseLiquida ?? vProd;
 		totalProdutos += vProd;
 
-		const icms = calcularIcmsItem(crt, item, liquido);
+		const icms = calcularIcmsItem(crt, item, baseLiquida);
 		// Arredonda por item antes de acumular (alinha ICMSTot à Σ dos itens).
 		baseIcms = round2(baseIcms + icms.base);
 		valorIcms = round2(valorIcms + icms.valor);
@@ -173,15 +233,21 @@ export function calcularTotaisFiscaisEmissaoNfe(
 		valorIcmsMonoRet += paraNumero(item.valorIcmsMonoRet);
 		valorIcmsMonoReten += paraNumero(item.valorIcmsMonoReten);
 
-		const pisCofins = calcularPisCofinsItem(item, liquido);
-		valorPis += pisCofins.pis;
-		valorCofins += pisCofins.cofins;
+		const abaterIcms =
+			ehRegimeNormal && resolverAbaterIcmsItem(item, opcoes);
+		const basePisCofins = abaterIcms
+			? Math.max(0, round2(baseLiquida - icms.valor))
+			: baseLiquida;
+
+		const pisCofins = calcularPisCofinsItem(item, basePisCofins);
+		valorPis = round2(valorPis + pisCofins.pis);
+		valorCofins = round2(valorCofins + pisCofins.cofins);
 	}
 
-	const frete = paraNumero(totais.frete);
-	const seguro = paraNumero(totais.seguro);
+	const frete = distribuicao.freteTotal;
+	const seguro = distribuicao.seguroTotal;
 	const desconto = distribuicao.descontoTotal;
-	const outrasDespesas = paraNumero(totais.outrasDespesas);
+	const outrasDespesas = distribuicao.outrasDespesasTotal;
 
 	const totalNota = round2(
 		totalProdutos +

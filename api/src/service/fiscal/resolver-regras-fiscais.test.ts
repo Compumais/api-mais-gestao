@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { REGRAS_ESTRUTURAIS_NACIONAIS_PADRAO } from "./garantir-regras-fiscais-seed.js";
 import { regraVigenteNaData } from "./regra-vigente.js";
 import { resolverRegrasFiscais } from "./resolver-regras-fiscais.js";
 
@@ -62,5 +63,108 @@ describe("resolverRegrasFiscais", () => {
 		});
 
 		expect(vigentes.map((regra) => regra.ruleId)).toEqual(["C", "A"]);
+	});
+
+	it("avalia condições de regras estruturais em vez de dar curto-circuito cego", () => {
+		const crt3Interestadual = resolverRegrasFiscais({
+			regras: REGRAS_ESTRUTURAIS_NACIONAIS_PADRAO,
+			contexto: {
+				dataOperacao: "2026-08-19",
+				crt: 3,
+				idDest: 2,
+				cfop: "6102",
+				cst: "00",
+				consumidorFinal: true,
+				contribuinteIcms: false,
+			},
+		});
+		expect(crt3Interestadual.map((r) => r.ruleId)).toEqual([
+			"NAC-DIFAL-EC87-NAO-CONTRIB-CRT3",
+		]);
+
+		const simplesInterestadual = resolverRegrasFiscais({
+			regras: REGRAS_ESTRUTURAIS_NACIONAIS_PADRAO,
+			contexto: {
+				dataOperacao: "2026-08-19",
+				crt: 1,
+				idDest: 2,
+				cfop: "6102",
+				csosn: "102",
+				consumidorFinal: true,
+				contribuinteIcms: false,
+			},
+		});
+		expect(simplesInterestadual.map((r) => r.ruleId)).toEqual([
+			"NAC-DIFAL-EC87-SN-STF-ADI5469",
+		]);
+
+		const internaContribuinte = resolverRegrasFiscais({
+			regras: REGRAS_ESTRUTURAIS_NACIONAIS_PADRAO,
+			contexto: {
+				dataOperacao: "2026-08-19",
+				crt: 3,
+				idDest: 1,
+				cfop: "5102",
+				cst: "00",
+				consumidorFinal: false,
+				contribuinteIcms: true,
+			},
+		});
+		expect(internaContribuinte).toEqual([]);
+	});
+
+	it("casa cfop_lista, csosn, cst e mantém regras estruturais legadas sem filtros", () => {
+		const legadoSemFiltros = {
+			ruleId: "NAC-CFOP-IDDEST-001",
+			prioridade: 10,
+			vigenciaInicio: "2006-01-01",
+			status: "validado",
+			condicoes: { escopo: "estrutural" as const, tipo: "cfop_vs_id_dest" },
+			resultado: {},
+		};
+
+		const casou5405 = resolverRegrasFiscais({
+			regras: [...REGRAS_ESTRUTURAIS_NACIONAIS_PADRAO, legadoSemFiltros],
+			contexto: {
+				dataOperacao: "2026-08-19",
+				crt: 1,
+				idDest: 1,
+				cfop: "5405",
+				csosn: "500",
+			},
+		});
+		expect(casou5405.map((r) => r.ruleId)).toEqual([
+			"NAC-ST-ANTERIOR-5405-6404",
+			"NAC-ST-ANTERIOR-CSOSN-500",
+			"NAC-CFOP-IDDEST-001",
+		]);
+
+		const casouCst60 = resolverRegrasFiscais({
+			regras: [...REGRAS_ESTRUTURAIS_NACIONAIS_PADRAO, legadoSemFiltros],
+			contexto: {
+				dataOperacao: "2026-08-19",
+				crt: 3,
+				idDest: 2,
+				cfop: "6404",
+				cst: "60",
+			},
+		});
+		expect(casouCst60.map((r) => r.ruleId)).toEqual([
+			"NAC-ST-ANTERIOR-5405-6404",
+			"NAC-ST-ANTERIOR-CST-60",
+			"NAC-CFOP-IDDEST-001",
+		]);
+
+		const naoCasou5401 = resolverRegrasFiscais({
+			regras: [...REGRAS_ESTRUTURAIS_NACIONAIS_PADRAO, legadoSemFiltros],
+			contexto: {
+				dataOperacao: "2026-08-19",
+				crt: 1,
+				idDest: 1,
+				cfop: "5401",
+				csosn: "102",
+			},
+		});
+		expect(naoCasou5401.map((r) => r.ruleId)).toEqual(["NAC-CFOP-IDDEST-001"]);
 	});
 });

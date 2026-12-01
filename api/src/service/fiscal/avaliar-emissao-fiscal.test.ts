@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ItemPayloadNfe } from "@/service/nfe-emissao/contexto-emissao-nfe.js";
 import { avaliarEmissaoFiscal } from "./avaliar-emissao-fiscal.js";
+import { REGRAS_ESTRUTURAIS_NACIONAIS_PADRAO } from "./garantir-regras-fiscais-seed.js";
 import type { RegraFiscalResolvida } from "./resolver-regras-fiscais.js";
 
 const REGRAS_NACIONAIS: RegraFiscalResolvida[] = [
@@ -462,5 +463,227 @@ describe("avaliarEmissaoFiscal", () => {
 
 		expect(relatorio.permitir_transmissao).toBe(true);
 		expect(relatorio.decisao.st).toBe("NAO_APLICAVEL");
+	});
+
+	it("R4.2: CRT 3 interestadual a consumidor final não contribuinte confirma DIFAL/FCP via NAC-DIFAL-EC87-NAO-CONTRIB-CRT3", () => {
+		const relatorio = avaliarEmissaoFiscal({
+			operacaoId: "difal-crt3",
+			dataOperacao: "2026-08-19",
+			crt: 3,
+			ufEmitente: "SC",
+			ufDestinatario: "RS",
+			idDest: 2,
+			consumidorFinal: true,
+			indIEDest: 9,
+			itens: [
+				itemBase({
+					cfop: "6102",
+					csosn: undefined,
+					cst: "00",
+					cest: undefined,
+					ncm: "61091000",
+					aliquotaIcms: 12,
+				}),
+			],
+			regras: [...REGRAS_NACIONAIS, ...REGRAS_ESTRUTURAIS_NACIONAIS_PADRAO],
+		});
+
+		expect(relatorio.permitir_transmissao).toBe(true);
+		expect(relatorio.classificacao_final).toBe("VALIDADO");
+		expect(relatorio.decisao.difal).toBe("CONFIRMADA");
+		expect(relatorio.decisao.fcp).toBe("CONFIRMADA");
+		expect(relatorio.regras_aplicadas).toContain(
+			"NAC-DIFAL-EC87-NAO-CONTRIB-CRT3",
+		);
+		expect(relatorio.regras_aplicadas).not.toContain(
+			"NAC-DIFAL-EC87-SN-STF-ADI5469",
+		);
+	});
+
+	it("R4.2: Simples Nacional interestadual não contribuinte confirma isenção DIFAL via ADI 5469 sem erro", () => {
+		const relatorio = avaliarEmissaoFiscal({
+			operacaoId: "difal-sn-adi5469",
+			dataOperacao: "2026-08-19",
+			crt: 1,
+			ufEmitente: "SC",
+			ufDestinatario: "RS",
+			idDest: 2,
+			consumidorFinal: true,
+			indIEDest: 9,
+			itens: [
+				itemBase({
+					cfop: "6102",
+					csosn: "102",
+					cest: undefined,
+					ncm: "61091000",
+				}),
+			],
+			regras: [...REGRAS_NACIONAIS, ...REGRAS_ESTRUTURAIS_NACIONAIS_PADRAO],
+		});
+
+		expect(relatorio.permitir_transmissao).toBe(true);
+		expect(relatorio.classificacao_final).toBe("VALIDADO");
+		expect(relatorio.decisao.difal).toBe("CONFIRMADA");
+		expect(relatorio.regras_aplicadas).toContain(
+			"NAC-DIFAL-EC87-SN-STF-ADI5469",
+		);
+		expect(relatorio.regras_aplicadas).not.toContain(
+			"NAC-DIFAL-EC87-NAO-CONTRIB-CRT3",
+		);
+	});
+
+	it("R4.2: 5405 + CSOSN 500 e 6404 + CST 60 confirmam ST anterior via regras estruturais sem CFOP_ST_SEM_VALOR", () => {
+		const relatorioSn = avaliarEmissaoFiscal({
+			operacaoId: "st-anterior-5405",
+			dataOperacao: "2026-08-19",
+			crt: 1,
+			ufEmitente: "SC",
+			ufDestinatario: "SC",
+			idDest: 1,
+			consumidorFinal: true,
+			indIEDest: 9,
+			itens: [
+				itemBase({
+					cfop: "5405",
+					csosn: "500",
+					cest: "0200400",
+				}),
+			],
+			regras: [...REGRAS_NACIONAIS, ...REGRAS_ESTRUTURAIS_NACIONAIS_PADRAO],
+		});
+
+		expect(relatorioSn.permitir_transmissao).toBe(true);
+		expect(relatorioSn.decisao.st).toBe("CONFIRMADA");
+		expect(relatorioSn.decisao.fcp).toBe("CONFIRMADA");
+		expect(relatorioSn.regras_aplicadas).toContain("NAC-ST-ANTERIOR-5405-6404");
+		expect(relatorioSn.regras_aplicadas).toContain(
+			"NAC-ST-ANTERIOR-CSOSN-500",
+		);
+		expect(
+			relatorioSn.validacoes.some((v) => v.code === "CFOP_ST_SEM_VALOR"),
+		).toBe(false);
+
+		const relatorioNormal = avaliarEmissaoFiscal({
+			operacaoId: "st-anterior-6404",
+			dataOperacao: "2026-08-19",
+			crt: 3,
+			ufEmitente: "SC",
+			ufDestinatario: "PR",
+			idDest: 2,
+			consumidorFinal: false,
+			indIEDest: 1,
+			itens: [
+				itemBase({
+					cfop: "6404",
+					csosn: undefined,
+					cst: "60",
+					cest: "0200400",
+				}),
+			],
+			regras: [...REGRAS_NACIONAIS, ...REGRAS_ESTRUTURAIS_NACIONAIS_PADRAO],
+		});
+
+		expect(relatorioNormal.permitir_transmissao).toBe(true);
+		expect(relatorioNormal.regras_aplicadas).toContain(
+			"NAC-ST-ANTERIOR-5405-6404",
+		);
+		expect(relatorioNormal.regras_aplicadas).toContain(
+			"NAC-ST-ANTERIOR-CST-60",
+		);
+	});
+
+	it("R4.2: deduplica fontes quando múltiplos itens casam a mesma regra", () => {
+		const relatorio = avaliarEmissaoFiscal({
+			operacaoId: "dedup-fontes",
+			dataOperacao: "2026-08-19",
+			crt: 1,
+			ufEmitente: "MG",
+			ufDestinatario: "MG",
+			idDest: 1,
+			itens: [
+				itemBase({ cfop: "5102", csosn: "102", cest: undefined }),
+				itemBase({ cfop: "5102", csosn: "102", cest: undefined }),
+				itemBase({ cfop: "5102", csosn: "102", cest: undefined }),
+			],
+			regras: REGRAS_NACIONAIS,
+		});
+
+		expect(relatorio.fontes).toHaveLength(1);
+		expect(relatorio.regras_aplicadas).toEqual([
+			"NAC-CFOP-IDDEST-001",
+			"NAC-CRT-CSOSN-001",
+		]);
+	});
+
+	it("R4.1: encaminha modelo=65 (Rej. 725) e indIEDest=9 (Rej. 508/600) para validarCoerenciaFiscalNfe", () => {
+		const nfceInvalida = avaliarEmissaoFiscal({
+			operacaoId: "nfce-725",
+			dataOperacao: "2026-08-19",
+			crt: 1,
+			modelo: "65",
+			ufEmitente: "MG",
+			ufDestinatario: "MG",
+			idDest: 1,
+			itens: [itemBase({ cfop: "5401", csosn: "102", cest: undefined })],
+			regras: REGRAS_NACIONAIS,
+		});
+		expect(nfceInvalida.permitir_transmissao).toBe(false);
+		expect(nfceInvalida.classificacao_final).toBe("ERRO_DE_CONFIGURACAO");
+		expect(
+			nfceInvalida.validacoes.some((v) => v.code === "CFOP_NFCE_INVALIDO"),
+		).toBe(true);
+
+		const rej600 = avaliarEmissaoFiscal({
+			operacaoId: "rej-600",
+			dataOperacao: "2026-08-19",
+			crt: 1,
+			ufEmitente: "MG",
+			ufDestinatario: "SP",
+			idDest: 2,
+			consumidorFinal: true,
+			indIEDest: 9,
+			itens: [
+				itemBase({
+					cfop: "6102",
+					csosn: "101",
+					cest: undefined,
+					pCredSN: 2,
+					vCredICMSSN: 1.5,
+				}),
+			],
+			regras: [...REGRAS_NACIONAIS, ...REGRAS_ESTRUTURAIS_NACIONAIS_PADRAO],
+		});
+		expect(rej600.permitir_transmissao).toBe(false);
+		expect(
+			rej600.validacoes.some((v) => v.code === "CSOSN_NAO_CONTRIBUINTE"),
+		).toBe(true);
+
+		const rej508 = avaliarEmissaoFiscal({
+			operacaoId: "rej-508",
+			dataOperacao: "2026-08-19",
+			crt: 3,
+			ufEmitente: "MG",
+			ufDestinatario: "SP",
+			idDest: 2,
+			consumidorFinal: true,
+			indIEDest: 9,
+			itens: [
+				itemBase({
+					cfop: "6102",
+					csosn: undefined,
+					cst: "10",
+					cest: "0200400",
+					aliquotaIcms: 12,
+					baseIcmsSt: 100,
+					aliquotaIcmsSt: 18,
+					valorIcmsSt: 6,
+				}),
+			],
+			regras: [...REGRAS_NACIONAIS, ...REGRAS_ESTRUTURAIS_NACIONAIS_PADRAO],
+		});
+		expect(rej508.permitir_transmissao).toBe(false);
+		expect(
+			rej508.validacoes.some((v) => v.code === "CST_NAO_CONTRIBUINTE"),
+		).toBe(true);
 	});
 });
