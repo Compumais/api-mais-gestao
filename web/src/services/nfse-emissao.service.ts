@@ -215,6 +215,13 @@ export async function consultarNfsePorRps(id: string) {
 	return data;
 }
 
+export async function baixarDanfseNfse(id: string): Promise<Blob> {
+	const { data } = await api.get<Blob>(`/nfse/emissao/${id}/danfse`, {
+		responseType: "blob",
+	});
+	return data;
+}
+
 export async function retransmitirNfse(id: string) {
 	const { data } = await api.post<ResultadoEmissaoNfse>(
 		`/nfse/emissao/${id}/retransmitir`,

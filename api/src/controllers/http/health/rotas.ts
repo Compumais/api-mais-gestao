@@ -17,6 +17,7 @@ export async function healthRotas(app: FastifyInstance) {
 						timestamp: { type: "string" },
 						uptimeSeconds: { type: "number" },
 						database: { type: "object", additionalProperties: true },
+						calculadorasRtc: { type: "object", additionalProperties: true },
 					},
 				},
 				503: {
@@ -27,6 +28,7 @@ export async function healthRotas(app: FastifyInstance) {
 						timestamp: { type: "string" },
 						uptimeSeconds: { type: "number" },
 						database: { type: "object", additionalProperties: true },
+						calculadorasRtc: { type: "object", additionalProperties: true },
 					},
 				},
 			},

@@ -63,5 +63,5 @@ storage/
 
 scratch/
 
-# Calculadoras oficiais da Receita Federal (clones locais)
-calculadoras-rtc/
+# Calculadoras oficiais da Receita Federal (clones locais na raiz)
+/calculadoras-rtc/

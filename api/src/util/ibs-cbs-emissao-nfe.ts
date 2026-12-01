@@ -5,11 +5,36 @@ import {
 	type DocumentoIbsCbs,
 } from "@/util/catalogo-ibs-cbs.js";
 
+export type ValoresOficiaisIbsCbs = {
+	vBC: number;
+	pIBSUF: number;
+	pIBSMun: number;
+	pCBS: number;
+	pAliqEfetIbsUf?: number;
+	pAliqEfetIbsMun?: number;
+	pAliqEfetCbs?: number;
+	pRedAliqIbsUf?: number;
+	pRedAliqIbsMun?: number;
+	pRedAliqCbs?: number;
+	vIBSUF: number;
+	vIBSMun: number;
+	vIBS: number;
+	vCBS: number;
+};
+
 export type IbsCbsItemPayload = {
 	cst: string;
 	cClassTrib: string;
 	aliquotaIbs?: number;
+	aliquotaIbsUf?: number;
+	aliquotaIbsMun?: number;
 	aliquotaCbs?: number;
+	gRed?: {
+		pRedAliqIbsUf?: number;
+		pRedAliqIbsMun?: number;
+		pRedAliqCbs?: number;
+	};
+	valoresOficiais?: ValoresOficiaisIbsCbs;
 };
 
 /** CRT 1/2/4 = Simples Nacional (piloto IBS/CBS não envia o grupo). */
@@ -50,6 +75,7 @@ export function aplicarIbsCbsPorRegimeCrt<T extends { ibsCbs?: IbsCbsItemPayload
 	}
 	return itens.map((item) => {
 		if (!item.ibsCbs) return item;
+		if (item.ibsCbs.valoresOficiais) return item;
 		const { ibsCbs: _omitido, ...resto } = item;
 		return resto as T;
 	});

@@ -55,6 +55,12 @@ Não remover:
 
 - `NFE_GATEWAY_URL`, `NFE_GATEWAY_SECRET`
 - `NFSE_GATEWAY_URL` (default `http://127.0.0.1:8089`), `NFSE_GATEWAY_SECRET`
+- `RTC_REGIME_REGULAR_URL` (default `http://127.0.0.1:8090`)
+- `RTC_SIMPLES_NACIONAL_URL` (default `http://127.0.0.1:8092`)
+- `RTC_DANFSE_URL` (default `http://127.0.0.1:8093`)
+- `RTC_CALCULO_HABILITADO` (desligado por padrão; `true`, `1` ou `sim` usa a calculadora oficial)
+
+As calculadoras da Receita sobem por `infra/calculadoras-rtc/docker-compose.yml`. Os clones ficam em `calculadoras-rtc/` e não entram no Git. O `up.sh` clona os três repositórios, copia os Dockerfiles para dentro de cada clone e publica as portas 8090, 8092 e 8093. `SKIP_RTC=1` pula essa etapa. Com a flag desligada, a emissão segue a conta local. Com a flag ligada, CRT 3 usa o regime regular e CRT 1, 2 e 4 usam o Simples Nacional; falha da calculadora interrompe a emissão. O DANFSe da NFS-e sai do gerador local quando o XML autorizado está arquivado e, sem esse XML, do Ambiente de Dados Nacional.
 - `NFE_CERT_ENCRYPTION_KEY`
 - `NFE_STORAGE_PATH`
 - `IBPT_API_BASE_URL`, `IBPT_API_TIMEOUT_MS`

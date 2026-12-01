@@ -27,6 +27,7 @@ import {
 	buscarVendaPdvGourmetPorId,
 } from "@/repositories/venda-pdv-gourmet-repositories.js";
 import { enfileirarEnvioDominioSilencioso } from "@/service/dominio/enfileirar-envio-dominio.js";
+import { ErroCalculoRtc } from "@/service/fiscal/aplicar-calculo-rtc.js";
 import {
 	carregarContextoEmissaoNfce,
 	montarPayloadGatewayEmissaoNfce,
@@ -775,7 +776,9 @@ async function emitirNfceVendaPdvInterno({
 		});
 	}
 
-	const payload = await montarPayloadGatewayEmissaoNfce({
+	let payload: Awaited<ReturnType<typeof montarPayloadGatewayEmissaoNfce>>;
+	try {
+		payload = await montarPayloadGatewayEmissaoNfce({
 		empresa,
 		empresaFiscal,
 		nfceConfiguracao,
@@ -799,7 +802,19 @@ async function emitirNfceVendaPdvInterno({
 		...(destinatarioResolvido?.destinatario
 			? { destinatario: destinatarioResolvido.destinatario }
 			: {}),
-	});
+		});
+	} catch (erro) {
+		if (erro instanceof ErroCalculoRtc) {
+			return persistirFalhaPreValidacaoNfce({
+				idusuario,
+				idempresa,
+				venda,
+				ambiente: nfceConfiguracao.ambiente,
+				mensagem: erro.message,
+			});
+		}
+		throw erro;
+	}
 
 	const agora = agoraBrasiliaNaiveIso();
 	const dataEmissao = hojeBrasiliaIsoDate();

@@ -3,6 +3,7 @@ import { buscarEmpresaFiscalPorEmpresa } from "@/repositories/empresa-fiscal-rep
 import { buscarEmpresaPorId } from "@/repositories/empresa-repositories.js";
 import { buscarNfeConfiguracaoPorEmpresa } from "@/repositories/nfe-configuracao-repositories.js";
 import { buscarNfeSeriePadrao } from "@/repositories/nfe-serie-repositories.js";
+import { aplicarCalculoRtcNosItensNfe } from "@/service/fiscal/aplicar-calculo-rtc.js";
 import { resolverAmbienteSefaz } from "@/util/ambiente-sefaz.js";
 import { agoraBrasiliaIsoOffset } from "@/util/data-hora-brasilia.js";
 import {
@@ -15,7 +16,10 @@ import {
 	ajustarDestinatarioAmbienteNfe,
 	montarIeEmitenteNfe,
 } from "@/util/normalizar-ie-nfe.js";
-import { aplicarIbsCbsPorRegimeCrt } from "@/util/ibs-cbs-emissao-nfe.js";
+import {
+	aplicarIbsCbsPorRegimeCrt,
+	type ValoresOficiaisIbsCbs,
+} from "@/util/ibs-cbs-emissao-nfe.js";
 import { resolverIdeEmissaoNfe } from "@/util/resolver-ide-emissao-nfe.js";
 import { resolverNomeMunicipioIbge } from "@/util/resolver-nome-municipio-ibge.js";
 import { validarPreRequisitosEmissaoNfe } from "@/util/validar-pre-requisitos-emissao-nfe.js";
@@ -138,6 +142,7 @@ export type ItemPayloadNfe = {
 			adRemIBS: number;
 			adRemCBS: number;
 		};
+		valoresOficiais?: ValoresOficiaisIbsCbs;
 	};
 	rastros?: Array<{
 		idlote?: string;
@@ -496,7 +501,16 @@ export async function montarPayloadGatewayEmissaoItens({
 		: undefined;
 
 	const crt = empresaFiscal.crt ?? 3;
-	const itensGateway = aplicarIbsCbsPorRegimeCrt(itens, crt);
+	const itensCalculados = await aplicarCalculoRtcNosItensNfe({
+		crt,
+		dhEmi,
+		municipioIbge: empresaFiscal.codigomunicipioibge,
+		uf: empresaFiscal.uf,
+		itens,
+		tpDoc: "55",
+		simples: empresaFiscal,
+	});
+	const itensGateway = aplicarIbsCbsPorRegimeCrt(itensCalculados, crt);
 
 	return {
 		configJson,

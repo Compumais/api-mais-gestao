@@ -14,6 +14,10 @@ import {
 	buscarNfseSeriePorId,
 	reservarProximoNumeroSerieNfse,
 } from "@/repositories/nfse-serie-repositories.js";
+import {
+	ErroCalculoRtc,
+	resolverClassificacaoNfseRtc,
+} from "@/service/fiscal/aplicar-calculo-rtc.js";
 import { carregarContextoEmissaoNfse } from "@/service/nfse-emissao/contexto-emissao-nfse.js";
 import type { FormaPagamentoNfVenda } from "@/service/nota-fiscal/gerar-contas-receber-nf.js";
 import { httpBadRequest, httpOk, httpProibido } from "@/util/http-util.js";
@@ -233,6 +237,32 @@ export async function prepararPayloadEmissaoNfse(
 	const optanteSimplesNacional =
 		crt === 1 || crt === 2 ? "1" : crt === 4 ? "mei" : "2";
 
+	let cstIbs = params.servico.ibsCbs?.cst ?? "000";
+	let cClassTribIbs = params.servico.ibsCbs?.cClassTrib ?? "000001";
+	try {
+		const oficial = await resolverClassificacaoNfseRtc({
+			crt,
+			dataEmissao,
+			municipioIbge:
+				nfseConfiguracao.codigomunicipioibge ?? empresaFiscal.codigomunicipioibge,
+			uf: empresaFiscal.uf,
+			nbs: codigoNbs,
+			cst: cstIbs,
+			cClassTrib: cClassTribIbs,
+			valor: valorServicos,
+			simples: empresaFiscal,
+		});
+		if (oficial) {
+			cstIbs = oficial.cst;
+			cClassTribIbs = oficial.cClassTrib;
+		}
+	} catch (erro) {
+		if (erro instanceof ErroCalculoRtc) {
+			return httpBadRequest(erro.message);
+		}
+		throw erro;
+	}
+
 	// Portal nacional: IBSCBS obrigatório (inclui Simples/MEI) quando layout DPS.
 	const ibsCbsDps =
 		layoutDps && cIndOpInformado !== ""
@@ -244,8 +274,8 @@ export async function prepararPayloadEmissaoNfse(
 						? { tpOper: params.servico.ibsCbs.tpOper }
 						: {}),
 					indDest: params.servico.ibsCbs?.indDest ?? 0,
-					cst: params.servico.ibsCbs?.cst ?? "000",
-					cClassTrib: params.servico.ibsCbs?.cClassTrib ?? "000001",
+					cst: cstIbs,
+					cClassTrib: cClassTribIbs,
 				}
 			: params.servico.ibsCbs;
 

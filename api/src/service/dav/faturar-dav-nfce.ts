@@ -27,6 +27,7 @@ import {
 import { buscarTipoDocumentoFinanceiroPorId } from "@/repositories/tipo-documento-financeiro-repositories.js";
 import { montarItensEmissaoDav } from "@/service/dav/montar-itens-emissao-dav.js";
 import { enfileirarEnvioDominioSilencioso } from "@/service/dominio/enfileirar-envio-dominio.js";
+import { ErroCalculoRtc } from "@/service/fiscal/aplicar-calculo-rtc.js";
 import { conciliarNfceDocumento } from "@/service/nfce-emissao/conciliar-nfce-documento.js";
 import {
 	carregarContextoEmissaoNfce,
@@ -625,7 +626,9 @@ export async function faturarDavNfceService({
 		? false
 		: gerarEstoque;
 
-	const payload = await montarPayloadGatewayEmissaoNfce({
+	let payload: Awaited<ReturnType<typeof montarPayloadGatewayEmissaoNfce>>;
+	try {
+		payload = await montarPayloadGatewayEmissaoNfce({
 		empresa,
 		empresaFiscal,
 		nfceConfiguracao,
@@ -642,7 +645,13 @@ export async function faturarDavNfceService({
 		...(dav.observacao?.trim()
 			? { informacoesAdicionais: dav.observacao.trim() }
 			: {}),
-	});
+		});
+	} catch (erro) {
+		if (erro instanceof ErroCalculoRtc) {
+			return httpBadRequest(erro.message);
+		}
+		throw erro;
+	}
 
 	const agoraTransmissao = agoraBrasiliaNaiveIso();
 	const dadosTransmissao: NovaNotaFiscal = {

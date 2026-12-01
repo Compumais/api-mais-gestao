@@ -85,6 +85,11 @@ export function EmpresaFiscalForm({ idempresa }: EmpresaFiscalFormProps) {
 			crt: undefined,
 			indperfil: "A",
 			indativ: 1,
+			cativsn: "",
+			anexossimples: "",
+			fatorrsimples: null,
+			pibssn: "",
+			pcbssn: "",
 		},
 	});
 
@@ -93,6 +98,18 @@ export function EmpresaFiscalForm({ idempresa }: EmpresaFiscalFormProps) {
 	const municipioRaw = form.watch("codigomunicipioibge");
 	const municipioIbge = typeof municipioRaw === "string" ? municipioRaw : "";
 	const errors = form.formState.errors;
+	const crtAtual = form.watch("crt");
+	const atividadeCodigo = form.watch("cativsn");
+	const fatorR = form.watch("fatorrsimples");
+	const simples =
+		crtAtual === 1 || crtAtual === 2 || crtAtual === 4;
+	const hoje = new Date().toISOString().slice(0, 10);
+	const atividadesQuery = useQuery({
+		queryKey: ["calculadora-rtc", "atividades-simples", hoje],
+		queryFn: () => empresaFiscalService.listarAtividadesSimples(hoje),
+		enabled: simples,
+		staleTime: 60 * 60 * 1000,
+	});
 
 	const { data: municipiosData, isLoading: carregandoMunicipios } = useQuery({
 		queryKey: ["localidades", "municipios", uf],
@@ -150,6 +167,14 @@ export function EmpresaFiscalForm({ idempresa }: EmpresaFiscalFormProps) {
 			codigopais: fiscal.codigopais ?? "1058",
 			telefone: fiscal.telefone ?? "",
 			email: fiscal.email ?? "",
+			cativsn: fiscal.cativsn ?? "",
+			anexossimples: fiscal.anexossimples ?? "",
+			fatorrsimples:
+				fiscal.fatorrsimples === "true" || fiscal.fatorrsimples === "false"
+					? fiscal.fatorrsimples
+					: null,
+			pibssn: fiscal.pibssn ?? "",
+			pcbssn: fiscal.pcbssn ?? "",
 		});
 	}, [fiscal, estadosData, form, empresaSelecionada?.cnpj]);
 
@@ -239,6 +264,114 @@ export function EmpresaFiscalForm({ idempresa }: EmpresaFiscalFormProps) {
 								</Select>
 								<FieldError errors={errors.crt ? [errors.crt] : []} />
 							</Field>
+
+							{simples ? (
+								<>
+									<Field>
+										<FieldLabel htmlFor="cativsn">
+											Atividade do Simples Nacional
+										</FieldLabel>
+										{atividadesQuery.isError ? (
+											<Input
+												id="cativsn"
+												placeholder="Código de 2 dígitos"
+												{...form.register("cativsn")}
+											/>
+										) : (
+										<Select
+											value={
+												typeof atividadeCodigo === "string" &&
+												atividadeCodigo
+													? atividadeCodigo
+													: undefined
+											}
+											onValueChange={(codigo) => {
+												const atividade = atividadesQuery.data?.find(
+													(item) => item.codigo === codigo,
+												);
+												form.setValue("cativsn", codigo, {
+													shouldValidate: true,
+												});
+												const fator =
+													form.getValues("fatorrsimples") === "true";
+												const anexo = fator
+													? atividade?.anexoComFatorR ||
+														atividade?.anexoSemFatorR
+													: atividade?.anexoSemFatorR ||
+														atividade?.anexoComFatorR;
+												form.setValue("anexossimples", anexo ?? "", {
+													shouldValidate: true,
+												});
+											}}
+										>
+											<SelectTrigger id="cativsn">
+												<SelectValue placeholder="Selecione a atividade" />
+											</SelectTrigger>
+											<SelectContent>
+												{(atividadesQuery.data ?? []).map((atividade) => (
+													<SelectItem
+														key={atividade.codigo}
+														value={atividade.codigo}
+													>
+														{atividade.codigo} — {atividade.descricao}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+										)}
+									</Field>
+									<Field>
+										<FieldLabel htmlFor="fatorrsimples">Fator R</FieldLabel>
+										<Select
+											value={
+												fatorR === "true" || fatorR === "false"
+													? fatorR
+													: undefined
+											}
+											onValueChange={(valor) =>
+												form.setValue(
+													"fatorrsimples",
+													valor === "true" ? "true" : "false",
+													{ shouldValidate: true },
+												)
+											}
+										>
+											<SelectTrigger id="fatorrsimples">
+												<SelectValue placeholder="Não se aplica" />
+											</SelectTrigger>
+											<SelectContent>
+												<SelectItem value="false">
+													Inferior a 28%
+												</SelectItem>
+												<SelectItem value="true">
+													Igual ou superior a 28%
+												</SelectItem>
+											</SelectContent>
+										</Select>
+									</Field>
+									<Field>
+										<FieldLabel htmlFor="anexossimples">
+											Anexo habilitado
+										</FieldLabel>
+										<Input
+											id="anexossimples"
+											{...form.register("anexossimples")}
+										/>
+									</Field>
+									<Field>
+										<FieldLabel htmlFor="pibssn">
+											Alíquota efetiva IBS (pIBSSN)
+										</FieldLabel>
+										<Input id="pibssn" {...form.register("pibssn")} />
+									</Field>
+									<Field>
+										<FieldLabel htmlFor="pcbssn">
+											Alíquota efetiva CBS (pCBSSN)
+										</FieldLabel>
+										<Input id="pcbssn" {...form.register("pcbssn")} />
+									</Field>
+								</>
+							) : null}
 
 							<Field data-invalid={!!errors.indicadorie}>
 								<FieldLabel htmlFor="indicadorie">

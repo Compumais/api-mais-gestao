@@ -1,0 +1,21 @@
+# syntax=docker/dockerfile:1
+FROM eclipse-temurin:25-jdk AS build
+
+WORKDIR /src
+COPY . .
+RUN sed -i 's/\r$//' mvnw && chmod +x mvnw \
+	&& ./mvnw -B -DskipTests package
+
+FROM eclipse-temurin:25-jre
+
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends curl \
+	&& rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY --from=build /src/target/api-simples-nacional.jar /app/app.jar
+COPY --from=regime /app/calculadora/db /app/calculadora/db
+
+EXPOSE 8082 9103
+ENV SPRING_PROFILES_ACTIVE=offline
+ENTRYPOINT ["java", "-Xmx512m", "-Dspring.profiles.active=offline", "-jar", "/app/app.jar"]

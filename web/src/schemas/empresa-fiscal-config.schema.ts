@@ -55,6 +55,14 @@ export const empresaFiscalConfigSchema = z.object({
 	),
 	indperfil: z.enum(["A", "B", "C"]).optional().nullable(),
 	indativ: z.coerce.number().int().min(0).max(1).optional().nullable(),
+	cativsn: z.preprocess(vazioParaNull, z.string().max(2).nullable()),
+	anexossimples: z.preprocess(vazioParaNull, z.string().max(32).nullable()),
+	fatorrsimples: z.preprocess(
+		vazioParaNull,
+		z.enum(["true", "false"]).nullable(),
+	),
+	pibssn: z.preprocess(vazioParaNull, z.string().max(40).nullable()),
+	pcbssn: z.preprocess(vazioParaNull, z.string().max(40).nullable()),
 });
 
 export type EmpresaFiscalConfigFormData = z.infer<

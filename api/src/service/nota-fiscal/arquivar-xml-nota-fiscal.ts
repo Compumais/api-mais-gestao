@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { v4 as uuidv4 } from "uuid";
+import { atualizarNotaFiscal } from "@/repositories/nota-fiscal-repositories.js";
 import { arquivarNotaFiscalXmlSeNaoExistir } from "@/repositories/nota-fiscal-xml-repositories.js";
 import {
 	salvarXmlEventoEmDisco,
@@ -38,6 +39,10 @@ export async function arquivarXmlNotaFiscal({
 		);
 	} catch (erro) {
 		console.error("Falha ao salvar XML em disco:", erro);
+	}
+
+	if (tipo === "autorizado") {
+		await atualizarNotaFiscal(idnotafiscal, { arquivoxmlautorizada: xml });
 	}
 
 	return arquivarNotaFiscalXmlSeNaoExistir({

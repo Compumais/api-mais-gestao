@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { verificarSaudeCalculadorasRtc } from "@/lib/calculadora-rtc-client.js";
 import { db, obterMetricasPool } from "@/repositories/connection.js";
 
 const startedAt = Date.now();
@@ -28,7 +29,10 @@ export async function healthCheck(
 	_request: FastifyRequest,
 	reply: FastifyReply,
 ) {
-	const database = await pingDatabase();
+	const [database, calculadorasRtc] = await Promise.all([
+		pingDatabase(),
+		verificarSaudeCalculadorasRtc(),
+	]);
 	const healthy = database.status === "ok";
 
 	reply.status(healthy ? 200 : 503).send({
@@ -37,5 +41,6 @@ export async function healthCheck(
 		timestamp: new Date().toISOString(),
 		uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
 		database,
+		calculadorasRtc,
 	});
 }

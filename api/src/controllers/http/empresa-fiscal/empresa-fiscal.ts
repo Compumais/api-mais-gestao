@@ -32,6 +32,11 @@ const bodySchema = z.object({
 		.optional(),
 	indperfil: z.enum(["A", "B", "C"]).nullable().optional(),
 	indativ: z.coerce.number().int().min(0).max(1).nullable().optional(),
+	cativsn: z.string().max(2).nullable().optional(),
+	anexossimples: z.string().max(32).nullable().optional(),
+	fatorrsimples: z.enum(["true", "false"]).nullable().optional(),
+	pibssn: z.string().max(40).nullable().optional(),
+	pcbssn: z.string().max(40).nullable().optional(),
 });
 
 export async function buscarEmpresaFiscal(

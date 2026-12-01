@@ -29,6 +29,30 @@ describe("ibs-cbs-emissao-nfe", () => {
 		});
 	});
 
+	it("mantém ibsCbs do Simples quando o cálculo oficial já preencheu os valores", () => {
+		const itens = [
+			{
+				descricao: "Produto",
+				ibsCbs: {
+					cst: "000",
+					cClassTrib: "000001",
+					valoresOficiais: {
+						vBC: 10,
+						pIBSUF: 1,
+						pIBSMun: 0,
+						pCBS: 2,
+						vIBSUF: 0.1,
+						vIBSMun: 0,
+						vIBS: 0.1,
+						vCBS: 0.2,
+					},
+				},
+			},
+		];
+		const resultado = aplicarIbsCbsPorRegimeCrt(itens, 1);
+		expect(resultado[0].ibsCbs?.valoresOficiais?.vCBS).toBe(0.2);
+	});
+
 	it("omite ibsCbs do payload no Simples Nacional", () => {
 		const itens = [
 			{

@@ -25,6 +25,20 @@ export interface EmpresaFiscal {
 	regimetributario?: RegimeTributarioEmpresa | null;
 	indperfil?: string | null;
 	indativ?: number | null;
+	cativsn?: string | null;
+	anexossimples?: string | null;
+	fatorrsimples?: "true" | "false" | string | null;
+	pibssn?: string | null;
+	pcbssn?: string | null;
+}
+
+export interface AtividadeSimplesRtc {
+	codigo: string;
+	descricao: string;
+	anexoSemFatorR?: string | null;
+	anexoComFatorR?: string | null;
+	sujeitaFatorR?: boolean;
+	rotuloAnexo?: string | null;
 }
 
 export const empresaFiscalService = {
@@ -33,6 +47,14 @@ export const empresaFiscalService = {
 			`/empresas/${idempresa}/fiscal`,
 		);
 		return data;
+	},
+
+	async listarAtividadesSimples(data: string): Promise<AtividadeSimplesRtc[]> {
+		const { data: corpo } = await api.get<{ data: AtividadeSimplesRtc[] }>(
+			"/calculadora-rtc/simples-nacional/atividades",
+			{ params: { data } },
+		);
+		return corpo.data;
 	},
 
 	async atualizar(

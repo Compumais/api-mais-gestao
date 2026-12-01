@@ -8,7 +8,7 @@ namespace MaisGestao\NfeGateway\Fiscal;
  * Monta e injeta o grupo IBSCBS (NT 2025.002 / LC 214) no XML da NF-e/NFC-e.
  *
  * O sped-nfe local ainda não expõe tagIBSCBS; a injeção ocorre após Make::getXML().
- * Simples Nacional (CRT 1/2/4): não injeta (piloto não se aplica).
+ * Simples Nacional (CRT 1/2/4): não injeta, salvo quando o item já traz valoresOficiais da calculadora RTC.
  * Schema PL_009_V4 (e anteriores): não injeta — o XSD rejeita IBSCBS/IBSCBSTot.
  * Somente PL_010+ (NT 2025.002) aceita esses grupos na ordem correta.
  */
@@ -29,7 +29,18 @@ final class MontarIbsCbsItemNfe
 		array $configJson = [],
 	): string {
 		$crt = (int) ($emitente['crt'] ?? 3);
-		if (in_array($crt, [1, 2, 4], true)) {
+		$possuiCalculoOficial = false;
+		foreach ($itens as $itemChecagem) {
+			if (
+				is_array($itemChecagem)
+				&& is_array($itemChecagem['ibsCbs'] ?? null)
+				&& is_array($itemChecagem['ibsCbs']['valoresOficiais'] ?? null)
+			) {
+				$possuiCalculoOficial = true;
+				break;
+			}
+		}
+		if (in_array($crt, [1, 2, 4], true) && !$possuiCalculoOficial) {
 			return $xml;
 		}
 
@@ -119,27 +130,51 @@ final class MontarIbsCbsItemNfe
 			$pRedIbsMun = $gRed !== null ? self::paraFloat($gRed['pRedAliqIbsMun'] ?? 0) : 0.0;
 			$pRedCbs = $gRed !== null ? self::paraFloat($gRed['pRedAliqCbs'] ?? 0) : 0.0;
 
-			$pEfetIbsUf = $pRedIbsUf > 0 ? round($pIbsUf * (1 - $pRedIbsUf / 100), 4) : $pIbsUf;
-			$pEfetIbsMun = $pRedIbsMun > 0 ? round($pIbsMun * (1 - $pRedIbsMun / 100), 4) : $pIbsMun;
-			$pEfetCbs = $pRedCbs > 0 ? round($pCbs * (1 - $pRedCbs / 100), 4) : $pCbs;
+			$oficiais = is_array($ibs['valoresOficiais'] ?? null) ? $ibs['valoresOficiais'] : null;
+			if ($oficiais !== null) {
+				$vProd = self::paraFloat($oficiais['vBC'] ?? $vProd);
+				$pIbsUf = self::paraFloat($oficiais['pIBSUF'] ?? $pIbsUf);
+				$pIbsMun = self::paraFloat($oficiais['pIBSMun'] ?? $pIbsMun);
+				$pCbs = self::paraFloat($oficiais['pCBS'] ?? $pCbs);
+				$pRedIbsUf = self::paraFloat($oficiais['pRedAliqIbsUf'] ?? $pRedIbsUf);
+				$pRedIbsMun = self::paraFloat($oficiais['pRedAliqIbsMun'] ?? $pRedIbsMun);
+				$pRedCbs = self::paraFloat($oficiais['pRedAliqCbs'] ?? $pRedCbs);
+				$pEfetIbsUf = self::paraFloat($oficiais['pAliqEfetIbsUf'] ?? $pIbsUf);
+				$pEfetIbsMun = self::paraFloat($oficiais['pAliqEfetIbsMun'] ?? $pIbsMun);
+				$pEfetCbs = self::paraFloat($oficiais['pAliqEfetCbs'] ?? $pCbs);
+				$pDifIbsUf = 0.0;
+				$pDifIbsMun = 0.0;
+				$pDifCbs = 0.0;
+				$vDifIbsUf = 0.0;
+				$vDifIbsMun = 0.0;
+				$vDifCbs = 0.0;
+				$vIbsUf = self::paraFloat($oficiais['vIBSUF'] ?? 0);
+				$vIbsMun = self::paraFloat($oficiais['vIBSMun'] ?? 0);
+				$vIbs = self::paraFloat($oficiais['vIBS'] ?? ($vIbsUf + $vIbsMun));
+				$vCbs = self::paraFloat($oficiais['vCBS'] ?? 0);
+			} else {
+				$pEfetIbsUf = $pRedIbsUf > 0 ? round($pIbsUf * (1 - $pRedIbsUf / 100), 4) : $pIbsUf;
+				$pEfetIbsMun = $pRedIbsMun > 0 ? round($pIbsMun * (1 - $pRedIbsMun / 100), 4) : $pIbsMun;
+				$pEfetCbs = $pRedCbs > 0 ? round($pCbs * (1 - $pRedCbs / 100), 4) : $pCbs;
 
-			$pDifIbsUf = $gDif !== null ? self::paraFloat($gDif['pDifIbsUf'] ?? 0) : 0.0;
-			$pDifIbsMun = $gDif !== null ? self::paraFloat($gDif['pDifIbsMun'] ?? 0) : 0.0;
-			$pDifCbs = $gDif !== null ? self::paraFloat($gDif['pDifCbs'] ?? 0) : 0.0;
+				$pDifIbsUf = $gDif !== null ? self::paraFloat($gDif['pDifIbsUf'] ?? 0) : 0.0;
+				$pDifIbsMun = $gDif !== null ? self::paraFloat($gDif['pDifIbsMun'] ?? 0) : 0.0;
+				$pDifCbs = $gDif !== null ? self::paraFloat($gDif['pDifCbs'] ?? 0) : 0.0;
 
-			$vBrutoIbsUf = round($vProd * $pEfetIbsUf / 100, 2);
-			$vDifIbsUf = $pDifIbsUf > 0 ? round($vBrutoIbsUf * $pDifIbsUf / 100, 2) : 0.0;
-			$vIbsUf = round(max(0.0, $vBrutoIbsUf - $vDifIbsUf), 2);
+				$vBrutoIbsUf = round($vProd * $pEfetIbsUf / 100, 2);
+				$vDifIbsUf = $pDifIbsUf > 0 ? round($vBrutoIbsUf * $pDifIbsUf / 100, 2) : 0.0;
+				$vIbsUf = round(max(0.0, $vBrutoIbsUf - $vDifIbsUf), 2);
 
-			$vBrutoIbsMun = round($vProd * $pEfetIbsMun / 100, 2);
-			$vDifIbsMun = $pDifIbsMun > 0 ? round($vBrutoIbsMun * $pDifIbsMun / 100, 2) : 0.0;
-			$vIbsMun = round(max(0.0, $vBrutoIbsMun - $vDifIbsMun), 2);
+				$vBrutoIbsMun = round($vProd * $pEfetIbsMun / 100, 2);
+				$vDifIbsMun = $pDifIbsMun > 0 ? round($vBrutoIbsMun * $pDifIbsMun / 100, 2) : 0.0;
+				$vIbsMun = round(max(0.0, $vBrutoIbsMun - $vDifIbsMun), 2);
 
-			$vIbs = round($vIbsUf + $vIbsMun, 2);
+				$vIbs = round($vIbsUf + $vIbsMun, 2);
 
-			$vBrutoCbs = round($vProd * $pEfetCbs / 100, 2);
-			$vDifCbs = $pDifCbs > 0 ? round($vBrutoCbs * $pDifCbs / 100, 2) : 0.0;
-			$vCbs = round(max(0.0, $vBrutoCbs - $vDifCbs), 2);
+				$vBrutoCbs = round($vProd * $pEfetCbs / 100, 2);
+				$vDifCbs = $pDifCbs > 0 ? round($vBrutoCbs * $pDifCbs / 100, 2) : 0.0;
+				$vCbs = round(max(0.0, $vBrutoCbs - $vDifCbs), 2);
+			}
 
 			$ns = $imposto->namespaceURI ?: 'http://www.portalfiscal.inf.br/nfe';
 			$ibsCbs = $dom->createElementNS($ns, 'IBSCBS');

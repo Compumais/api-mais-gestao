@@ -8,6 +8,7 @@ import {
 } from "@/repositories/produto-historico-repositories.js";
 import { buscarProdutoPorId } from "@/repositories/produtos-repositories.js";
 import { criarAuditoriaService } from "@/service/auditoria/criar-auditoria.js";
+import { validarProdutoNaCalculadoraRtc } from "@/service/fiscal/validar-produto-calculadora-rtc.js";
 import { sincronizarVinculoNaAtualizacao } from "@/service/banco-imagem/gerenciar-banco-imagem.js";
 import {
 	aplicarHerancaVariacao,
@@ -80,6 +81,23 @@ export async function atualizarProdutoService({
 
 	if (dadosAtualizacao.nome && !dadosAtualizacao.descricao) {
 		dadosAtualizacao.descricao = dadosAtualizacao.nome;
+	}
+
+	if (
+		dadosAtualizacao.ncm !== undefined ||
+		dadosAtualizacao.cstibs !== undefined ||
+		dadosAtualizacao.classtributariaibs !== undefined
+	) {
+		const pendenciaRtc = await validarProdutoNaCalculadoraRtc({
+			idempresa: registroExistente.idempresa,
+			ncm: dadosAtualizacao.ncm ?? registroExistente.ncm,
+			cstibs: dadosAtualizacao.cstibs ?? registroExistente.cstibs,
+			classtributariaibs:
+				dadosAtualizacao.classtributariaibs ?? registroExistente.classtributariaibs,
+		});
+		if (pendenciaRtc) {
+			return httpBadRequest(pendenciaRtc);
+		}
 	}
 
 	if (Object.hasOwn(dadosAtualizacao, "ean")) {

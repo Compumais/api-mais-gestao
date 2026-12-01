@@ -11,6 +11,7 @@ import {
 	aplicarVinculoInicialProduto,
 	ErroBancoImagem,
 } from "@/service/banco-imagem/gerenciar-banco-imagem.js";
+import { validarProdutoNaCalculadoraRtc } from "@/service/fiscal/validar-produto-calculadora-rtc.js";
 import { aplicarHerancaVariacao } from "@/service/produto/aplicar-heranca-variacao.js";
 import { comCodigoUnidadeGravado } from "@/service/produto/preencher-sigla-unidade.js";
 import { validarUnidadeMedidaParaEmpresa } from "@/service/unidade-medida/validar-unidade-medida-empresa.js";
@@ -58,6 +59,16 @@ export async function criarProdutoService({
 			"Unidade de medida inválida ou não pertence à empresa selecionada",
 			{ code: "INVALID_UNIDADE_MEDIDA" },
 		);
+	}
+
+	const pendenciaRtc = await validarProdutoNaCalculadoraRtc({
+		idempresa: dadosProduto.idempresa,
+		ncm: dadosProduto.ncm,
+		cstibs: dadosProduto.cstibs,
+		classtributariaibs: dadosProduto.classtributariaibs,
+	});
+	if (pendenciaRtc) {
+		return httpBadRequest(pendenciaRtc);
 	}
 
 	let dadosGravacao = dadosProduto;

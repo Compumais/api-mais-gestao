@@ -16,6 +16,7 @@ import {
 	avaliarEmissaoFiscalService,
 	mensagemBloqueioFiscal,
 } from "@/service/fiscal/avaliar-emissao-fiscal-service.js";
+import { ErroCalculoRtc } from "@/service/fiscal/aplicar-calculo-rtc.js";
 import { completarRastrosItensEmissao } from "@/service/lote/completar-rastros-emissao.js";
 import { calcularTributosAproximadosIbpt } from "@/service/nfe-emissao/calcular-tributos-aproximados-ibpt.js";
 import { aplicarTributacaoItensEmissaoNfe } from "@/service/nfe-emissao/calcular-tributos-itens-emissao-nfe.js";
@@ -1029,7 +1030,9 @@ export async function prepararPayloadEmissaoNfeVenda(
 
 	const infoAdic = observacoesLegais.informacoesAdicionais;
 
-	const payloadGateway = await montarPayloadGatewayEmissaoItens({
+	let payloadGateway: Awaited<ReturnType<typeof montarPayloadGatewayEmissaoItens>>;
+	try {
+		payloadGateway = await montarPayloadGatewayEmissaoItens({
 		empresa,
 		empresaFiscal,
 		nfeConfiguracao,
@@ -1057,7 +1060,13 @@ export async function prepararPayloadEmissaoNfeVenda(
 			: [],
 		indPres: ideEmissao.indPres,
 		idDest: ideEmissao.idDest,
-	});
+		});
+	} catch (erro) {
+		if (erro instanceof ErroCalculoRtc) {
+			return httpBadRequest(erro.message);
+		}
+		throw erro;
+	}
 
 	return httpOk({
 		numeracao: {

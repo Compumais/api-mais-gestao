@@ -1,0 +1,56 @@
+# O up.sh copia os Dockerfiles versionados desta pasta para Dockerfile.mais-gestao
+# dentro de cada clone antes do build. Os clones não entram no Git.
+services:
+  calculadora-rtc-regime-regular:
+    build:
+      context: ../../calculadoras-rtc/calculadora-rtc-regime-regular
+      dockerfile: Dockerfile.mais-gestao
+    image: mais-gestao-rtc-regime-regular
+    container_name: mais-gestao-rtc-regime-regular
+    ports:
+      - "127.0.0.1:8090:8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9101/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+  calculadora-rtc-simples-nacional:
+    build:
+      context: ../../calculadoras-rtc/calculadora-rtc-simples-nacional
+      dockerfile: Dockerfile.mais-gestao
+      additional_contexts:
+        regime: service:calculadora-rtc-regime-regular
+    image: mais-gestao-rtc-simples-nacional
+    container_name: mais-gestao-rtc-simples-nacional
+    ports:
+      - "127.0.0.1:8092:8082"
+    depends_on:
+      calculadora-rtc-regime-regular:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9103/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+  calculadora-rtc-danfse:
+    build:
+      context: ../../calculadoras-rtc/calculadora-rtc-gerador-danfse
+    image: mais-gestao-rtc-danfse
+    container_name: mais-gestao-rtc-danfse
+    environment:
+      SERVER_PORT: "8080"
+    ports:
+      - "127.0.0.1:8093:8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health/live"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s

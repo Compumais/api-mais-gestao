@@ -56,6 +56,11 @@ export type EmpresaFiscalBody = {
 	regimetributario?: string | null;
 	indperfil?: string | null;
 	indativ?: number | null;
+	cativsn?: string | null;
+	anexossimples?: string | null;
+	fatorrsimples?: string | null;
+	pibssn?: string | null;
+	pcbssn?: string | null;
 };
 
 type BuscarEmpresaFiscalParametros = {

@@ -38,6 +38,16 @@ export const empresafiscal = pgTable(
 		indperfil: char({ length: 1 }).default("A"),
 		/** Atividade EFD: 0 industrial / 1 outros (registro 0000 IND_ATIV). */
 		indativ: smallint().default(1),
+		/** Código oficial cAtivSN (2 dígitos) usado pela calculadora do Simples. */
+		cativsn: varchar({ length: 2 }),
+		/** Anexos do Simples habilitados, separados por vírgula (I a V). */
+		anexossimples: varchar({ length: 32 }),
+		/** Fator R: "true" quando igual ou superior a 28%. */
+		fatorrsimples: varchar({ length: 5 }),
+		/** Alíquota efetiva IBS do Simples, em pontos percentuais (texto). */
+		pibssn: varchar({ length: 40 }),
+		/** Alíquota efetiva CBS do Simples, em pontos percentuais (texto). */
+		pcbssn: varchar({ length: 40 }),
 		criadoem: timestamp({ precision: 3, mode: "string" })
 			.default(sql`CURRENT_TIMESTAMP`)
 			.notNull(),

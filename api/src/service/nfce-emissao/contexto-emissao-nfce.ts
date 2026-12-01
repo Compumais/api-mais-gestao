@@ -20,6 +20,7 @@ import {
 	ajustarDestinatarioAmbienteNfe,
 	montarIeEmitenteNfe,
 } from "@/util/normalizar-ie-nfe.js";
+import { aplicarCalculoRtcNosItensNfe } from "@/service/fiscal/aplicar-calculo-rtc.js";
 import { aplicarIbsCbsPorRegimeCrt } from "@/util/ibs-cbs-emissao-nfe.js";
 import { resolverNomeMunicipioIbge } from "@/util/resolver-nome-municipio-ibge.js";
 import { validarPreRequisitosEmissaoNfce } from "@/util/validar-pre-requisitos-emissao-nfce.js";
@@ -134,7 +135,16 @@ export async function montarPayloadGatewayEmissaoNfce({
 		: undefined;
 
 	const crt = empresaFiscal.crt ?? 3;
-	const itensGateway = aplicarIbsCbsPorRegimeCrt(itens, crt);
+	const itensCalculados = await aplicarCalculoRtcNosItensNfe({
+		crt,
+		dhEmi,
+		municipioIbge: empresaFiscal.codigomunicipioibge,
+		uf: empresaFiscal.uf,
+		itens,
+		tpDoc: "65",
+		simples: empresaFiscal,
+	});
+	const itensGateway = aplicarIbsCbsPorRegimeCrt(itensCalculados, crt);
 
 	return {
 		configJson,

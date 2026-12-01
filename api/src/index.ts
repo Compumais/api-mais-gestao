@@ -65,6 +65,7 @@ import { financeiroRotas } from "./controllers/http/financeiro/rotas.js";
 import { financeiroLancamentoRotas } from "./controllers/http/financeirolancamento/rotas.js";
 import { gruposContratoRotas } from "./controllers/http/grupo-contrato/rotas.js";
 import { gruposGourmetRotas } from "./controllers/http/grupo-gourmet/rotas.js";
+import { calculadoraRtcRotas } from "./controllers/http/calculadora-rtc/rotas.js";
 import { healthRotas } from "./controllers/http/health/rotas.js";
 import { hierarquiasRotas } from "./controllers/http/hierarquia/rotas.js";
 import { iaRotas } from "./controllers/http/ia/rotas.js";
@@ -571,6 +572,7 @@ app.route({
 });
 
 app.register(healthRotas);
+app.register(calculadoraRtcRotas);
 app.register(pdvUpdatesRotas);
 app.register(adminRotas);
 app.register(informativosRotas);

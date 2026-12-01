@@ -15,6 +15,7 @@
 #           ALLOW_BRANCH=1  COMPOSE_FILE=/opt/mais-gestao/docker-compose.prod.yml
 #           SKIP_NFE_GATEWAY=1  NFE_GATEWAY_COMPOSE=caminho/docker-compose.yml
 #           NFE_GATEWAY_HEALTH_URL=http://127.0.0.1:8088/health
+#           SKIP_RTC=1
 
 set -euo pipefail
 
@@ -27,6 +28,10 @@ API_HEALTH_URL="${API_HEALTH_URL:-http://127.0.0.1:3333/health}"
 WEB_CHECK_URL="${WEB_CHECK_URL:-http://127.0.0.1:3000/}"
 NFE_GATEWAY_HEALTH_URL="${NFE_GATEWAY_HEALTH_URL:-http://127.0.0.1:8088/health}"
 NFE_GATEWAY_COMPOSE_PADRAO="$ROOT/api_Nfe/nfe-gateway/docker-compose.yml"
+RTC_COMPOSE="$ROOT/infra/calculadoras-rtc/docker-compose.yml"
+RTC_REGIME_HEALTH_URL="${RTC_REGIME_HEALTH_URL:-http://127.0.0.1:8090/api/swagger-ui.html}"
+RTC_SIMPLES_HEALTH_URL="${RTC_SIMPLES_HEALTH_URL:-http://127.0.0.1:8092/api/versao}"
+RTC_DANFSE_HEALTH_URL="${RTC_DANFSE_HEALTH_URL:-http://127.0.0.1:8093/health/live}"
 BRANCH_PADRAO="main"
 
 log() { printf '\n==> %s\n' "$*"; }
@@ -250,6 +255,47 @@ subir_nfe_gateway() {
 	ok "Container mais-gestao-nfe-gateway atualizado"
 }
 
+clonar_calculadora_rtc() {
+	local destino="$1" url="$2"
+	if [[ -d "$destino/.git" ]]; then
+		ok "clone presente $(basename "$destino")"
+		return 0
+	fi
+	precisa git
+	log "Clonando $(basename "$destino")"
+	git clone --depth 1 "$url" "$destino"
+}
+
+subir_calculadoras_rtc() {
+	if [[ "${SKIP_RTC:-}" == "1" ]]; then
+		log "Calculadoras RTC puladas (SKIP_RTC=1)"
+		return 0
+	fi
+	[[ -f "$RTC_COMPOSE" ]] || die "Compose RTC não encontrado em $RTC_COMPOSE"
+	precisa docker
+	mkdir -p "$ROOT/calculadoras-rtc"
+	clonar_calculadora_rtc \
+		"$ROOT/calculadoras-rtc/calculadora-rtc-regime-regular" \
+		"https://github.com/ReceitaFederal/calculadora-rtc-regime-regular.git"
+	clonar_calculadora_rtc \
+		"$ROOT/calculadoras-rtc/calculadora-rtc-simples-nacional" \
+		"https://github.com/ReceitaFederal/calculadora-rtc-simples-nacional.git"
+	clonar_calculadora_rtc \
+		"$ROOT/calculadoras-rtc/calculadora-rtc-gerador-danfse" \
+		"https://github.com/ReceitaFederal/calculadora-rtc-gerador-danfse.git"
+	cp "$ROOT/infra/calculadoras-rtc/Dockerfile.regime-regular" \
+		"$ROOT/calculadoras-rtc/calculadora-rtc-regime-regular/Dockerfile.mais-gestao"
+	cp "$ROOT/infra/calculadoras-rtc/Dockerfile.simples-nacional" \
+		"$ROOT/calculadoras-rtc/calculadora-rtc-simples-nacional/Dockerfile.mais-gestao"
+	log "Build + up calculadoras RTC — $RTC_COMPOSE"
+	docker compose -f "$RTC_COMPOSE" build
+	docker compose -f "$RTC_COMPOSE" up -d
+	esperar_http "$RTC_REGIME_HEALTH_URL" "Calculadora regime regular" 90
+	esperar_http "$RTC_SIMPLES_HEALTH_URL" "Calculadora Simples Nacional" 90
+	esperar_http "$RTC_DANFSE_HEALTH_URL" "Gerador DANFSe" 30
+	ok "Calculadoras RTC no ar"
+}
+
 instalar_web() {
 	log "Dependências da Web"
 	[[ -d "$ROOT/web" ]] || die "Pasta web/ não encontrada em $ROOT"
@@ -326,6 +372,15 @@ validar() {
 			warn "Container mais-gestao-nfe-gateway ausente"
 		fi
 	fi
+	if [[ "${SKIP_RTC:-}" != "1" ]]; then
+		for nome in mais-gestao-rtc-regime-regular mais-gestao-rtc-simples-nacional mais-gestao-rtc-danfse; do
+			if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$nome"; then
+				ok "Container $nome presente"
+			else
+				warn "Container $nome ausente"
+			fi
+		done
+	fi
 	ok "Deploy completo. API, NFe Gateway (sped) e Web foram reconstruídos nesta ordem."
 }
 
@@ -335,6 +390,7 @@ main() {
 	atualizar_codigo
 	subir_api
 	subir_nfe_gateway
+	subir_calculadoras_rtc
 	subir_web
 	validar
 }

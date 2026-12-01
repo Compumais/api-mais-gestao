@@ -14,6 +14,7 @@ import { useTituloAba } from "@/hooks/use-titulo-aba";
 import { useEmpresa } from "@/provider/empresa-provider";
 import { nfseConfiguracaoService } from "@/services/nfse-configuracao.service";
 import {
+	baixarDanfseNfse,
 	buscarNfsePorId,
 	cancelarNfse,
 	consultarNfsePorRps,
@@ -112,6 +113,21 @@ export default function DetalheNfsePage() {
 				? `${data.notaFiscal.serie ?? ""}-${data.notaFiscal.numeronotafiscal}`
 				: undefined),
 	);
+
+	const danfseMutation = useMutation({
+		mutationFn: () => baixarDanfseNfse(params.id),
+		onSuccess: (blob) => {
+			const url = URL.createObjectURL(blob);
+			const link = document.createElement("a");
+			link.href = url;
+			link.download = `danfse-${params.id}.pdf`;
+			link.click();
+			URL.revokeObjectURL(url);
+		},
+		onError: (erro: Error) => {
+			toast.error(erro.message || "Falha ao baixar o DANFSe");
+		},
+	});
 
 	const cancelarMutation = useMutation({
 		mutationFn: () => cancelarNfse(params.id, motivoCancelamento),
@@ -357,6 +373,17 @@ export default function DetalheNfsePage() {
 					<Button variant="outline" asChild>
 						<Link href="/nota-fiscal-servico">Voltar</Link>
 					</Button>
+					{autorizada ||
+					cancelada ||
+					nota.status === NFE_STATUS.CANCELADA_FORA_PRAZO ? (
+						<Button
+							variant="secondary"
+							onClick={() => danfseMutation.mutate()}
+							disabled={danfseMutation.isPending}
+						>
+							{danfseMutation.isPending ? "Gerando DANFSe..." : "Baixar DANFSe"}
+						</Button>
+					) : null}
 					{!cancelada && (pendente || eventoPendente || !autorizada) ? (
 						<Button
 							variant="secondary"
