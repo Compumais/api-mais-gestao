@@ -188,7 +188,7 @@ export function SecaoMeusPedidos({
 							</button>
 							<button
 								type="submit"
-								className="flex-1 rounded-xl bg-neutral-950 px-4 py-2.5 text-sm font-bold text-white"
+								className="flex-1 rounded-xl bg-neutral-950 px-4 py-2.5 text-sm font-bold text-white!"
 							>
 								Buscar
 							</button>

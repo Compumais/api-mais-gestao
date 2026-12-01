@@ -33,8 +33,10 @@ import {
 import {
   campoCheckoutVisivel,
   corTextoContraste,
+  ehCampoTroco,
   limparRespostasDeCamposOcultos,
   limparRespostasPosPedido,
+  parseValorMonetarioCampo,
   resolverTaxaEntregaLocal,
 } from "./totais-cardapio";
 
@@ -705,7 +707,33 @@ export function CardapioPublicoClient({ slug }: { slug: string }) {
           onRemover={(chave) =>
             setSacola((atual) => atual.filter((linha) => linha.chave !== chave))
           }
-          onEnviar={() => enviar()}
+          onEnviar={() => {
+            for (const campo of data.camposfinalizacao) {
+              if (
+                !ehCampoTroco(campo) ||
+                !campoCheckoutVisivel(campo, data.camposfinalizacao, respostas)
+              ) {
+                continue;
+              }
+              const valorBruto = (respostas[campo.id] ?? "").trim();
+              if (!valorBruto) continue;
+              const valorTroco = parseValorMonetarioCampo(valorBruto);
+              const ehNumerico =
+                campo.tipo === "numero" ||
+                campo.mascara === "moeda" ||
+                campo.mascara === "inteiro";
+              if (
+                (ehNumerico && (valorTroco === null || valorTroco < total)) ||
+                (!ehNumerico && valorTroco !== null && valorTroco < total)
+              ) {
+                toast.warning(
+                  `O valor do troco deve ser maior que o total do pedido (${formatarMoeda(total)}).`,
+                );
+                return;
+              }
+            }
+            enviar();
+          }}
         />
       )}
 

@@ -125,7 +125,7 @@ export function limparRespostasDeCamposOcultos(
 	return proximo;
 }
 
-function ehCampoTroco(campo: CampoFinalizacao): boolean {
+export function ehCampoTroco(campo: CampoFinalizacao): boolean {
 	const rotulo = campo.rotulo
 		.normalize("NFD")
 		.replace(/[\u0300-\u036f]/g, "")
@@ -136,6 +136,20 @@ function ehCampoTroco(campo: CampoFinalizacao): boolean {
 		id.includes("troco") ||
 		campo.mascara === "moeda"
 	);
+}
+
+export function parseValorMonetarioCampo(
+	valor: string | null | undefined,
+): number | null {
+	if (!valor) return null;
+	const limpo = valor.replace(/^R\$\s*/i, "").trim();
+	if (!limpo) return null;
+	const normalizado = limpo.includes(",")
+		? limpo.replace(/\./g, "").replace(",", ".")
+		: limpo;
+	if (!/^\d+(\.\d+)?$/.test(normalizado)) return null;
+	const numero = Number(normalizado);
+	return Number.isFinite(numero) ? numero : null;
 }
 
 export function limparRespostasPosPedido(

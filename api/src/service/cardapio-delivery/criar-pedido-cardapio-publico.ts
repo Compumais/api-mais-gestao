@@ -297,6 +297,43 @@ export async function criarPedidoCardapioPublicoService(
 		bairros: cardapio.bairrosentrega ?? [],
 	});
 	const total = arredondarDinheiro(subtotal + valorentrega);
+
+	for (const campo of campos) {
+		if (!campoFinalizacaoVisivelEmCadeia(campo, campos, mapa)) continue;
+		const rotuloNormalizado = campo.rotulo
+			.normalize("NFD")
+			.replace(/[\u0300-\u036f]/g, "")
+			.toLowerCase();
+		const ehTroco =
+			rotuloNormalizado.includes("troco") ||
+			campo.id.toLowerCase().includes("troco") ||
+			campo.mascara === "moeda";
+		if (!ehTroco) continue;
+		const valorBruto = (mapa[campo.id] ?? "").trim();
+		if (!valorBruto) continue;
+		const ehNumerico =
+			campo.tipo === "numero" ||
+			campo.mascara === "moeda" ||
+			campo.mascara === "inteiro";
+		const limpo = valorBruto.replace(/^R\$\s*/i, "").trim();
+		const normalizado = limpo.includes(",")
+			? limpo.replace(/\./g, "").replace(",", ".")
+			: limpo;
+		const validoNumerico = /^\d+(\.\d+)?$/.test(normalizado);
+		const valorTroco = validoNumerico ? Number(normalizado) : null;
+		if (
+			(ehNumerico && (valorTroco === null || valorTroco < total)) ||
+			(!ehNumerico && valorTroco !== null && valorTroco < total)
+		) {
+			return httpBadRequest(
+				`O valor do troco deve ser maior que o total do pedido (${total.toLocaleString("pt-BR", {
+					style: "currency",
+					currency: "BRL",
+				})})`,
+			);
+		}
+	}
+
 	const agora = new Date().toISOString();
 	const protocolo = await gerarProtocoloUnico();
 

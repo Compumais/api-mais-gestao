@@ -363,6 +363,23 @@ describe("criarPedidoCardapioPublicoService", () => {
 			expect(trocoInvalido.error).toMatch(/número válido/i);
 		}
 
+		const trocoMenor = await criarPedidoCardapioPublicoService({
+			slug: "pizzaria",
+			clientorderid: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+			nomecliente: "Ana",
+			telefone: "11999999999",
+			respostas: [
+				{ campoid: "modalidade", valor: "retirada" },
+				{ campoid: "pagamento", valor: "pix1" },
+				{ campoid: "troco", valor: "R$ 30,00" },
+			],
+			itens: [{ idproduto: "p1", quantidade: 1 }],
+		});
+		expect(trocoMenor.success).toBe(false);
+		if (!trocoMenor.success) {
+			expect(trocoMenor.error).toMatch(/troco deve ser maior/i);
+		}
+
 		const valido = await criarPedidoCardapioPublicoService({
 			slug: "pizzaria",
 			clientorderid: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
