@@ -3,9 +3,16 @@ import {
 	EMPRESA_SELECIONADA_KEY,
 	HEADER_EMPRESA_ID,
 } from "@/constants/empresa-constants";
-import { getSessionToken } from "@/lib/auth-token";
+import {
+	isErroAcessoBloqueado,
+	ROTA_ACESSO_BLOQUEADO,
+} from "@/lib/acesso-bloqueado";
+import { authClient } from "@/lib/auth-client";
+import { limparSessaoFrontend } from "@/lib/auth-session-cookie";
+import { getSessionToken, setSessionToken } from "@/lib/auth-token";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+let redirecionandoAcessoBloqueado = false;
 
 function obterEmpresaSelecionadaId(): string | null {
 	if (typeof window === "undefined") return null;
@@ -83,6 +90,37 @@ api.interceptors.response.use(
 		if (data?.relatorioFiscal) {
 			erro.relatorioFiscal = data.relatorioFiscal;
 		}
+
+		if (
+			typeof window !== "undefined" &&
+			isErroAcessoBloqueado(erro) &&
+			!redirecionandoAcessoBloqueado
+		) {
+			const pathname = window.location.pathname;
+			const urlRequisicao = String(error.config?.url ?? "");
+			const ehPerfil = urlRequisicao.includes("/api/auth/perfil");
+			if (
+				!ehPerfil &&
+				pathname !== "/entrar" &&
+				pathname !== ROTA_ACESSO_BLOQUEADO
+			) {
+				redirecionandoAcessoBloqueado = true;
+				void authClient
+					.signOut()
+					.catch(() => {})
+					.finally(() => {
+						setSessionToken(null);
+						limparSessaoFrontend();
+						try {
+							localStorage.removeItem(EMPRESA_SELECIONADA_KEY);
+						} catch {
+							// ignora falha de storage
+						}
+						window.location.replace(ROTA_ACESSO_BLOQUEADO);
+					});
+			}
+		}
+
 		return Promise.reject(erro);
 	},
 );

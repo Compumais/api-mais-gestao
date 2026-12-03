@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BannerAcessoBase } from "@/components/banner-acesso-base";
@@ -8,8 +9,16 @@ import { useAuth } from "@/hooks/use-auth";
 import { useEmpresa } from "@/hooks/use-empresa";
 import { useEmpresasUsuario } from "@/hooks/use-empresas-usuario";
 import { useEntitlements } from "@/hooks/use-plano";
-import { AUTH_SESSION_COOKIE } from "@/lib/auth-session-cookie";
-import { getSessionToken } from "@/lib/auth-token";
+import {
+	isErroAcessoBloqueado,
+	ROTA_ACESSO_BLOQUEADO,
+} from "@/lib/acesso-bloqueado";
+import { authClient } from "@/lib/auth-client";
+import {
+	AUTH_SESSION_COOKIE,
+	limparSessaoFrontend,
+} from "@/lib/auth-session-cookie";
+import { getSessionToken, setSessionToken } from "@/lib/auth-token";
 import {
 	getDefaultRouteForUser,
 	isGarcom,
@@ -20,6 +29,7 @@ import { podeAcessarRota } from "@/lib/regras-acesso-rotas";
 import {
 	EMPRESA_FORCAR_PRIMEIRA_KEY,
 	EMPRESA_SELECIONADA_KEY,
+	limparEmpresaSelecionada,
 } from "@/provider/empresa-provider";
 
 function temIndicadorSessao(): boolean {
@@ -37,7 +47,9 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
-	const { isAuthenticated, isLoading, user, isError, refetchUser } = useAuth();
+	const { isAuthenticated, isLoading, user, isError, error, refetchUser } =
+		useAuth();
+	const queryClient = useQueryClient();
 	const { localStorageEmpresa, selecionarEmpresa } = useEmpresa();
 	const {
 		hasFeature,
@@ -50,6 +62,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
 	const [sessionHint, setSessionHint] = useState(false);
 	const empresaSelecionadaRef = useRef(false);
 	const refetchSessaoTentadoRef = useRef(false);
+	const redirecionandoBloqueioRef = useRef(false);
 
 	useEffect(() => {
 		setIsMounted(true);
@@ -170,10 +183,38 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
 	useEffect(() => {
 		if (!isMounted || isLoading) return;
 
+		if (isError && isErroAcessoBloqueado(error)) {
+			if (redirecionandoBloqueioRef.current) return;
+			redirecionandoBloqueioRef.current = true;
+
+			void (async () => {
+				try {
+					await authClient.signOut();
+				} catch {
+					// ignora falha ao revogar sessão remota
+				}
+				setSessionToken(null);
+				limparSessaoFrontend();
+				limparEmpresaSelecionada();
+				queryClient.clear();
+				router.replace(ROTA_ACESSO_BLOQUEADO);
+			})();
+			return;
+		}
+
 		if (!user && (!sessionHint || isError)) {
 			router.push("/entrar");
 		}
-	}, [user, isLoading, router, isMounted, sessionHint, isError]);
+	}, [
+		user,
+		isLoading,
+		router,
+		isMounted,
+		sessionHint,
+		isError,
+		error,
+		queryClient,
+	]);
 
 	const isResolvendo =
 		!isMounted ||

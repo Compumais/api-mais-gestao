@@ -20,8 +20,15 @@ import {
 import { Input } from "@/components/ui/input";
 import { useEmpresa } from "@/hooks/use-empresa";
 import { empresasUsuarioQueryOptions } from "@/hooks/use-empresas-usuario";
+import {
+	isErroAcessoBloqueado,
+	ROTA_ACESSO_BLOQUEADO,
+} from "@/lib/acesso-bloqueado";
 import { authClient } from "@/lib/auth-client";
-import { marcarSessaoFrontend } from "@/lib/auth-session-cookie";
+import {
+	limparSessaoFrontend,
+	marcarSessaoFrontend,
+} from "@/lib/auth-session-cookie";
 import {
 	extractSessionTokenFromLoginResponse,
 	setSessionToken,
@@ -107,7 +114,20 @@ export function LoginForm({
 					queryFn: () => authService.getProfile(),
 					staleTime: 0,
 				});
-			} catch {
+			} catch (error) {
+				if (isErroAcessoBloqueado(error)) {
+					try {
+						await authClient.signOut();
+					} catch {
+						// ignora falha ao revogar sessão remota
+					}
+					setSessionToken(null);
+					limparSessaoFrontend();
+					limparEmpresaSelecionada();
+					queryClient.clear();
+					router.replace(ROTA_ACESSO_BLOQUEADO);
+					return;
+				}
 				try {
 					const sessao = await authClient.getSession();
 					const sessionUser = sessao.data?.user as

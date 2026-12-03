@@ -6,6 +6,7 @@ const PUBLIC_ROUTES = new Set([
 	"/",
 	"/entrar",
 	"/registrar",
+	"/acesso-bloqueado",
 	"/termos-de-servico",
 	"/politica-de-privacidade",
 	"/~offline",

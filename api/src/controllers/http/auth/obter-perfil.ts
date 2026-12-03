@@ -3,6 +3,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import * as schema from "../../../../drizzle/schema.js";
 import { db } from "../../../repositories/connection.js";
 import { normalizarPerfilArray } from "../../../util/usuario-perfil.js";
+import { verificarUsuarioPodeAcessarPlataforma } from "../../../util/verificar-acesso-plataforma.js";
 
 export async function obterPerfil(
 	request: FastifyRequest,
@@ -37,12 +38,24 @@ export async function obterPerfil(
 	}
 
 	const perfil = normalizarPerfilArray(usuario.perfil);
+	const perfilFinal = perfil.length > 0 ? perfil : ["usuario"];
+
+	const acesso = await verificarUsuarioPodeAcessarPlataforma(
+		usuario.id,
+		perfilFinal,
+	);
+	if (!acesso.permitido) {
+		return reply.status(403).send({
+			error: acesso.motivo ?? "Acesso bloqueado",
+			code: acesso.code ?? "ACCESS_DENIED",
+		});
+	}
 
 	return reply.send({
 		id: usuario.id,
 		nome: usuario.nome,
 		email: usuario.email,
-		perfil: perfil.length > 0 ? perfil : ["usuario"],
+		perfil: perfilFinal,
 		plano: usuario.plano ?? null,
 	});
 }

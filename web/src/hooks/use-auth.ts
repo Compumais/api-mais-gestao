@@ -35,6 +35,7 @@ export function useAuth() {
 		data: user,
 		isLoading,
 		isError,
+		error,
 		refetch,
 	} = useQuery({
 		queryKey: ["perfil"],
@@ -86,6 +87,7 @@ export function useAuth() {
 		user: user || null,
 		isLoading,
 		isError,
+		error,
 		logout,
 		refetchUser: refetch,
 	};

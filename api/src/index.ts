@@ -515,6 +515,13 @@ app.route({
 					plano: { type: "string", nullable: true },
 				},
 			},
+			403: {
+				type: "object",
+				properties: {
+					error: { type: "string" },
+					code: { type: "string" },
+				},
+			},
 		},
 	},
 	preHandler: verifyJwt,
