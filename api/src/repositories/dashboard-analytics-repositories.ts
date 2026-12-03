@@ -194,6 +194,7 @@ export type DreAvancadoResposta = {
 	cmv: number;
 	custoVariavel: number;
 	custoFixo: number;
+	custoNaoClassificado: number;
 	investimento: number;
 	margemContribuicao: number;
 	lucro: number;
@@ -1463,6 +1464,8 @@ export async function buscarDreAvancado({
 	const receitas: { id: string; nome: string; valor: number }[] = [];
 	const custosVariaveis: { id: string; nome: string; valor: number }[] = [];
 	const custosFixos: { id: string; nome: string; valor: number }[] = [];
+	const custosNaoClassificados: { id: string; nome: string; valor: number }[] =
+		[];
 	const investimentos: { id: string; nome: string; valor: number }[] = [];
 
 	const acumular = (
@@ -1486,6 +1489,8 @@ export async function buscarDreAvancado({
 			acumular(custosVariaveis, row);
 		} else if (classificacao === "custo_fixo") {
 			acumular(custosFixos, row);
+		} else if (classificacao === "custo_nao_classificado") {
+			acumular(custosNaoClassificados, row);
 		} else if (classificacao === "investimento") {
 			acumular(investimentos, row);
 		}
@@ -1494,11 +1499,15 @@ export async function buscarDreAvancado({
 	const receitaTotal = receitas.reduce((acc, item) => acc + item.valor, 0);
 	const custoVariavel = custosVariaveis.reduce((acc, item) => acc + item.valor, 0);
 	const custoFixo = custosFixos.reduce((acc, item) => acc + item.valor, 0);
+	const custoNaoClassificado = custosNaoClassificados.reduce(
+		(acc, item) => acc + item.valor,
+		0,
+	);
 	const investimento = investimentos.reduce((acc, item) => acc + item.valor, 0);
 	const cmvValor = Math.abs(cmv);
 
 	const margemContribuicao = receitaTotal - cmvValor - custoVariavel;
-	const lucro = margemContribuicao - custoFixo;
+	const lucro = margemContribuicao - custoFixo - custoNaoClassificado;
 	const resultadoLiquido = lucro - investimento;
 
 	const pct = (valor: number): number | null =>
@@ -1565,6 +1574,15 @@ export async function buscarDreAvancado({
 		},
 		...detalhar("cf", custosFixos, "despesa"),
 		{
+			id: "custo-nao-classificado-total",
+			nome: "(-) CUSTO NÃO CLASSIFICADO",
+			tipo: "despesa",
+			nivel: 0,
+			valor: custoNaoClassificado,
+			percentualReceita: pct(custoNaoClassificado),
+		},
+		...detalhar("cnc", custosNaoClassificados, "despesa"),
+		{
 			id: "lucro",
 			nome: "(=) LUCRO",
 			tipo: "resultado",
@@ -1598,6 +1616,7 @@ export async function buscarDreAvancado({
 		cmv: cmvValor,
 		custoVariavel,
 		custoFixo,
+		custoNaoClassificado,
 		investimento,
 		margemContribuicao,
 		lucro,

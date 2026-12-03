@@ -13,6 +13,7 @@ export type ClassificacaoDre =
 	| "receita"
 	| "custo_fixo"
 	| "custo_variavel"
+	| "custo_nao_classificado"
 	| "investimento"
 	| "ignorar";
 
@@ -39,8 +40,11 @@ export function classificarMovimentoDre(
 		if (tipoconta === TIPO_CONTA.INVESTIMENTO) {
 			return "investimento";
 		}
-		// tipoconta 2 (custo fixo), 1 legado/seed incorreto ou null → custo fixo
-		return "custo_fixo";
+		if (tipoconta === TIPO_CONTA.CUSTO_FIXO) {
+			return "custo_fixo";
+		}
+		// null, tipoconta 1 legado ou valor desconhecido → não classificado
+		return "custo_nao_classificado";
 	}
 
 	return "ignorar";

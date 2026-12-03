@@ -23,8 +23,12 @@ describe("classificarMovimentoDre", () => {
 		);
 	});
 
-	it("trata tipoconta legado 1 em saída como custo fixo", () => {
-		expect(classificarMovimentoDre("D", TIPO_CONTA.RECEITA)).toBe("custo_fixo");
+	it("trata tipoconta null ou legado 1 em saída como não classificado", () => {
+		expect(classificarMovimentoDre("D", null)).toBe("custo_nao_classificado");
+		expect(classificarMovimentoDre("D", TIPO_CONTA.RECEITA)).toBe(
+			"custo_nao_classificado",
+		);
+		expect(classificarMovimentoDre("S", 99)).toBe("custo_nao_classificado");
 	});
 
 	it("ignora transferências", () => {

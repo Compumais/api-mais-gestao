@@ -178,6 +178,7 @@ export type DreAvancadoResposta = {
 	cmv: number;
 	custoVariavel: number;
 	custoFixo: number;
+	custoNaoClassificado: number;
 	investimento: number;
 	margemContribuicao: number;
 	lucro: number;
