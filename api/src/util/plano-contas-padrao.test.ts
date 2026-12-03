@@ -58,4 +58,17 @@ describe("montarPlanoContasPadrao", () => {
 
 		expect(idsPrimeiroPlano).not.toEqual(idsSegundoPlano);
 	});
+
+	it("deve classificar tipoconta conforme a raiz do código", () => {
+		const planos = montarPlanoContasPadrao(idempresa, timestampMillis);
+		const porCodigo = Object.fromEntries(
+			planos.map((plano) => [plano.codigo, plano.tipoconta]),
+		);
+
+		expect(porCodigo["1"]).toBe(1);
+		expect(porCodigo["2"]).toBe(2);
+		expect(porCodigo["3"]).toBe(5);
+		expect(porCodigo["4"]).toBe(5);
+		expect(porCodigo["5"]).toBe(3);
+	});
 });

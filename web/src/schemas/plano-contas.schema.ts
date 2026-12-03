@@ -10,7 +10,7 @@ export const criarPlanoContasSchema = z.object({
 	inativo: z.number().int().min(0).max(1),
 	classe: z.string().optional().nullable(),
 	centrocustoobrigatorio: z.number().int().min(0).max(1).optional().nullable(),
-	tipoconta: z.number().int().min(1).max(4).optional().nullable(),
+	tipoconta: z.number().int().min(1).max(5).optional().nullable(),
 	exportaparacontabilidade: z
 		.number()
 		.int()
@@ -35,7 +35,7 @@ export const atualizarPlanoContasSchema = z.object({
 	inativo: z.number().int().min(0).max(1),
 	classe: z.string().optional().nullable(),
 	centrocustoobrigatorio: z.number().int().min(0).max(1).optional().nullable(),
-	tipoconta: z.number().int().min(1).max(4).optional().nullable(),
+	tipoconta: z.number().int().min(1).max(5).optional().nullable(),
 	exportaparacontabilidade: z
 		.number()
 		.int()

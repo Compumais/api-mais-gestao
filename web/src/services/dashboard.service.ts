@@ -175,6 +175,13 @@ export type DreAvancadoResposta = {
 	granularidade: "ano" | "trimestre" | "mes";
 	referencia: string;
 	receitaTotal: number;
+	cmv: number;
+	custoVariavel: number;
+	custoFixo: number;
+	investimento: number;
+	margemContribuicao: number;
+	lucro: number;
+	resultadoLiquido: number;
 	linhas: {
 		id: string;
 		nome: string;

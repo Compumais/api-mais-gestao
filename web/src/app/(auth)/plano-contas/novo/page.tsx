@@ -237,8 +237,10 @@ export default function Page() {
 									</SelectTrigger>
 									<SelectContent>
 										<SelectItem value="1">Receita</SelectItem>
-										<SelectItem value="2">Despesa</SelectItem>
+										<SelectItem value="2">Custo Fixo</SelectItem>
+										<SelectItem value="5">Custo Variável</SelectItem>
 										<SelectItem value="3">Investimento</SelectItem>
+										<SelectItem value="4">Transferência</SelectItem>
 									</SelectContent>
 								</Select>
 								<FieldError

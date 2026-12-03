@@ -24,7 +24,7 @@ export const planocontas = pgTable(
 		// You can use { mode: "bigint" } if numbers are exceeding js number limitations
 		currenttimemillis: bigint({ mode: "number" }),
 		centrocustoobrigatorio: smallint(),
-		tipoconta: integer(), // 1 - Receita, 2 - Despesa, 3 - Investimento, 4 - Transferência
+		tipoconta: integer(), // 1 Receita, 2 Custo Fixo, 3 Investimento, 4 Transferência, 5 Custo Variável
 		// You can use { mode: "bigint" } if numbers are exceeding js number limitations
 		idcontacontabilintegracao: text(),
 		exportaparacontabilidade: smallint(),
