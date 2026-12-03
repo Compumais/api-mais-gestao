@@ -1,6 +1,7 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import * as schema from "../../drizzle/schema.js";
 import {
+	calcularResultadoLiquido,
 	calcularVariacaoPct,
 	type KpiComVariacao,
 	montarKpiComVariacao,
@@ -928,9 +929,9 @@ export async function buscarExecutivoDashboard({
 	const lucroBruto = faturamento - cmv;
 	const lucroBrutoAnt = faturamentoAnt - cmvAnt;
 	const lucroBrutoYoY = faturamentoYoY - cmvYoY;
-	const lucroLiquido = receitas - despesas;
-	const lucroLiquidoAnt = receitasAnt - despesasAnt;
-	const lucroLiquidoYoY = receitasYoY - despesasYoY;
+	const lucroLiquido = calcularResultadoLiquido(receitas, despesas);
+	const lucroLiquidoAnt = calcularResultadoLiquido(receitasAnt, despesasAnt);
+	const lucroLiquidoYoY = calcularResultadoLiquido(receitasYoY, despesasYoY);
 
 	const kpiFaturamento = montarKpiComVariacao(
 		faturamento,
@@ -1214,7 +1215,7 @@ export async function buscarFinanceiroSaude({
 	return {
 		receitas,
 		despesas,
-		resultado: receitas - despesas,
+		resultado: calcularResultadoLiquido(receitas, despesas),
 		saldoAtual,
 		contasReceberAberto,
 		contasPagarAberto,
@@ -1458,7 +1459,7 @@ export async function buscarDreAvancado({
 
 	const receitaTotal = receitas.reduce((acc, row) => acc + toNumber(row.total), 0);
 	const despesaTotal = despesas.reduce((acc, row) => acc + toNumber(row.total), 0);
-	const resultado = receitaTotal - despesaTotal;
+	const resultado = calcularResultadoLiquido(receitaTotal, despesaTotal);
 
 	const pct = (valor: number): number | null =>
 		receitaTotal > 0 ? (valor / receitaTotal) * 100 : null;
@@ -1568,8 +1569,8 @@ export async function buscarComparativoFlexivel({
 		somarMovimentacoesPorTipo(idempresa, ["S", "D"], inicioB, fimB),
 	]);
 
-	const resultadoA = receitasA - despesasA;
-	const resultadoB = receitasB - despesasB;
+	const resultadoA = calcularResultadoLiquido(receitasA, despesasA);
+	const resultadoB = calcularResultadoLiquido(receitasB, despesasB);
 
 	const item = (
 		label: string,

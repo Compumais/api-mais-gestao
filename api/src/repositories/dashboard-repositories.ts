@@ -1,5 +1,6 @@
 ﻿import { and, desc, eq, sql, sum } from "drizzle-orm";
 import * as schema from "../../drizzle/schema.js";
+import { calcularResultadoLiquido } from "../util/dashboard-periodo.js";
 import {
 	adicionarDiasIso,
 	hojeBrasiliaIsoDate,
@@ -729,7 +730,12 @@ export async function buscarEvolucaoMensal({
 			const mes = index + 1;
 			const receitas = receitasMap.get(mes) ?? 0;
 			const despesas = despesasMap.get(mes) ?? 0;
-			return { mes, receitas, despesas, saldo: receitas - despesas };
+			return {
+				mes,
+				receitas,
+				despesas,
+				saldo: calcularResultadoLiquido(receitas, despesas),
+			};
 		});
 	}
 
@@ -739,7 +745,12 @@ export async function buscarEvolucaoMensal({
 		.map((mes) => {
 			const receitas = receitasMap.get(mes) ?? 0;
 			const despesas = despesasMap.get(mes) ?? 0;
-			return { mes, receitas, despesas, saldo: receitas - despesas };
+			return {
+				mes,
+				receitas,
+				despesas,
+				saldo: calcularResultadoLiquido(receitas, despesas),
+			};
 		});
 }
 
@@ -1124,8 +1135,8 @@ export async function buscarDre({
 		}
 	}
 
-	const resultadoMeses = totalReceitasMeses.map(
-		(receita, index) => receita - (totalDespesasMeses[index] ?? 0),
+	const resultadoMeses = totalReceitasMeses.map((receita, index) =>
+		calcularResultadoLiquido(receita, totalDespesasMeses[index] ?? 0),
 	);
 
 	const linhas: DreLinhaItem[] = [
