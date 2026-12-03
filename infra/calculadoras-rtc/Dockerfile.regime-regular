@@ -2,8 +2,13 @@ FROM eclipse-temurin:25-jdk AS build
 
 WORKDIR /src
 COPY . .
-RUN sed -i 's/\r$//' mvnw && chmod +x mvnw \
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends curl ca-certificates \
+	&& rm -rf /var/lib/apt/lists/* \
+	&& sed -i 's/\r$//' mvnw && chmod +x mvnw \
 	&& mkdir -p calculadora/db \
+	&& curl -fsSL -o .mvn/wrapper/maven-wrapper.jar \
+		https://repo.maven.apache.org/maven2/org/apache/maven/wrapper/maven-wrapper/3.2.0/maven-wrapper-3.2.0.jar \
 	&& ./mvnw -B flyway:migrate -Dflyway.configFiles=flyway/flyway-pro.conf \
 	&& ./mvnw -B -DskipTests package
 
