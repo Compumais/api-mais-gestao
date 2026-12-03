@@ -1092,8 +1092,8 @@ export async function buscarControlePlanoContas({
 		}
 	}
 
-	const saldoLiquidoMensal = receitasPorMes.map(
-		(receita, index) => receita - (despesasPorMes[index] ?? 0),
+	const saldoLiquidoMensal = receitasPorMes.map((receita, index) =>
+		calcularResultadoLiquido(receita, despesasPorMes[index] ?? 0),
 	);
 
 	return {
