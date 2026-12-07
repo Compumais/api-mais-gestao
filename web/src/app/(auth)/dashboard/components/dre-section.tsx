@@ -72,12 +72,62 @@ export function DreSection() {
 				</Select>
 			</div>
 
+			{data && !isLoading ? (
+				<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+					<Card>
+						<CardHeader className="pb-2">
+							<CardDescription>Receita</CardDescription>
+							<CardTitle className="text-emerald-700 tabular-nums text-xl">
+								{formatCurrency(data.receitaTotal)}
+							</CardTitle>
+						</CardHeader>
+					</Card>
+					<Card>
+						<CardHeader className="pb-2">
+							<CardDescription>Margem de contribuição</CardDescription>
+							<CardTitle
+								className={cn(
+									"tabular-nums text-xl",
+									data.margemContribuicao >= 0
+										? "text-emerald-700"
+										: "text-red-700",
+								)}
+							>
+								{formatCurrency(data.margemContribuicao)}
+							</CardTitle>
+						</CardHeader>
+					</Card>
+					<Card>
+						<CardHeader className="pb-2">
+							<CardDescription>Lucro</CardDescription>
+							<CardTitle
+								className={cn(
+									"tabular-nums text-xl",
+									data.lucro >= 0 ? "text-emerald-700" : "text-red-700",
+								)}
+							>
+								{formatCurrency(data.lucro)}
+							</CardTitle>
+						</CardHeader>
+					</Card>
+					<Card>
+						<CardHeader className="pb-2">
+							<CardDescription>CMV</CardDescription>
+							<CardTitle className="text-red-700 tabular-nums text-xl">
+								{formatCurrency(data.cmv)}
+							</CardTitle>
+						</CardHeader>
+					</Card>
+				</div>
+			) : null}
+
 			<VisualErrorBoundary>
 				<Card>
 					<CardHeader>
 						<CardTitle>DRE gerencial</CardTitle>
 						<CardDescription>
-							Valores absolutos e percentual sobre a receita
+							Receita, CMV, custos variáveis e fixos, investimentos, margem e
+							lucro
 						</CardDescription>
 					</CardHeader>
 					<CardContent>
@@ -94,7 +144,12 @@ export function DreSection() {
 								</TableHeader>
 								<TableBody>
 									{data.linhas.map((linha) => (
-										<TableRow key={linha.id}>
+										<TableRow
+											key={linha.id}
+											className={cn(
+												linha.tipo === "resultado" && "bg-muted/40",
+											)}
+										>
 											<TableCell
 												className={cn(
 													linha.nivel === 0 && "font-semibold",
@@ -108,6 +163,10 @@ export function DreSection() {
 													"text-right tabular-nums",
 													linha.tipo === "receita" && "text-emerald-700",
 													linha.tipo === "despesa" && "text-red-700",
+													linha.tipo === "resultado" &&
+														(linha.valor >= 0
+															? "text-emerald-700"
+															: "text-red-700"),
 												)}
 											>
 												{formatCurrency(linha.valor)}

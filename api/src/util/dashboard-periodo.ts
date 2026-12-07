@@ -187,6 +187,14 @@ export function calcularVariacaoPct(
 	return ((atual - anterior) / Math.abs(anterior)) * 100;
 }
 
+/** Lucro/resultado = receita − |despesas| (despesas podem vir negativas no lançamento). */
+export function calcularResultadoLiquido(
+	receitas: number,
+	despesas: number,
+): number {
+	return receitas - Math.abs(despesas);
+}
+
 export function montarKpiComVariacao(
 	valor: number,
 	valorAnterior: number,

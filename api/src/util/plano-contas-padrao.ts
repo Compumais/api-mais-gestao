@@ -1,11 +1,11 @@
 import { v4 as uuidv4 } from "uuid";
+import { tipocontaPorCodigoRaiz } from "@/constants/plano-contas-tipoconta.js";
 import type { NovoPlanoContas } from "@/repositories/plano-contas-repositories.js";
 
 const valoresPadrao = {
 	inativo: 0,
 	classe: "01",
 	centrocustoobrigatorio: 0,
-	tipoconta: 1,
 	exportaparacontabilidade: 1,
 } as const;
 
@@ -15,6 +15,7 @@ type MontarContaParametros = {
 	nome: string;
 	tipomovimento: "E" | "S";
 	idplanocontas?: string;
+	tipoconta?: number;
 };
 
 function montarConta(
@@ -31,6 +32,7 @@ function montarConta(
 		currenttimemillis: timestampMillis,
 		idplanocontas: parametros.idplanocontas,
 		...valoresPadrao,
+		tipoconta: parametros.tipoconta ?? tipocontaPorCodigoRaiz(parametros.codigo),
 	};
 }
 

@@ -64,7 +64,8 @@ export const criarPlanoContasSchema: FastifySchema = {
 			tipoconta: {
 				type: "number",
 				nullable: true,
-				description: "Tipo da conta",
+				description:
+					"1 Receita, 2 Custo Fixo, 3 Investimento, 4 Transferência, 5 Custo Variável",
 			},
 			idcontacontabilintegracao: {
 				type: "number",
@@ -402,7 +403,8 @@ export const atualizarPlanoContasSchema: FastifySchema = {
 			tipoconta: {
 				type: "number",
 				nullable: true,
-				description: "Tipo da conta",
+				description:
+					"1 Receita, 2 Custo Fixo, 3 Investimento, 4 Transferência, 5 Custo Variável",
 			},
 			idcontacontabilintegracao: {
 				type: "number",

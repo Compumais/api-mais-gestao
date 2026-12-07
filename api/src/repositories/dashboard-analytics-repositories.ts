@@ -1,6 +1,8 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import * as schema from "../../drizzle/schema.js";
+import { classificarMovimentoDre } from "../constants/plano-contas-tipoconta.js";
 import {
+	calcularResultadoLiquido,
 	calcularVariacaoPct,
 	type KpiComVariacao,
 	montarKpiComVariacao,
@@ -189,6 +191,14 @@ export type DreAvancadoResposta = {
 	granularidade: "ano" | "trimestre" | "mes";
 	referencia: string;
 	receitaTotal: number;
+	cmv: number;
+	custoVariavel: number;
+	custoFixo: number;
+	custoNaoClassificado: number;
+	investimento: number;
+	margemContribuicao: number;
+	lucro: number;
+	resultadoLiquido: number;
 	linhas: DreAvancadoLinha[];
 };
 
@@ -928,9 +938,9 @@ export async function buscarExecutivoDashboard({
 	const lucroBruto = faturamento - cmv;
 	const lucroBrutoAnt = faturamentoAnt - cmvAnt;
 	const lucroBrutoYoY = faturamentoYoY - cmvYoY;
-	const lucroLiquido = receitas - despesas;
-	const lucroLiquidoAnt = receitasAnt - despesasAnt;
-	const lucroLiquidoYoY = receitasYoY - despesasYoY;
+	const lucroLiquido = calcularResultadoLiquido(receitas, despesas);
+	const lucroLiquidoAnt = calcularResultadoLiquido(receitasAnt, despesasAnt);
+	const lucroLiquidoYoY = calcularResultadoLiquido(receitasYoY, despesasYoY);
 
 	const kpiFaturamento = montarKpiComVariacao(
 		faturamento,
@@ -1214,7 +1224,7 @@ export async function buscarFinanceiroSaude({
 	return {
 		receitas,
 		despesas,
-		resultado: receitas - despesas,
+		resultado: calcularResultadoLiquido(receitas, despesas),
 		saldoAtual,
 		contasReceberAberto,
 		contasPagarAberto,
@@ -1416,97 +1426,203 @@ export async function buscarDreAvancado({
 		trimestre,
 	});
 
-	const [receitasRows, despesasRows] = await Promise.all([
+	const [movimentacoesRows, cmv] = await Promise.all([
 		db.execute(sql`
 			SELECT
 				COALESCE(ccl.idplanocontas::text, 'sem-plano') as id,
 				COALESCE(pc.nome, 'Sem plano de contas') as nome,
+				TRIM(ccl.tipo) as tipo,
+				pc.tipoconta,
 				COALESCE(SUM(ccl.valor::numeric), 0) as total
 			FROM contacorrentelancamento ccl
 			JOIN contacorrente cc ON cc.id = ccl.idcontacorrente
 			LEFT JOIN planocontas pc ON pc.id = ccl.idplanocontas AND pc.idempresa = ${idempresa}
 			WHERE cc.idempresa = ${idempresa}
-				AND TRIM(ccl.tipo) IN ('E', 'C')
+				AND TRIM(ccl.tipo) IN ('E', 'C', 'S', 'D')
 				AND (ccl.datahora AT TIME ZONE 'UTC') >= (${dataInicioStr}::timestamp AT TIME ZONE 'America/Sao_Paulo')
 				AND (ccl.datahora AT TIME ZONE 'UTC') < ((${dataFimStr}::date + interval '1 day') AT TIME ZONE 'America/Sao_Paulo')
-			GROUP BY COALESCE(ccl.idplanocontas::text, 'sem-plano'), COALESCE(pc.nome, 'Sem plano de contas')
+			GROUP BY
+				COALESCE(ccl.idplanocontas::text, 'sem-plano'),
+				COALESCE(pc.nome, 'Sem plano de contas'),
+				TRIM(ccl.tipo),
+				pc.tipoconta
 			ORDER BY total DESC
 		`),
-		db.execute(sql`
-			SELECT
-				COALESCE(ccl.idplanocontas::text, 'sem-plano') as id,
-				COALESCE(pc.nome, 'Sem plano de contas') as nome,
-				COALESCE(SUM(ccl.valor::numeric), 0) as total
-			FROM contacorrentelancamento ccl
-			JOIN contacorrente cc ON cc.id = ccl.idcontacorrente
-			LEFT JOIN planocontas pc ON pc.id = ccl.idplanocontas AND pc.idempresa = ${idempresa}
-			WHERE cc.idempresa = ${idempresa}
-				AND TRIM(ccl.tipo) IN ('S', 'D')
-				AND (ccl.datahora AT TIME ZONE 'UTC') >= (${dataInicioStr}::timestamp AT TIME ZONE 'America/Sao_Paulo')
-				AND (ccl.datahora AT TIME ZONE 'UTC') < ((${dataFimStr}::date + interval '1 day') AT TIME ZONE 'America/Sao_Paulo')
-			GROUP BY COALESCE(ccl.idplanocontas::text, 'sem-plano'), COALESCE(pc.nome, 'Sem plano de contas')
-			ORDER BY total DESC
-		`),
+		somarCmv(idempresa, dataInicioStr, dataFimStr),
 	]);
 
-	const receitas = rowsOf<{ id: string; nome: string; total: string | number }>(
-		receitasRows,
-	);
-	const despesas = rowsOf<{ id: string; nome: string; total: string | number }>(
-		despesasRows,
-	);
+	type MovimentoDreRow = {
+		id: string;
+		nome: string;
+		tipo: string;
+		tipoconta: number | null;
+		total: string | number;
+	};
 
-	const receitaTotal = receitas.reduce((acc, row) => acc + toNumber(row.total), 0);
-	const despesaTotal = despesas.reduce((acc, row) => acc + toNumber(row.total), 0);
-	const resultado = receitaTotal - despesaTotal;
+	const movimentacoes = rowsOf<MovimentoDreRow>(movimentacoesRows);
+
+	const receitas: { id: string; nome: string; valor: number }[] = [];
+	const custosVariaveis: { id: string; nome: string; valor: number }[] = [];
+	const custosFixos: { id: string; nome: string; valor: number }[] = [];
+	const custosNaoClassificados: { id: string; nome: string; valor: number }[] =
+		[];
+	const investimentos: { id: string; nome: string; valor: number }[] = [];
+
+	const acumular = (
+		destino: { id: string; nome: string; valor: number }[],
+		row: MovimentoDreRow,
+	) => {
+		const valor = Math.abs(toNumber(row.total));
+		const existente = destino.find((item) => item.id === row.id);
+		if (existente) {
+			existente.valor += valor;
+			return;
+		}
+		destino.push({ id: row.id, nome: row.nome, valor });
+	};
+
+	for (const row of movimentacoes) {
+		const classificacao = classificarMovimentoDre(row.tipo, row.tipoconta);
+		if (classificacao === "receita") {
+			acumular(receitas, row);
+		} else if (classificacao === "custo_variavel") {
+			acumular(custosVariaveis, row);
+		} else if (classificacao === "custo_fixo") {
+			acumular(custosFixos, row);
+		} else if (classificacao === "custo_nao_classificado") {
+			acumular(custosNaoClassificados, row);
+		} else if (classificacao === "investimento") {
+			acumular(investimentos, row);
+		}
+	}
+
+	const receitaTotal = receitas.reduce((acc, item) => acc + item.valor, 0);
+	const custoVariavel = custosVariaveis.reduce((acc, item) => acc + item.valor, 0);
+	const custoFixo = custosFixos.reduce((acc, item) => acc + item.valor, 0);
+	const custoNaoClassificado = custosNaoClassificados.reduce(
+		(acc, item) => acc + item.valor,
+		0,
+	);
+	const investimento = investimentos.reduce((acc, item) => acc + item.valor, 0);
+	const cmvValor = Math.abs(cmv);
+
+	const margemContribuicao = receitaTotal - cmvValor - custoVariavel;
+	const lucro = margemContribuicao - custoFixo - custoNaoClassificado;
+	const resultadoLiquido = lucro - investimento;
 
 	const pct = (valor: number): number | null =>
 		receitaTotal > 0 ? (valor / receitaTotal) * 100 : null;
 
+	const detalhar = (
+		prefixo: string,
+		itens: { id: string; nome: string; valor: number }[],
+		tipo: DreAvancadoLinha["tipo"],
+	): DreAvancadoLinha[] =>
+		itens
+			.sort((a, b) => b.valor - a.valor)
+			.map((item) => ({
+				id: `${prefixo}-${item.id}`,
+				nome: item.nome,
+				tipo,
+				nivel: 1,
+				valor: item.valor,
+				percentualReceita: pct(item.valor),
+			}));
+
 	const linhas: DreAvancadoLinha[] = [
 		{
 			id: "receita-total",
-			nome: "RECEITA TOTAL",
+			nome: "RECEITA",
 			tipo: "receita",
 			nivel: 0,
 			valor: receitaTotal,
-			percentualReceita: 100,
+			percentualReceita: receitaTotal > 0 ? 100 : null,
 		},
-		...receitas.map((row) => ({
-			id: `rec-${row.id}`,
-			nome: row.nome,
-			tipo: "receita" as const,
-			nivel: 1,
-			valor: toNumber(row.total),
-			percentualReceita: pct(toNumber(row.total)),
-		})),
+		...detalhar("rec", receitas, "receita"),
 		{
-			id: "despesa-total",
-			nome: "DESPESA TOTAL",
+			id: "cmv",
+			nome: "(-) CMV",
 			tipo: "despesa",
 			nivel: 0,
-			valor: despesaTotal,
-			percentualReceita: pct(despesaTotal),
+			valor: cmvValor,
+			percentualReceita: pct(cmvValor),
 		},
-		...despesas.map((row) => ({
-			id: `desp-${row.id}`,
-			nome: row.nome,
-			tipo: "despesa" as const,
-			nivel: 1,
-			valor: toNumber(row.total),
-			percentualReceita: pct(toNumber(row.total)),
-		})),
 		{
-			id: "resultado",
-			nome: "RESULTADO LÍQUIDO",
+			id: "custo-variavel-total",
+			nome: "(-) CUSTO VARIÁVEL",
+			tipo: "despesa",
+			nivel: 0,
+			valor: custoVariavel,
+			percentualReceita: pct(custoVariavel),
+		},
+		...detalhar("cv", custosVariaveis, "despesa"),
+		{
+			id: "margem-contribuicao",
+			nome: "(=) MARGEM DE CONTRIBUIÇÃO",
 			tipo: "resultado",
 			nivel: 0,
-			valor: resultado,
-			percentualReceita: pct(resultado),
+			valor: margemContribuicao,
+			percentualReceita: pct(margemContribuicao),
+		},
+		{
+			id: "custo-fixo-total",
+			nome: "(-) CUSTO FIXO",
+			tipo: "despesa",
+			nivel: 0,
+			valor: custoFixo,
+			percentualReceita: pct(custoFixo),
+		},
+		...detalhar("cf", custosFixos, "despesa"),
+		{
+			id: "custo-nao-classificado-total",
+			nome: "(-) CUSTO NÃO CLASSIFICADO",
+			tipo: "despesa",
+			nivel: 0,
+			valor: custoNaoClassificado,
+			percentualReceita: pct(custoNaoClassificado),
+		},
+		...detalhar("cnc", custosNaoClassificados, "despesa"),
+		{
+			id: "lucro",
+			nome: "(=) LUCRO",
+			tipo: "resultado",
+			nivel: 0,
+			valor: lucro,
+			percentualReceita: pct(lucro),
+		},
+		{
+			id: "investimento-total",
+			nome: "(-) INVESTIMENTO",
+			tipo: "despesa",
+			nivel: 0,
+			valor: investimento,
+			percentualReceita: pct(investimento),
+		},
+		...detalhar("inv", investimentos, "despesa"),
+		{
+			id: "resultado-liquido",
+			nome: "(=) RESULTADO LÍQUIDO",
+			tipo: "resultado",
+			nivel: 0,
+			valor: resultadoLiquido,
+			percentualReceita: pct(resultadoLiquido),
 		},
 	];
 
-	return { granularidade, referencia, receitaTotal, linhas };
+	return {
+		granularidade,
+		referencia,
+		receitaTotal,
+		cmv: cmvValor,
+		custoVariavel,
+		custoFixo,
+		custoNaoClassificado,
+		investimento,
+		margemContribuicao,
+		lucro,
+		resultadoLiquido,
+		linhas,
+	};
 }
 
 export async function buscarComparativoFlexivel({
@@ -1568,8 +1684,8 @@ export async function buscarComparativoFlexivel({
 		somarMovimentacoesPorTipo(idempresa, ["S", "D"], inicioB, fimB),
 	]);
 
-	const resultadoA = receitasA - despesasA;
-	const resultadoB = receitasB - despesasB;
+	const resultadoA = calcularResultadoLiquido(receitasA, despesasA);
+	const resultadoB = calcularResultadoLiquido(receitasB, despesasB);
 
 	const item = (
 		label: string,

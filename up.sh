@@ -6,7 +6,9 @@
 #   ./up.sh
 #
 # Fluxo: pull ff-only → deps API → migrations → build+reload API →
-# build+up nfe-gateway (Docker: sped-nfe + gateway) → deps Web →
+# build+up nfe-gateway (Docker: sped-nfe + gateway) →
+# clona as calculadoras da Receita em calculadoras-rtc/ (se ainda não existirem) e sobe os containers →
+# deps Web →
 # limpa cache da Web → build:live (next build em staging + publica .next +
 # restart web-mais-gestao) → apaga .next/cache publicado e reinicia a Web.
 # Não publica PDV/POS/Android. Não grava senha. Não altera .env.
@@ -256,14 +258,23 @@ subir_nfe_gateway() {
 }
 
 clonar_calculadora_rtc() {
-	local destino="$1" url="$2"
+	local destino="$1" url="$2" nome
+	nome="$(basename "$destino")"
 	if [[ -d "$destino/.git" ]]; then
-		ok "clone presente $(basename "$destino")"
+		ok "clone presente $nome"
 		return 0
 	fi
 	precisa git
-	log "Clonando $(basename "$destino")"
-	git clone --depth 1 "$url" "$destino"
+	if [[ -e "$destino" ]]; then
+		log "Removendo $nome incompleto para clonar de novo"
+		rm -rf "$destino"
+	fi
+	log "Clonando $nome"
+	printf '    %s\n' "$url"
+	GIT_TERMINAL_PROMPT=0 git clone --depth 1 "$url" "$destino" \
+		|| die "Não foi possível clonar $url"
+	[[ -d "$destino/.git" ]] || die "Clone de $nome não ficou em $destino"
+	ok "clone criado $nome"
 }
 
 subir_calculadoras_rtc() {
@@ -287,6 +298,12 @@ subir_calculadoras_rtc() {
 		"$ROOT/calculadoras-rtc/calculadora-rtc-regime-regular/Dockerfile.mais-gestao"
 	cp "$ROOT/infra/calculadoras-rtc/Dockerfile.simples-nacional" \
 		"$ROOT/calculadoras-rtc/calculadora-rtc-simples-nacional/Dockerfile.mais-gestao"
+	[[ -f "$ROOT/calculadoras-rtc/calculadora-rtc-regime-regular/mvnw" ]] \
+		|| die "Clone do regime regular sem mvnw"
+	[[ -f "$ROOT/calculadoras-rtc/calculadora-rtc-simples-nacional/mvnw" ]] \
+		|| die "Clone do Simples Nacional sem mvnw"
+	[[ -f "$ROOT/calculadoras-rtc/calculadora-rtc-gerador-danfse/Dockerfile" ]] \
+		|| die "Clone do gerador DANFSe sem Dockerfile"
 	log "Build + up calculadoras RTC — $RTC_COMPOSE"
 	docker compose -f "$RTC_COMPOSE" build
 	docker compose -f "$RTC_COMPOSE" up -d

@@ -146,11 +146,13 @@ export function ControleSection() {
 														key={`${linha.idplanocontas}-${index}`}
 														className="text-right tabular-nums text-destructive"
 													>
-														{valor > 0 ? formatCurrency(valor) : "—"}
+														{valor !== 0
+															? formatCurrency(Math.abs(valor))
+															: "—"}
 													</TableCell>
 												))}
 												<TableCell className="text-right font-medium tabular-nums text-destructive">
-													{formatCurrency(linha.total)}
+													{formatCurrency(Math.abs(linha.total))}
 												</TableCell>
 											</TableRow>
 										))
