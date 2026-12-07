@@ -1,9 +1,18 @@
 import { api } from "@/lib/axios";
 
+export type TipoReacaoAjudaPost = "like" | "dislike";
+
+export interface ResumoReacoesAjudaPost {
+	likesCount: number;
+	dislikesCount: number;
+	minhaReacao: TipoReacaoAjudaPost | null;
+}
+
 export interface AjudaPostPublico {
 	id: string;
 	titulo: string;
 	subtitulo: string | null;
+	categoria: string | null;
 	descricao: string;
 	capa: string | null;
 	imagens: string[];
@@ -15,6 +24,9 @@ export interface AjudaPostPublico {
 	atualizadoem: string;
 	autorNome: string | null;
 	editorNome: string | null;
+	likesCount?: number;
+	dislikesCount?: number;
+	minhaReacao?: TipoReacaoAjudaPost | null;
 }
 
 export const ajudaService = {
@@ -27,6 +39,14 @@ export const ajudaService = {
 
 	async buscarPorSlug(slug: string) {
 		const { data } = await api.get<AjudaPostPublico>(`/ajuda-posts/${slug}`);
+		return data;
+	},
+
+	async reagirPost(slug: string, tipo: TipoReacaoAjudaPost) {
+		const { data } = await api.post<ResumoReacoesAjudaPost>(
+			`/ajuda-posts/${slug}/reacao`,
+			{ tipo },
+		);
 		return data;
 	},
 };

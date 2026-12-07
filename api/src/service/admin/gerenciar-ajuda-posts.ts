@@ -5,6 +5,8 @@ import {
 	criarAjudaPost,
 	excluirAjudaPost,
 	listarAjudaPostsAdmin,
+	listarCategoriasAjudaPosts,
+	obterContagensReacoesPorPosts,
 } from "@/repositories/ajuda-posts-repositories.js";
 import { httpCriacao, httpNaoEncontrado, httpOk } from "@/util/http-util.js";
 
@@ -12,12 +14,36 @@ export async function listarAjudaPostsAdminService(): Promise<
 	HttpResponse<unknown>
 > {
 	const posts = await listarAjudaPostsAdmin();
-	return httpOk({ posts });
+	const contagens = await obterContagensReacoesPorPosts(
+		posts.map((post) => post.id),
+	);
+
+	const postsComReacoes = posts.map((post) => {
+		const totais = contagens.get(post.id) ?? {
+			likesCount: 0,
+			dislikesCount: 0,
+		};
+		return {
+			...post,
+			likesCount: totais.likesCount,
+			dislikesCount: totais.dislikesCount,
+		};
+	});
+
+	return httpOk({ posts: postsComReacoes });
+}
+
+export async function listarCategoriasAjudaPostsAdminService(): Promise<
+	HttpResponse<unknown>
+> {
+	const categorias = await listarCategoriasAjudaPosts();
+	return httpOk({ categorias });
 }
 
 export async function criarAjudaPostAdminService(dados: {
 	titulo: string;
 	subtitulo?: string | null;
+	categoria?: string | null;
 	descricao: string;
 	capa?: string | null;
 	imagens?: string[];
@@ -33,6 +59,7 @@ export async function atualizarAjudaPostAdminService(
 	dados: Partial<{
 		titulo: string;
 		subtitulo: string | null;
+		categoria: string | null;
 		descricao: string;
 		capa: string | null;
 		imagens: string[];

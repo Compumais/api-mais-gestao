@@ -93,6 +93,7 @@ export interface AjudaPostAdmin {
 	id: string;
 	titulo: string;
 	subtitulo: string | null;
+	categoria: string | null;
 	descricao: string;
 	capa: string | null;
 	imagens: string[];
@@ -104,11 +105,14 @@ export interface AjudaPostAdmin {
 	atualizadoem: string;
 	autorNome: string | null;
 	editorNome: string | null;
+	likesCount?: number;
+	dislikesCount?: number;
 }
 
 export type AjudaPostPayload = {
 	titulo: string;
 	subtitulo?: string | null;
+	categoria?: string | null;
 	descricao: string;
 	capa?: string | null;
 	imagens?: string[];
@@ -369,6 +373,27 @@ export const adminService = {
 		const { data } = await api.get<{ posts: AjudaPostAdmin[] }>(
 			"/admin/ajuda-posts",
 		);
+		return data;
+	},
+
+	async listarCategoriasAjuda() {
+		const { data } = await api.get<{ categorias: string[] }>(
+			"/admin/ajuda-posts/categorias",
+		);
+		return data;
+	},
+
+	async uploadImagemAjuda(arquivo: File) {
+		const { data } = await api.post<{
+			arquivo: string;
+			url: string;
+			tipo: string;
+			tamanho: number;
+		}>("/admin/ajuda-posts/imagens", arquivo, {
+			headers: {
+				"Content-Type": arquivo.type || "application/octet-stream",
+			},
+		});
 		return data;
 	},
 

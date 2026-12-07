@@ -27,6 +27,7 @@ export default function SuperCmsEditarPage() {
 			adminService.atualizarAjudaPost(id, {
 				titulo: dados.titulo,
 				subtitulo: dados.subtitulo || null,
+				categoria: dados.categoria?.trim() || null,
 				descricao: dados.descricao,
 				capa: dados.capa || null,
 				imagens: dados.imagens ?? [],
@@ -34,6 +35,7 @@ export default function SuperCmsEditarPage() {
 			}),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["admin-ajuda-posts"] });
+			queryClient.invalidateQueries({ queryKey: ["admin-ajuda-categorias"] });
 			queryClient.invalidateQueries({ queryKey: ["ajuda-posts"] });
 			queryClient.invalidateQueries({ queryKey: ["ajuda-post"] });
 			toast.success("Postagem atualizada");
@@ -68,6 +70,7 @@ export default function SuperCmsEditarPage() {
 					defaultValues={{
 						titulo: post.titulo,
 						subtitulo: post.subtitulo ?? "",
+						categoria: post.categoria ?? "",
 						descricao: post.descricao,
 						capa: post.capa,
 						imagens: post.imagens ?? [],

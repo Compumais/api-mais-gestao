@@ -16,6 +16,7 @@ export const ajudaposts = pgTable(
 		id: text("id").primaryKey().notNull(),
 		titulo: text("titulo").notNull(),
 		subtitulo: text("subtitulo"),
+		categoria: text("categoria"),
 		descricao: text("descricao").notNull(),
 		capa: text("capa"),
 		imagens: jsonb("imagens").$type<string[]>().default(sql`'[]'::jsonb`).notNull(),

@@ -6,7 +6,13 @@ import {
 	criarAjudaPostAdminService,
 	excluirAjudaPostAdminService,
 	listarAjudaPostsAdminService,
+	listarCategoriasAjudaPostsAdminService,
 } from "@/service/admin/gerenciar-ajuda-posts.js";
+import {
+	ErroImagemAjuda,
+	LIMITE_IMAGEM_AJUDA,
+	salvarImagemAjuda,
+} from "@/service/ajuda/armazenamento-imagem-ajuda.js";
 import {
 	ativarEmpresaAdminService,
 	criarEmpresaAdminService,
@@ -52,21 +58,36 @@ const imagemDataUrlSchema = z
 		message: "Imagem deve ser um data URL (data:image/...)",
 	});
 
+const imagemAjudaSchema = z
+	.string()
+	.max(IMAGEM_MAX_LENGTH, "Imagem excede o tamanho máximo permitido")
+	.refine(
+		(valor) =>
+			valor.startsWith("data:image/") ||
+			valor.startsWith("/ajuda-posts/imagens/"),
+		{
+			message:
+				"Imagem deve ser uma URL do CMS (/ajuda-posts/imagens/...) ou data URL (data:image/...)",
+		},
+	);
+
 const ajudaPostBodySchema = z.object({
 	titulo: z.string().min(1),
 	subtitulo: z.string().nullable().optional(),
+	categoria: z.string().trim().max(100).nullable().optional(),
 	descricao: z.string().min(1),
-	capa: z.union([imagemDataUrlSchema, z.null()]).optional(),
-	imagens: z.array(imagemDataUrlSchema).max(10).optional(),
+	capa: z.union([imagemAjudaSchema, z.null()]).optional(),
+	imagens: z.array(imagemAjudaSchema).max(10).optional(),
 	publicado: z.boolean().optional(),
 });
 
 const ajudaPostPatchSchema = z.object({
 	titulo: z.string().min(1).optional(),
 	subtitulo: z.string().nullable().optional(),
+	categoria: z.string().trim().max(100).nullable().optional(),
 	descricao: z.string().min(1).optional(),
-	capa: z.union([imagemDataUrlSchema, z.null()]).optional(),
-	imagens: z.array(imagemDataUrlSchema).max(10).optional(),
+	capa: z.union([imagemAjudaSchema, z.null()]).optional(),
+	imagens: z.array(imagemAjudaSchema).max(10).optional(),
 	publicado: z.boolean().optional(),
 });
 
@@ -81,6 +102,11 @@ async function enviarResultado(
 }
 
 export async function adminRotas(app: FastifyInstance) {
+	app.addContentTypeParser(
+		["image/jpeg", "image/png", "image/webp", "image/gif"],
+		{ parseAs: "buffer", bodyLimit: LIMITE_IMAGEM_AJUDA },
+		(_request, body, done) => done(null, body),
+	);
 	app.addHook("onRequest", verifyJwt);
 	app.addHook("onRequest", verifySuper);
 
@@ -390,6 +416,44 @@ export async function adminRotas(app: FastifyInstance) {
 		return enviarResultado(reply, await listarAjudaPostsAdminService());
 	});
 
+	app.get("/admin/ajuda-posts/categorias", async (_request, reply) => {
+		return enviarResultado(
+			reply,
+			await listarCategoriasAjudaPostsAdminService(),
+		);
+	});
+
+	app.post(
+		"/admin/ajuda-posts/imagens",
+		{ bodyLimit: LIMITE_IMAGEM_AJUDA },
+		async (request, reply) => {
+			try {
+				if (!Buffer.isBuffer(request.body)) {
+					return reply.status(400).send({
+						error: "Conteúdo da imagem não informado",
+						code: "IMAGEM_AUSENTE",
+					});
+				}
+				const imagem = await salvarImagemAjuda({
+					conteudo: request.body,
+					tipoInformado: request.headers["content-type"]?.split(";")[0],
+				});
+				return reply.status(201).send(imagem);
+			} catch (erro) {
+				if (erro instanceof ErroImagemAjuda) {
+					return reply.status(erro.status).send({
+						error: erro.message,
+						code: erro.codigo,
+					});
+				}
+				console.error(erro);
+				return reply
+					.status(httpErroInterno().status)
+					.send(httpErroInterno());
+			}
+		},
+	);
+
 	app.post("/admin/ajuda-posts", async (request, reply) => {
 		if (!request.user) {
 			return reply.status(401).send({
@@ -407,6 +471,7 @@ export async function adminRotas(app: FastifyInstance) {
 				descricao: body.descricao,
 				autorid: request.user.id,
 				...(body.subtitulo !== undefined && { subtitulo: body.subtitulo }),
+				...(body.categoria !== undefined && { categoria: body.categoria }),
 				...(body.capa !== undefined && { capa: body.capa }),
 				...(body.imagens !== undefined && { imagens: body.imagens }),
 				...(body.publicado !== undefined && { publicado: body.publicado }),
@@ -431,6 +496,7 @@ export async function adminRotas(app: FastifyInstance) {
 				editorid: request.user.id,
 				...(body.titulo !== undefined && { titulo: body.titulo }),
 				...(body.subtitulo !== undefined && { subtitulo: body.subtitulo }),
+				...(body.categoria !== undefined && { categoria: body.categoria }),
 				...(body.descricao !== undefined && { descricao: body.descricao }),
 				...(body.capa !== undefined && { capa: body.capa }),
 				...(body.imagens !== undefined && { imagens: body.imagens }),

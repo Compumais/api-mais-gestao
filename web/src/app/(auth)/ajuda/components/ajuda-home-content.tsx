@@ -4,41 +4,68 @@ import { IconArrowRight, IconFileText, IconSearch } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { resolverUrlImagemAjuda } from "@/lib/ajuda-imagem-url";
 import { formatDataCivilBrasilia } from "@/lib/date";
+import { cn } from "@/lib/utils";
 import {
 	type AjudaPostPublico,
 	ajudaService,
 } from "@/services/ajuda.service";
 
-function filtrarPosts(posts: AjudaPostPublico[], query: string) {
-	const termo = query.trim().toLowerCase();
-	if (!termo) return posts;
+function normalizarTexto(valor: string): string {
+	return valor
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.toLowerCase();
+}
+
+function filtrarPosts(
+	posts: AjudaPostPublico[],
+	query: string,
+	categoriaSelecionada: string | null,
+) {
+	const termo = normalizarTexto(query.trim());
+
 	return posts.filter((post) => {
-		const haystack = [
-			post.titulo,
-			post.subtitulo ?? "",
-			post.descricao,
-			post.autorNome ?? "",
-		]
-			.join(" ")
-			.toLowerCase();
+		if (
+			categoriaSelecionada &&
+			normalizarTexto(post.categoria ?? "") !==
+				normalizarTexto(categoriaSelecionada)
+		) {
+			return false;
+		}
+
+		if (!termo) return true;
+
+		const haystack = normalizarTexto(
+			[
+				post.titulo,
+				post.subtitulo ?? "",
+				post.categoria ?? "",
+				post.descricao,
+				post.autorNome ?? "",
+			].join(" "),
+		);
 		return haystack.includes(termo);
 	});
 }
 
 function PostCard({ post }: { post: AjudaPostPublico }) {
+	const capaResolvida = post.capa ? resolverUrlImagemAjuda(post.capa) : null;
+
 	return (
 		<Link
 			href={`/ajuda/artigo/${post.slug}`}
 			className="group relative overflow-hidden rounded-xl border bg-card transition-all hover:border-primary hover:shadow-lg"
 		>
-			{post.capa ? (
+			{capaResolvida ? (
 				<div className="aspect-[16/9] overflow-hidden border-b bg-muted">
-					{/* data URL — next/image não é adequado aqui */}
 					<img
-						src={post.capa}
+						src={capaResolvida}
 						alt=""
+						loading="lazy"
 						className="h-full w-full object-cover transition-transform group-hover:scale-[1.02]"
 					/>
 				</div>
@@ -48,6 +75,11 @@ function PostCard({ post }: { post: AjudaPostPublico }) {
 				</div>
 			)}
 			<div className="p-5">
+				{post.categoria && (
+					<Badge variant="secondary" className="mb-2.5 text-xs">
+						{post.categoria}
+					</Badge>
+				)}
 				<h3 className="mb-2 font-semibold text-card-foreground group-hover:text-primary">
 					{post.titulo}
 				</h3>
@@ -73,7 +105,7 @@ function PopularCard({ post }: { post: AjudaPostPublico }) {
 		>
 			<div className="mb-3 flex items-center justify-between gap-2">
 				<span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
-					{post.autorNome || "Ajuda"}
+					{post.categoria || post.autorNome || "Ajuda"}
 				</span>
 				<span className="text-xs text-muted-foreground">
 					{formatDataCivilBrasilia(post.atualizadoem)}
@@ -97,6 +129,9 @@ function PopularCard({ post }: { post: AjudaPostPublico }) {
 
 export function AjudaHomeContent() {
 	const [searchQuery, setSearchQuery] = useState("");
+	const [categoriaSelecionada, setCategoriaSelecionada] = useState<
+		string | null
+	>(null);
 
 	const { data, isLoading, isError } = useQuery({
 		queryKey: ["ajuda-posts"],
@@ -104,14 +139,22 @@ export function AjudaHomeContent() {
 	});
 
 	const posts = data?.posts ?? [];
+
+	const categorias = useMemo(() => {
+		const conjunto = new Set<string>();
+		for (const post of posts) {
+			const cat = post.categoria?.trim();
+			if (cat) conjunto.add(cat);
+		}
+		return Array.from(conjunto).sort((a, b) => a.localeCompare(b, "pt-BR"));
+	}, [posts]);
+
 	const filtrados = useMemo(
-		() => filtrarPosts(posts, searchQuery),
-		[posts, searchQuery],
+		() => filtrarPosts(posts, searchQuery, categoriaSelecionada),
+		[posts, searchQuery, categoriaSelecionada],
 	);
-	const populares = useMemo(
-		() => [...filtrados].slice(0, 6),
-		[filtrados],
-	);
+	const populares = useMemo(() => [...filtrados].slice(0, 6), [filtrados]);
+	const temFiltroAtivo = Boolean(searchQuery.trim() || categoriaSelecionada);
 
 	return (
 		<>
@@ -121,7 +164,7 @@ export function AjudaHomeContent() {
 						Como podemos ajudar?
 					</h1>
 					<p className="mb-8 text-center text-muted-foreground">
-						Pesquise artigos de ajuda ou navegue pelas postagens abaixo
+						Pesquise artigos por palavra-chave ou categoria
 					</p>
 					<form
 						onSubmit={(e) => e.preventDefault()}
@@ -129,18 +172,59 @@ export function AjudaHomeContent() {
 						role="search"
 					>
 						<IconSearch
-							className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+							className="absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground"
 							aria-hidden="true"
 						/>
 						<Input
 							type="search"
-							placeholder="Descreva seu problema ou pesquise uma palavra-chave..."
+							placeholder="Descreva seu problema, pesquise uma palavra-chave ou categoria..."
 							value={searchQuery}
 							onChange={(e) => setSearchQuery(e.target.value)}
-							className="h-14 rounded-full border-2 pl-12 pr-4 text-base shadow-lg transition-shadow focus-visible:shadow-xl"
+							className="h-14 rounded-full border-2 pr-4 pl-12 text-base shadow-lg transition-shadow focus-visible:shadow-xl"
 							aria-label="Pesquisar na central de ajuda"
 						/>
 					</form>
+
+					{categorias.length > 0 && (
+						<div
+							role="group"
+							className="mt-5 flex flex-wrap items-center justify-center gap-2"
+							aria-label="Filtrar por categoria"
+						>
+							<button
+								type="button"
+								onClick={() => setCategoriaSelecionada(null)}
+								className={cn(
+									"cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
+									categoriaSelecionada === null
+										? "border-primary bg-primary text-primary-foreground"
+										: "bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground",
+								)}
+							>
+								Todas
+							</button>
+							{categorias.map((categoria) => {
+								const ativa = categoriaSelecionada === categoria;
+								return (
+									<button
+										key={categoria}
+										type="button"
+										onClick={() =>
+											setCategoriaSelecionada(ativa ? null : categoria)
+										}
+										className={cn(
+											"cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
+											ativa
+												? "border-primary bg-primary text-primary-foreground"
+												: "bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground",
+										)}
+									>
+										{categoria}
+									</button>
+								);
+							})}
+						</div>
+					)}
 				</div>
 			</section>
 
@@ -154,7 +238,7 @@ export function AjudaHomeContent() {
 					</p>
 				) : filtrados.length === 0 ? (
 					<p className="text-muted-foreground">
-						{searchQuery.trim()
+						{temFiltroAtivo
 							? "Nenhum artigo encontrado para essa busca."
 							: "Nenhum artigo publicado ainda."}
 					</p>
@@ -167,7 +251,7 @@ export function AjudaHomeContent() {
 				)}
 			</section>
 
-			{populares.length > 0 && !searchQuery.trim() && (
+			{populares.length > 0 && !temFiltroAtivo && (
 				<section className="bg-muted/30 py-12">
 					<div className="container mx-auto max-w-7xl px-4">
 						<h2 className="mb-8 text-2xl font-semibold">Artigos recentes</h2>

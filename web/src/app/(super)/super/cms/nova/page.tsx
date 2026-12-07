@@ -18,6 +18,7 @@ export default function SuperCmsNovaPage() {
 			adminService.criarAjudaPost({
 				titulo: dados.titulo,
 				subtitulo: dados.subtitulo || null,
+				categoria: dados.categoria?.trim() || null,
 				descricao: dados.descricao,
 				capa: dados.capa || null,
 				imagens: dados.imagens ?? [],
@@ -25,6 +26,7 @@ export default function SuperCmsNovaPage() {
 			}),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["admin-ajuda-posts"] });
+			queryClient.invalidateQueries({ queryKey: ["admin-ajuda-categorias"] });
 			queryClient.invalidateQueries({ queryKey: ["ajuda-posts"] });
 			toast.success("Postagem criada");
 			router.push("/super/cms");
