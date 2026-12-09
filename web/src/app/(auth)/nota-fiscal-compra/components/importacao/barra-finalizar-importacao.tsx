@@ -17,7 +17,10 @@ import {
 	type BuscarRascunhoImportacaoResponse,
 	notaFiscalService,
 } from "@/services/nota-fiscal.service";
-import { listarPendenciasCamposImportacao } from "@/util/pendencias-finalizacao-importacao-nf";
+import {
+	listarAlertasCfopImportacao,
+	listarPendenciasCamposImportacao,
+} from "@/util/pendencias-finalizacao-importacao-nf";
 import { listarItensSemPrecoVenda } from "@/util/preco-venda-importacao-nf";
 import {
 	CampoCondicaoPagamentoCompra,
@@ -48,6 +51,10 @@ export function BarraFinalizarImportacao({
 	);
 	const itensComCamposFaltando = useMemo(
 		() => listarPendenciasCamposImportacao(dados.itens),
+		[dados.itens],
+	);
+	const alertasCfop = useMemo(
+		() => listarAlertasCfopImportacao(dados.itens),
 		[dados.itens],
 	);
 	const [modalPrecoVendaAberto, setModalPrecoVendaAberto] = useState(false);
@@ -236,6 +243,13 @@ export function BarraFinalizarImportacao({
 						</Label>
 					</div>
 				</div>
+
+				{alertasCfop.length > 0 ? (
+					<p className="mb-3 text-sm text-amber-700 dark:text-amber-400">
+						Alerta: {alertasCfop.length} item(ns) com ST usando CFOP tributado.
+						Isso não impede a finalização da nota.
+					</p>
+				) : null}
 
 				{pendencias.length > 0 ? (
 					<p className="mb-4 text-sm text-destructive">

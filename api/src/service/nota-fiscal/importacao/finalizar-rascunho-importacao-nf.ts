@@ -52,6 +52,7 @@ import {
 import { calcularTotalItemXmlImportacao } from "@/util/calculo-importacao-nf.js";
 import { obterFlagsCreditoItemImportacao } from "@/util/cfop-depara-util.js";
 import {
+	isInconsistenciaCfopBloqueante,
 	mensagemInconsistenciaCfopEntrada,
 	validarCoerenciaCfopEntradaItem,
 } from "@/util/cfop-entrada-validacao.js";
@@ -203,8 +204,9 @@ async function validarItensRascunho(
 		cfop: string | null;
 		idcfop?: string | null;
 	}>,
-): Promise<string[]> {
+): Promise<{ pendencias: string[]; avisos: string[] }> {
 	const pendencias: string[] = [];
+	const avisos: string[] = [];
 
 	for (const item of itens) {
 		const dados = item.dadosimportacao;
@@ -250,9 +252,12 @@ async function validarItensRascunho(
 		});
 
 		if (inconsistenciaCfop) {
-			pendencias.push(
-				`Item ${item.contador ?? "?"} (${dados.descricaoFornecedor}): ${mensagemInconsistenciaCfopEntrada(inconsistenciaCfop)}`,
-			);
+			const mensagem = `Item ${item.contador ?? "?"} (${dados.descricaoFornecedor}): ${mensagemInconsistenciaCfopEntrada(inconsistenciaCfop)}`;
+			if (isInconsistenciaCfopBloqueante(inconsistenciaCfop)) {
+				pendencias.push(mensagem);
+			} else {
+				avisos.push(mensagem);
+			}
 		}
 
 		if (dados.statusVinculo === "novo" && !dados.idgrupo) {
@@ -268,7 +273,7 @@ async function validarItensRascunho(
 		}
 	}
 
-	return pendencias;
+	return { pendencias, avisos };
 }
 
 export async function finalizarRascunhoImportacaoNfService({
@@ -302,7 +307,8 @@ export async function finalizarRascunhoImportacaoNfService({
 		dadosimportacao: item.dadosimportacao as DadosImportacaoItem | null,
 	}));
 
-	const pendencias = await validarItensRascunho(itensComDados);
+	const { pendencias, avisos: avisosValidacao } =
+		await validarItensRascunho(itensComDados);
 
 	if (pendencias.length > 0) {
 		return httpBadRequest(pendencias.join("; "));
@@ -739,7 +745,7 @@ export async function finalizarRascunhoImportacaoNfService({
 		lotesPorItem.set(item.id, persistidos);
 	}
 
-	const avisos: string[] = [];
+	const avisos: string[] = [...avisosValidacao];
 	if (localResolvido?.criado) {
 		avisos.push(
 			"A empresa não tinha local de estoque. Foi criado o local padrão Estoque para registrar a entrada.",

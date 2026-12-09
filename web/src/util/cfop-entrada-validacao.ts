@@ -101,6 +101,12 @@ export function validarCoerenciaCfopEntradaItem(params: {
 	return null;
 }
 
+export function isInconsistenciaCfopBloqueante(
+	tipo: InconsistenciaCfopEntrada,
+): boolean {
+	return tipo !== "st_com_cfop_tributado";
+}
+
 export function mensagemInconsistenciaCfopEntrada(
 	tipo: InconsistenciaCfopEntrada,
 ): string {
@@ -110,7 +116,7 @@ export function mensagemInconsistenciaCfopEntrada(
 		case "cfop_nao_entrada":
 			return "CFOP deve ser de entrada (1/2/3)";
 		case "st_com_cfop_tributado":
-			return "Item com ST exige CFOP ST (ex. 1403)";
+			return "Alerta: item com ST usando CFOP tributado (recomendado CFOP ST, ex. 1403)";
 		case "tributado_com_cfop_st":
 			return "Item sem ST não deve usar CFOP ST";
 		default:

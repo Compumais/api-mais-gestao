@@ -1,5 +1,6 @@
 import type { NotaFiscalItemImportacao } from "@/services/nota-fiscal.service";
 import {
+	isInconsistenciaCfopBloqueante,
 	mensagemInconsistenciaCfopEntrada,
 	validarCoerenciaCfopEntradaItem,
 } from "@/util/cfop-entrada-validacao";
@@ -68,7 +69,7 @@ export function listarPendenciasCamposImportacao(
 			tributacao: dados.tributacao,
 		});
 
-		if (inconsistenciaCfop) {
+		if (inconsistenciaCfop && isInconsistenciaCfopBloqueante(inconsistenciaCfop)) {
 			campos.push("cfop");
 			mensagens.push(mensagemInconsistenciaCfopEntrada(inconsistenciaCfop));
 		}
@@ -119,9 +120,52 @@ export function itemPendenciaPreenchido(
 			codigoCfopEntrada: item.cfop,
 			tributacao: item.tributacao,
 		});
-		if (inconsistencia) {
+		if (inconsistencia && isInconsistenciaCfopBloqueante(inconsistencia)) {
 			return false;
 		}
 	}
 	return true;
+}
+
+export type ItemAlertaCfopImportacao = {
+	idItem: string;
+	contador: number | null;
+	descricao: string;
+	mensagem: string;
+};
+
+export function listarAlertasCfopImportacao(
+	itens: NotaFiscalItemImportacao[],
+): ItemAlertaCfopImportacao[] {
+	const alertas: ItemAlertaCfopImportacao[] = [];
+
+	for (const item of itens) {
+		const dados = item.dadosimportacao;
+		if (!dados) {
+			continue;
+		}
+
+		const inconsistenciaCfop = validarCoerenciaCfopEntradaItem({
+			idcfop: dados.idcfop,
+			codigoCfopEntrada: item.cfop,
+			tributacao: dados.tributacao,
+		});
+
+		if (
+			inconsistenciaCfop &&
+			!isInconsistenciaCfopBloqueante(inconsistenciaCfop)
+		) {
+			alertas.push({
+				idItem: item.id,
+				contador: item.contador,
+				descricao:
+					dados.descricaoFornecedor ||
+					item.descricao ||
+					`Item ${item.contador ?? ""}`,
+				mensagem: mensagemInconsistenciaCfopEntrada(inconsistenciaCfop),
+			});
+		}
+	}
+
+	return alertas;
 }

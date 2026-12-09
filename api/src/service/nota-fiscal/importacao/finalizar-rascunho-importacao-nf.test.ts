@@ -505,4 +505,96 @@ describe("finalizarRascunhoImportacaoNfService", () => {
 		if (!resultado.success) return;
 		expect(resultado.body?.avisos[0]).toMatch(/local de estoque/i);
 	});
+
+	it("permite finalizar nota com item ST usando CFOP tributado e devolve alerta em avisos", async () => {
+		prepararFinalizacao();
+		vi.mocked(produtosRepositories.buscarProdutoPorId).mockResolvedValue({
+			id: "produto-st",
+			idempresa: parametros.idempresa,
+			codigo: 20,
+			nome: "Produto ST",
+			tipoproduto: "00",
+			situacaotributaria: "60",
+			controlalote: 0,
+		} as never);
+		vi.mocked(notaFiscalRepositories.listarItensPorNotaFiscal).mockResolvedValue([
+			{
+				id: "item-st",
+				idnotafiscal: parametros.idRascunho,
+				contador: 1,
+				cfop: "1102",
+				total: "50.00",
+				dadosimportacao: {
+					descricaoFornecedor: "PRODUTO COM ST",
+					statusVinculo: "vinculado",
+					idproduto: "produto-st",
+					idcfop: "cfop-1102",
+					quantidadeXml: "2",
+					quantidadeEstoque: "2",
+					precounitarioXml: "25",
+					precounitarioEstoque: "25",
+					fatorConversao: "1",
+					tributacao: {
+						situacaotributaria: "60",
+						icmsst: "12.50",
+					},
+				},
+			},
+		] as never);
+
+		const resultado = await finalizarRascunhoImportacaoNfService({
+			...parametros,
+			gerarCustos: false,
+		});
+
+		expect(resultado.success).toBe(true);
+		if (!resultado.success) return;
+		expect(resultado.body?.avisos).toEqual(
+			expect.arrayContaining([
+				expect.stringMatching(/PRODUTO COM ST.*Alerta:.*CFOP tributado/i),
+			]),
+		);
+		expect(notaFiscalRepositories.finalizarRascunhoNotaFiscal).toHaveBeenCalled();
+	});
+
+	it("continua bloqueando item tributado sem ST usando CFOP ST", async () => {
+		vi.mocked(notaFiscalRepositories.listarItensPorNotaFiscal).mockResolvedValue([
+			{
+				id: "item-trib",
+				idnotafiscal: parametros.idRascunho,
+				contador: 1,
+				cfop: "1403",
+				total: "50.00",
+				dadosimportacao: {
+					descricaoFornecedor: "PRODUTO TRIBUTADO",
+					statusVinculo: "vinculado",
+					idproduto: "produto-trib",
+					idcfop: "cfop-1403",
+					quantidadeXml: "1",
+					quantidadeEstoque: "1",
+					precounitarioXml: "50",
+					precounitarioEstoque: "50",
+					fatorConversao: "1",
+					tributacao: {
+						situacaotributaria: "00",
+						icms: "9.00",
+					},
+				},
+			},
+		] as never);
+
+		const resultado = await finalizarRascunhoImportacaoNfService({
+			...parametros,
+			gerarCustos: false,
+		});
+
+		expect(resultado).toMatchObject({
+			success: false,
+			status: 400,
+			error: expect.stringMatching(/não deve usar CFOP de entrada ST/i),
+		});
+		expect(
+			notaFiscalRepositories.finalizarRascunhoNotaFiscal,
+		).not.toHaveBeenCalled();
+	});
 });

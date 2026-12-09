@@ -98,6 +98,12 @@ export function validarCoerenciaCfopEntradaItem(params: {
 	return null;
 }
 
+export function isInconsistenciaCfopBloqueante(
+	tipo: InconsistenciaCfopEntrada,
+): boolean {
+	return tipo !== "st_com_cfop_tributado";
+}
+
 export function mensagemInconsistenciaCfopEntrada(
 	tipo: InconsistenciaCfopEntrada,
 ): string {
@@ -107,7 +113,7 @@ export function mensagemInconsistenciaCfopEntrada(
 		case "cfop_nao_entrada":
 			return "CFOP selecionado não é de entrada (deve iniciar com 1, 2 ou 3)";
 		case "st_com_cfop_tributado":
-			return "Item com ICMS ST / CST ST exige CFOP de entrada da família ST (ex. 1403/2403)";
+			return "Alerta: item com ICMS ST / CST ST usando CFOP tributado (recomendado CFOP de entrada da família ST, ex. 1403/2403)";
 		case "tributado_com_cfop_st":
 			return "Item tributado sem ST não deve usar CFOP de entrada ST (ex. 1403)";
 		default:
