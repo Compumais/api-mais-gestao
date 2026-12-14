@@ -31,6 +31,7 @@ import { formatarPerfilLabel } from "@/lib/perfis";
 import { type AdminUsuario, adminService } from "@/services/admin.service";
 import { DialogEntitlementProprietario } from "../components/dialog-entitlement-proprietario";
 import { SeletorEmpresasContabilidade } from "../components/seletor-empresas-contabilidade";
+import { DialogNovoUsuarioContabilidade } from "./dialog-novo-usuario-contabilidade";
 
 const PERFIS = [
 	"usuario",
@@ -54,6 +55,8 @@ export default function SuperUsuariosPage() {
 	const [usuarioEntitlement, setUsuarioEntitlement] =
 		useState<AdminUsuario | null>(null);
 	const [novaSenha, setNovaSenha] = useState("");
+	const [cadastrandoContabilidade, setCadastrandoContabilidade] =
+		useState(false);
 
 	const { data: empresasPlataforma } = useQuery({
 		queryKey: ["admin-empresas"],
@@ -150,12 +153,17 @@ export default function SuperUsuariosPage() {
 
 	return (
 		<div className="space-y-6">
-			<div>
-				<h1 className="text-2xl font-bold">Usuários da Plataforma</h1>
-				<p className="text-muted-foreground">
-					Gerencie usuários sem exclusão — apenas inativação. No perfil
-					Contabilidade, escolha as empresas que o usuário pode acessar.
-				</p>
+			<div className="flex flex-wrap items-start justify-between gap-3">
+				<div>
+					<h1 className="text-2xl font-bold">Usuários da Plataforma</h1>
+					<p className="text-muted-foreground">
+						Gerencie usuários sem exclusão — apenas inativação. No perfil
+						Contabilidade, escolha as empresas que o usuário pode acessar.
+					</p>
+				</div>
+				<Button onClick={() => setCadastrandoContabilidade(true)}>
+					Cadastrar contabilidade
+				</Button>
 			</div>
 
 			{isLoading ? (
@@ -337,6 +345,11 @@ export default function SuperUsuariosPage() {
 					)}
 				</DialogContent>
 			</Dialog>
+
+			<DialogNovoUsuarioContabilidade
+				open={cadastrandoContabilidade}
+				onOpenChange={setCadastrandoContabilidade}
+			/>
 
 			<DialogEntitlementProprietario
 				userId={usuarioEntitlement?.id ?? null}
