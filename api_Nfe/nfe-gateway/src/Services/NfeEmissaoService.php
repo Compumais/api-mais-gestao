@@ -58,7 +58,7 @@ final class NfeEmissaoService
 		string $senha,
 		array $payloadNfe
 	): array {
-		$schema = (string) ($configJson['schemes'] ?? 'PL_010_V1.30');
+		$schema = (string) ($configJson['schemes'] ?? 'PL_010i');
 		$mk = new Make($schema);
 		$mk->setOnlyAscii(false);
 

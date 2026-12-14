@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MaisGestao\NfeGateway\Services;
 
 use NFePHP\DA\NFe\Danfce;
-use NFePHP\DA\NFe\Danfe;
+use NFePHP\DA\NFe\DanfeRtc;
 
 final class DanfeService
 {
@@ -30,7 +30,7 @@ final class DanfeService
 			$danfce->debugMode(false);
 			$pdf = $danfce->render();
 		} else {
-			$danfe = new Danfe($xmlRender);
+			$danfe = new DanfeRtc($xmlRender);
 			$danfe->debugMode(false);
 			$danfe->exibirTextoFatura = self::xmlPossuiDuplicatas($xmlRender);
 			$danfe->creditsIntegratorFooter('Mais Gestão ERP');

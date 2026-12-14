@@ -230,6 +230,29 @@ achar_nfe_gateway_compose() {
 	return 1
 }
 
+# O Make do gateway lê schemes/PL_010i. Se o clone local ainda estiver no pacote antigo, alinha ao commit registrado neste repositório.
+garantir_schema_pl_010i() {
+	local dest="$ROOT/api_Nfe/sped-nfe"
+	local xsd="$dest/schemes/PL_010i/nfe_v4.00.xsd"
+	if [[ -f "$xsd" ]]; then
+		return 0
+	fi
+	if [[ ! -d "$dest/.git" && ! -f "$dest/.git" ]]; then
+		die "api_Nfe/sped-nfe sem schemes/PL_010i/nfe_v4.00.xsd. Atualize o checkout do sped-nfe."
+	fi
+	precisa git
+	local pin=""
+	pin="$(git -C "$ROOT" rev-parse HEAD:api_Nfe/sped-nfe 2>/dev/null || true)"
+	log "Atualizando checkout sped-nfe para o schema PL_010i"
+	git -C "$dest" fetch origin
+	if [[ -n "$pin" ]]; then
+		git -C "$dest" checkout --detach "$pin"
+	else
+		git -C "$dest" checkout --detach origin/master
+	fi
+	[[ -f "$xsd" ]] || die "schemes/PL_010i/nfe_v4.00.xsd ausente depois de atualizar o sped-nfe."
+}
+
 # Rebuild da imagem: copia api_Nfe/sped-nfe + nfe-gateway e roda composer install nos dois.
 subir_nfe_gateway() {
 	if [[ "${SKIP_NFE_GATEWAY:-}" == "1" ]]; then
@@ -246,6 +269,7 @@ subir_nfe_gateway() {
 	precisa docker
 	[[ -d "$ROOT/api_Nfe/sped-nfe" ]] || die "Pasta api_Nfe/sped-nfe não encontrada (necessária no build)."
 	[[ -d "$ROOT/api_Nfe/nfe-gateway" ]] || die "Pasta api_Nfe/nfe-gateway não encontrada."
+	garantir_schema_pl_010i
 
 	log "Build + up NFe Gateway (sped-nfe + nfe-gateway) — $compose"
 	(

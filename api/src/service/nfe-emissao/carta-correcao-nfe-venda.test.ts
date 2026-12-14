@@ -39,7 +39,7 @@ describe("cartaCorrecaoNfeVendaService (CC-e tpEvento=110110)", () => {
 		mockPertenceEmpresa.mockResolvedValue(true);
 		mockCredenciais.mockResolvedValue({
 			ok: true,
-			configJson: { schemes: "PL_010_V1.30" },
+			configJson: { schemes: "PL_010i" },
 			pfxBase64: "pfx",
 			senha: "123",
 		});

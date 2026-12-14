@@ -2,8 +2,8 @@
 
 export const NFCE_CONFIG_PADRAO = {
 	versaoleiaute: "4.00",
-	/** PL_010+ (NT 2025.002) — necessário para grupo IBSCBS no XML. */
-	schema: "PL_010_V1.30",
+	/** PL_010i (NT 2025.002 v1.60) — necessário para grupo IBSCBS no XML. */
+	schema: "PL_010i",
 	verproc: "MaisGestao 1.0.0",
 } as const;
 
