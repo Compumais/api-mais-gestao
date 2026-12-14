@@ -35,6 +35,9 @@ Thumbs.db
 *.sqlite
 *.sqlite3
 
+# Compose do Postgres local. Cada máquina mantém o próprio arquivo.
+docker-compose.yml
+
 # Prisma
 prisma/migrations/
 
