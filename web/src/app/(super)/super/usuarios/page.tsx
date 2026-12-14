@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,12 +30,14 @@ import {
 import { formatarPerfilLabel } from "@/lib/perfis";
 import { type AdminUsuario, adminService } from "@/services/admin.service";
 import { DialogEntitlementProprietario } from "../components/dialog-entitlement-proprietario";
+import { SeletorEmpresasContabilidade } from "../components/seletor-empresas-contabilidade";
 
 const PERFIS = [
 	"usuario",
 	"admin",
 	"proprietario",
 	"financeiro",
+	"contabilidade",
 	"garcom",
 	"super",
 ];
@@ -47,9 +49,35 @@ function ehProprietario(usuario: AdminUsuario) {
 export default function SuperUsuariosPage() {
 	const queryClient = useQueryClient();
 	const [selecionado, setSelecionado] = useState<AdminUsuario | null>(null);
+	const [perfilLocal, setPerfilLocal] = useState("usuario");
+	const [empresasIds, setEmpresasIds] = useState<string[]>([]);
 	const [usuarioEntitlement, setUsuarioEntitlement] =
 		useState<AdminUsuario | null>(null);
 	const [novaSenha, setNovaSenha] = useState("");
+
+	const { data: empresasPlataforma } = useQuery({
+		queryKey: ["admin-empresas"],
+		queryFn: () => adminService.listarEmpresas(),
+		enabled: !!selecionado && perfilLocal === "contabilidade",
+	});
+
+	const { data: empresasVinculadas } = useQuery({
+		queryKey: ["admin-usuario-empresas", selecionado?.id],
+		queryFn: () => adminService.listarEmpresasUsuario(selecionado?.id ?? ""),
+		enabled: !!selecionado && perfilLocal === "contabilidade",
+		refetchOnWindowFocus: false,
+	});
+
+	const idsEmpresasServidor = empresasVinculadas
+		? empresasVinculadas.empresas.map((empresa) => empresa.id).join(",")
+		: null;
+
+	useEffect(() => {
+		if (idsEmpresasServidor === null) return;
+		setEmpresasIds(
+			idsEmpresasServidor ? idsEmpresasServidor.split(",") : [],
+		);
+	}, [selecionado?.id, idsEmpresasServidor]);
 
 	const { data, isLoading } = useQuery({
 		queryKey: ["admin-usuarios"],
@@ -93,6 +121,25 @@ export default function SuperUsuariosPage() {
 		},
 	});
 
+	const empresasMutation = useMutation({
+		mutationFn: ({
+			id,
+			ids,
+		}: {
+			id: string;
+			ids: string[];
+		}) => adminService.definirEmpresasUsuario(id, ids),
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: ["admin-usuario-empresas", selecionado?.id],
+			});
+			toast.success("Empresas do usuário atualizadas");
+		},
+		onError: (error: Error) => {
+			toast.error(error.message || "Erro ao salvar empresas");
+		},
+	});
+
 	const ativarMutation = useMutation({
 		mutationFn: (id: string) => adminService.ativarUsuario(id),
 		onSuccess: () => {
@@ -106,7 +153,8 @@ export default function SuperUsuariosPage() {
 			<div>
 				<h1 className="text-2xl font-bold">Usuários da Plataforma</h1>
 				<p className="text-muted-foreground">
-					Gerencie usuários sem exclusão — apenas inativação
+					Gerencie usuários sem exclusão — apenas inativação. No perfil
+					Contabilidade, escolha as empresas que o usuário pode acessar.
 				</p>
 			</div>
 
@@ -138,7 +186,12 @@ export default function SuperUsuariosPage() {
 									<Button
 										size="sm"
 										variant="outline"
-										onClick={() => setSelecionado(usuario)}
+										onClick={() => {
+											setSelecionado(usuario);
+											setPerfilLocal(usuario.perfil?.[0] ?? "usuario");
+											setEmpresasIds([]);
+											setNovaSenha("");
+										}}
 									>
 										Editar
 									</Button>
@@ -174,8 +227,15 @@ export default function SuperUsuariosPage() {
 				</Table>
 			)}
 
-			<Dialog open={!!selecionado} onOpenChange={() => setSelecionado(null)}>
-				<DialogContent>
+			<Dialog
+				open={!!selecionado}
+				onOpenChange={(aberto) => {
+					if (!aberto) setSelecionado(null);
+				}}
+			>
+				<DialogContent
+					className={perfilLocal === "contabilidade" ? "sm:max-w-lg" : undefined}
+				>
 					<DialogHeader>
 						<DialogTitle>Editar usuário</DialogTitle>
 					</DialogHeader>
@@ -210,13 +270,14 @@ export default function SuperUsuariosPage() {
 							<div className="space-y-2">
 								<Label>Perfil</Label>
 								<Select
-									defaultValue={selecionado.perfil?.[0] ?? "usuario"}
-									onValueChange={(perfil) =>
+									value={perfilLocal}
+									onValueChange={(perfil) => {
+										setPerfilLocal(perfil);
 										atualizarMutation.mutate({
 											id: selecionado.id,
 											dados: { perfil },
-										})
-									}
+										});
+									}}
 								>
 									<SelectTrigger>
 										<SelectValue />
@@ -230,6 +291,29 @@ export default function SuperUsuariosPage() {
 									</SelectContent>
 								</Select>
 							</div>
+							{perfilLocal === "contabilidade" && (
+								<div className="space-y-3">
+									<SeletorEmpresasContabilidade
+										empresas={empresasPlataforma?.empresas ?? []}
+										selecionadas={empresasIds}
+										onChange={setEmpresasIds}
+									/>
+									<Button
+										onClick={() =>
+											empresasMutation.mutate({
+												id: selecionado.id,
+												ids: empresasIds,
+											})
+										}
+										disabled={
+											empresasMutation.isPending ||
+											atualizarMutation.isPending
+										}
+									>
+										Salvar empresas
+									</Button>
+								</div>
+							)}
 							<div className="space-y-2">
 								<Label>Nova senha</Label>
 								<Input

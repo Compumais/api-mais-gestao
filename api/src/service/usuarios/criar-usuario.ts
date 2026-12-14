@@ -11,12 +11,14 @@ import {
 	listarUsuariosPorEmpresa,
 } from "@/repositories/usuarios-repositories.js";
 import {
+	httpBadRequest,
 	httpCriacao,
 	httpErroInterno,
 	httpProibido,
 	httpRecursoExistente,
 } from "@/util/http-util.js";
 import {
+	perfilEhContabilidade,
 	perfisPersistidosIguais,
 	toPerfilArray,
 } from "@/util/usuario-perfil.js";
@@ -126,6 +128,12 @@ export async function criarUsuarioService({
 
 	let novoUsuarioId: string | null = null;
 	const perfilArray = toPerfilArray(perfil);
+	if (perfilEhContabilidade(perfilArray)) {
+		return httpBadRequest(
+			"O perfil contabilidade só pode ser definido pelo super usuário",
+			{ code: "PERFIL_RESERVADO" },
+		);
+	}
 
 	try {
 		const resultado = await auth.api.signUpEmail({

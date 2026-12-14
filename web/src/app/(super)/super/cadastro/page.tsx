@@ -19,8 +19,15 @@ import { maskCep } from "@/lib/masks";
 import { formatarPerfilLabel } from "@/lib/perfis";
 import { adminService } from "@/services/admin.service";
 import { localidadesService } from "@/services/localidades.service";
+import { SeletorEmpresasContabilidade } from "../components/seletor-empresas-contabilidade";
 
-const PERFIS = ["usuario", "admin", "proprietario", "garcom"];
+const PERFIS = [
+	"usuario",
+	"admin",
+	"proprietario",
+	"contabilidade",
+	"garcom",
+];
 
 const empresaFormInicial = {
 	nome: "",
@@ -52,6 +59,7 @@ export default function SuperCadastroPage() {
 		password: "",
 		perfil: "usuario",
 		idempresa: "",
+		empresasIds: [] as string[],
 	});
 
 	const [empresaForm, setEmpresaForm] = useState(empresaFormInicial);
@@ -106,10 +114,16 @@ export default function SuperCadastroPage() {
 	const criarUsuarioMutation = useMutation({
 		mutationFn: () =>
 			adminService.criarUsuario({
-				...usuarioForm,
-				empresasIds: usuarioForm.idempresa
-					? [usuarioForm.idempresa]
-					: undefined,
+				nome: usuarioForm.nome,
+				email: usuarioForm.email,
+				password: usuarioForm.password,
+				perfil: usuarioForm.perfil,
+				empresasIds:
+					usuarioForm.perfil === "contabilidade"
+						? usuarioForm.empresasIds
+						: usuarioForm.idempresa
+							? [usuarioForm.idempresa]
+							: undefined,
 			}),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["admin-usuarios"] });
@@ -120,6 +134,7 @@ export default function SuperCadastroPage() {
 				password: "",
 				perfil: "usuario",
 				idempresa: "",
+				empresasIds: [],
 			});
 		},
 	});
@@ -188,7 +203,13 @@ export default function SuperCadastroPage() {
 							<Select
 								value={usuarioForm.perfil}
 								onValueChange={(perfil) =>
-									setUsuarioForm((s) => ({ ...s, perfil }))
+									setUsuarioForm((s) => ({
+										...s,
+										perfil,
+										idempresa: perfil === "contabilidade" ? "" : s.idempresa,
+										empresasIds:
+											perfil === "contabilidade" ? s.empresasIds : [],
+									}))
 								}
 							>
 								<SelectTrigger>
@@ -203,30 +224,40 @@ export default function SuperCadastroPage() {
 								</SelectContent>
 							</Select>
 						</div>
-						<div className="space-y-2">
-							<Label>Empresa (opcional)</Label>
-							<Select
-								value={usuarioForm.idempresa || "none"}
-								onValueChange={(idempresa) =>
-									setUsuarioForm((s) => ({
-										...s,
-										idempresa: idempresa === "none" ? "" : idempresa,
-									}))
+						{usuarioForm.perfil === "contabilidade" ? (
+							<SeletorEmpresasContabilidade
+								empresas={empresasData?.empresas ?? []}
+								selecionadas={usuarioForm.empresasIds}
+								onChange={(empresasIds) =>
+									setUsuarioForm((s) => ({ ...s, empresasIds }))
 								}
-							>
-								<SelectTrigger>
-									<SelectValue placeholder="Sem associação" />
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="none">Sem associação</SelectItem>
-									{empresasData?.empresas.map((empresa) => (
-										<SelectItem key={empresa.id} value={empresa.id}>
-											{empresa.nome}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
+							/>
+						) : (
+							<div className="space-y-2">
+								<Label>Empresa (opcional)</Label>
+								<Select
+									value={usuarioForm.idempresa || "none"}
+									onValueChange={(idempresa) =>
+										setUsuarioForm((s) => ({
+											...s,
+											idempresa: idempresa === "none" ? "" : idempresa,
+										}))
+									}
+								>
+									<SelectTrigger>
+										<SelectValue placeholder="Sem associação" />
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem value="none">Sem associação</SelectItem>
+										{empresasData?.empresas.map((empresa) => (
+											<SelectItem key={empresa.id} value={empresa.id}>
+												{empresa.nome}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</div>
+						)}
 						<Button onClick={() => criarUsuarioMutation.mutate()}>
 							Cadastrar usuário
 						</Button>

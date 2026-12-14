@@ -64,7 +64,7 @@ describe("atualizarPlanoContasService", () => {
 		}
 		expect(verificarPermissao).toHaveBeenCalledWith(
 			["proprietario"],
-			["proprietario", "financeiro"],
+			["proprietario", "financeiro", "contabilidade"],
 		);
 		expect(planoContasRepository.buscarPlanoContasPorId).toHaveBeenCalledTimes(
 			1,
@@ -172,7 +172,7 @@ describe("atualizarPlanoContasService", () => {
 		expect(resultado.success).toBe(true);
 		expect(verificarPermissao).toHaveBeenCalledWith(
 			["financeiro"],
-			["proprietario", "financeiro"],
+			["proprietario", "financeiro", "contabilidade"],
 		);
 	});
 });

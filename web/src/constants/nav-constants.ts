@@ -34,11 +34,17 @@ export type NavSubItem = {
 	acesso?: AcessoNavegacao;
 };
 
-const PERFIS_GESTAO = ["proprietario", "admin", "financeiro"] as const;
+const PERFIS_GESTAO = [
+	"proprietario",
+	"admin",
+	"financeiro",
+	"contabilidade",
+] as const;
 const PERFIS_OPERACAO = [
 	"proprietario",
 	"admin",
 	"financeiro",
+	"contabilidade",
 	"usuario",
 ] as const;
 const PERFIS_ADMIN = ["proprietario", "admin"] as const;

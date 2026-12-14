@@ -5,7 +5,10 @@ import { useEffect } from "react";
 import { LoginForm } from "@/components/login-form";
 import { useAuth } from "@/hooks/use-auth";
 import { useEmpresasUsuario } from "@/hooks/use-empresas-usuario";
-import { resolveRedirectForUser } from "@/lib/perfis";
+import {
+	resolveRedirectForUser,
+	rotaQuandoUsuarioSemEmpresa,
+} from "@/lib/perfis";
 
 export function LoginPageClient() {
 	const router = useRouter();
@@ -24,7 +27,7 @@ export function LoginPageClient() {
 
 		const destino =
 			(empresas?.length ?? 0) === 0
-				? "/empresas/nova"
+				? rotaQuandoUsuarioSemEmpresa(user)
 				: resolveRedirectForUser(user, redirectTo);
 		router.push(destino);
 	}, [

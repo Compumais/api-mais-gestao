@@ -17,7 +17,7 @@ export async function nfseEmissaoRotas(app: FastifyInstance) {
 	app.addHook("onRequest", requireModulo(MODULOS_SAAS.NFSE));
 	app.addHook(
 		"onRequest",
-		requirePerfil("proprietario", "admin", "financeiro"),
+		requirePerfil("proprietario", "admin", "financeiro", "contabilidade"),
 	);
 
 	app.post("/nfse/emissao", { handler: emitirNfse });

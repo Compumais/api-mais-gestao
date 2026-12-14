@@ -12,6 +12,7 @@ import {
 	type FormatoArquivoImportacao,
 	validarArquivoImportacaoPlanoContas,
 } from "@/util/plano-contas-importacao.js";
+import { PERFIS_ESCRITA_PLANO_CONTAS } from "@/util/usuario-perfil.js";
 import { verificarPermissao } from "@/util/verificar-permissao.js";
 import { validarExtensaoArquivo } from "./preview-importacao-plano-contas.js";
 
@@ -40,8 +41,7 @@ export async function importarPlanoContasService({
 	HttpResponse<ImportarPlanoContasResposta>
 > {
 	const temPermissao = verificarPermissao(roles, [
-		"proprietario",
-		"financeiro",
+		...PERFIS_ESCRITA_PLANO_CONTAS,
 	]);
 
 	if (!temPermissao) {

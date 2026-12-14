@@ -3,6 +3,7 @@ import * as usuariosRepositories from "@/repositories/usuarios-repositories.js";
 import {
 	alterarSenhaUsuarioAdminService,
 	atualizarUsuarioAdminService,
+	definirEmpresasUsuarioContabilidadeService,
 } from "./gerenciar-usuarios.js";
 
 vi.mock("@/lib/auth.js", () => ({
@@ -61,6 +62,76 @@ describe("atualizarUsuarioAdminService", () => {
 
 		expect(resultado.success).toBe(false);
 		expect(resultado.status).toBe(500);
+	});
+});
+
+describe("definirEmpresasUsuarioContabilidadeService", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+	});
+
+	it("retorna 404 quando o usuário não existe", async () => {
+		vi.mocked(usuariosRepositories.buscarUsuarioPorId).mockResolvedValue(
+			null as never,
+		);
+
+		const resultado = await definirEmpresasUsuarioContabilidadeService({
+			idusuario: "ausente",
+			empresasIds: [],
+		});
+
+		expect(resultado.success).toBe(false);
+		expect(resultado.status).toBe(404);
+	});
+
+	it("recusa vínculo quando o perfil não é contabilidade", async () => {
+		vi.mocked(usuariosRepositories.buscarUsuarioPorId).mockResolvedValue({
+			id: "user-1",
+			perfil: ["financeiro"],
+		} as never);
+
+		const resultado = await definirEmpresasUsuarioContabilidadeService({
+			idusuario: "user-1",
+			empresasIds: ["11111111-1111-4111-8111-111111111111"],
+		});
+
+		expect(resultado.success).toBe(false);
+		expect(resultado.status).toBe(400);
+		expect(
+			usuariosRepositories.substituirEmpresasVinculadasUsuario,
+		).not.toHaveBeenCalled();
+	});
+
+	it("substitui as empresas do perfil contabilidade", async () => {
+		vi.mocked(usuariosRepositories.buscarUsuarioPorId).mockResolvedValue({
+			id: "user-1",
+			perfil: ["contabilidade"],
+		} as never);
+		vi.mocked(
+			usuariosRepositories.substituirEmpresasVinculadasUsuario,
+		).mockResolvedValue("ok");
+		vi.mocked(
+			usuariosRepositories.listarEmpresasVinculadasUsuario,
+		).mockResolvedValue([
+			{
+				id: "11111111-1111-4111-8111-111111111111",
+				nome: "Cliente A",
+				cnpj: "00000000000191",
+				ativo: true,
+			},
+		]);
+
+		const resultado = await definirEmpresasUsuarioContabilidadeService({
+			idusuario: "user-1",
+			empresasIds: ["11111111-1111-4111-8111-111111111111"],
+		});
+
+		expect(resultado.success).toBe(true);
+		expect(
+			usuariosRepositories.substituirEmpresasVinculadasUsuario,
+		).toHaveBeenCalledWith("user-1", [
+			"11111111-1111-4111-8111-111111111111",
+		]);
 	});
 });
 

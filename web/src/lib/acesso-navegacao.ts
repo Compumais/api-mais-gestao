@@ -43,6 +43,7 @@ export const PERFIS_MENU_COMPLETO = [
 	"proprietario",
 	"admin",
 	"financeiro",
+	"contabilidade",
 ] as const;
 
 /** Perfis com menu reduzido (Dashboard + Clientes + subset). */

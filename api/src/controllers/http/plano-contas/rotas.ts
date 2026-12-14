@@ -19,7 +19,7 @@ export function planoContasRotas(app: FastifyInstance) {
 	app.addHook("onRequest", verifyJwt);
 	app.addHook(
 		"onRequest",
-		requirePerfil("proprietario", "admin", "financeiro"),
+		requirePerfil("proprietario", "admin", "financeiro", "contabilidade"),
 	);
 
 	app.post("/plano-contas", {

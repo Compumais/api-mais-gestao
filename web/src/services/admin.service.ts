@@ -283,6 +283,30 @@ export const adminService = {
 		return data;
 	},
 
+	async listarEmpresasUsuario(id: string) {
+		const { data } = await api.get<{
+			empresas: Array<{
+				id: string;
+				nome: string;
+				cnpj: string;
+				ativo: boolean;
+			}>;
+		}>(`/admin/usuarios/${id}/empresas`);
+		return data;
+	},
+
+	async definirEmpresasUsuario(id: string, empresasIds: string[]) {
+		const { data } = await api.put<{
+			empresas: Array<{
+				id: string;
+				nome: string;
+				cnpj: string;
+				ativo: boolean;
+			}>;
+		}>(`/admin/usuarios/${id}/empresas`, { empresasIds });
+		return data;
+	},
+
 	async listarEmpresas() {
 		const { data } = await api.get<{ empresas: AdminEmpresa[] }>(
 			"/admin/empresas",

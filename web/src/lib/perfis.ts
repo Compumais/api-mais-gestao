@@ -1,5 +1,7 @@
 export const PERFIL_SUPER = "super";
 export const PERFIL_GARCOM = "garcom";
+export const PERFIL_CONTABILIDADE = "contabilidade";
+export const ROTA_SEM_EMPRESAS_CONTABILIDADE = "/sem-empresas";
 
 export const SUPER_HOME_ROUTE = "/super/dashboard";
 export const GARCOM_HOME_ROUTE = "/garcom";
@@ -28,6 +30,7 @@ const PERFIS_LABEL: Record<string, string> = {
 	admin: "Administrador",
 	proprietario: "Proprietário",
 	financeiro: "Financeiro",
+	contabilidade: "Contabilidade",
 	garcom: "Garçom",
 	super: "Super Admin",
 };
@@ -56,6 +59,18 @@ export function isGarcom(
 	user: { perfil?: string | string[] } | null | undefined,
 ): boolean {
 	return hasPerfil(user?.perfil, PERFIL_GARCOM);
+}
+
+export function isContabilidade(
+	user: { perfil?: string | string[] } | null | undefined,
+): boolean {
+	return hasPerfil(user?.perfil, PERFIL_CONTABILIDADE);
+}
+
+export function rotaQuandoUsuarioSemEmpresa(
+	user: { perfil?: string | string[] } | null | undefined,
+): string {
+	return isContabilidade(user) ? ROTA_SEM_EMPRESAS_CONTABILIDADE : "/empresas/nova";
 }
 
 export function formatarPerfilLabel(

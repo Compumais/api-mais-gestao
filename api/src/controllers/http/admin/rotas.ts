@@ -40,7 +40,9 @@ import {
 	ativarUsuarioAdminService,
 	atualizarUsuarioAdminService,
 	criarUsuarioAdminService,
+	definirEmpresasUsuarioContabilidadeService,
 	inativarUsuarioAdminService,
+	listarEmpresasUsuarioAdminService,
 } from "@/service/admin/gerenciar-usuarios.js";
 import { limparBaseEmpresaService } from "@/service/admin/limpar-base-empresa.js";
 import { listarUsuariosAdminService } from "@/service/admin/listar-usuarios.js";
@@ -240,6 +242,31 @@ export async function adminRotas(app: FastifyInstance) {
 		return enviarResultado(
 			reply,
 			await ativarUsuarioAdminService({ id: params.id }),
+		);
+	});
+
+	app.get("/admin/usuarios/:id/empresas", async (request, reply) => {
+		const params = z.object({ id: z.string().min(1) }).parse(request.params);
+		return enviarResultado(
+			reply,
+			await listarEmpresasUsuarioAdminService(params.id),
+		);
+	});
+
+	app.put("/admin/usuarios/:id/empresas", async (request, reply) => {
+		const params = z.object({ id: z.string().min(1) }).parse(request.params);
+		const body = z
+			.object({
+				empresasIds: z.array(z.string().uuid()),
+			})
+			.parse(request.body);
+
+		return enviarResultado(
+			reply,
+			await definirEmpresasUsuarioContabilidadeService({
+				idusuario: params.id,
+				empresasIds: body.empresasIds,
+			}),
 		);
 	});
 

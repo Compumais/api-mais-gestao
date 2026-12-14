@@ -1,5 +1,6 @@
 import {
 	and,
+	asc,
 	desc,
 	eq,
 	ilike,
@@ -301,7 +302,10 @@ export async function listarUsuariosPorEmpresa({
 
 	// Construir condições WHERE usando IN
 	const idsArray = Array.from(idsUsuarios);
-	const whereConditions = [inArray(schema.usuarios.id, idsArray)];
+	const whereConditions = [
+		inArray(schema.usuarios.id, idsArray),
+		sql`NOT (${schema.usuarios.perfil}::jsonb @> '["contabilidade"]'::jsonb)`,
+	];
 
 	if (nome) {
 		whereConditions.push(ilike(schema.usuarios.nome, `%${nome}%`));
@@ -469,4 +473,82 @@ export async function atualizarPlanoUsuario(
 		.returning();
 
 	return usuario || null;
+}
+
+export type EmpresaVinculadaUsuario = {
+	id: string;
+	nome: string;
+	cnpj: string;
+	ativo: boolean;
+};
+
+export async function listarEmpresasVinculadasUsuario(
+	idusuario: string,
+): Promise<EmpresaVinculadaUsuario[]> {
+	return db
+		.select({
+			id: schema.empresa.id,
+			nome: schema.empresa.nome,
+			cnpj: schema.empresa.cnpj,
+			ativo: schema.empresa.ativo,
+		})
+		.from(schema.usuarioEmpresa)
+		.innerJoin(
+			schema.empresa,
+			eq(schema.empresa.id, schema.usuarioEmpresa.idempresa),
+		)
+		.where(eq(schema.usuarioEmpresa.idusuario, idusuario))
+		.orderBy(asc(schema.empresa.nome));
+}
+
+export async function substituirEmpresasVinculadasUsuario(
+	idusuario: string,
+	empresasIds: string[],
+): Promise<"ok" | "empresa_invalida"> {
+	const ids = [...new Set(empresasIds)];
+
+	return executarComControleAcessoPrivilegiado(async (tx) => {
+		if (ids.length > 0) {
+			const encontradas = await tx
+				.select({ id: schema.empresa.id })
+				.from(schema.empresa)
+				.where(inArray(schema.empresa.id, ids));
+
+			if (encontradas.length !== ids.length) {
+				return "empresa_invalida";
+			}
+		}
+
+		const atuais = await tx
+			.select({
+				id: schema.usuarioEmpresa.id,
+				idempresa: schema.usuarioEmpresa.idempresa,
+			})
+			.from(schema.usuarioEmpresa)
+			.where(eq(schema.usuarioEmpresa.idusuario, idusuario));
+
+		const desejados = new Set(ids);
+		const atuaisIds = new Set(atuais.map((item) => item.idempresa));
+
+		for (const atual of atuais) {
+			if (desejados.has(atual.idempresa)) continue;
+			await tx
+				.delete(schema.usuarioEmpresa)
+				.where(eq(schema.usuarioEmpresa.id, atual.id));
+		}
+
+		const agora = new Date().toISOString();
+		for (const idempresa of ids) {
+			if (atuaisIds.has(idempresa)) continue;
+			await tx.insert(schema.usuarioEmpresa).values({
+				id: crypto.randomUUID(),
+				idusuario,
+				idempresa,
+				criadoem: agora,
+				atualizadoem: agora,
+			});
+		}
+
+		return "ok";
+	});
 }

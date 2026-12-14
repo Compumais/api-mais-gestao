@@ -11,6 +11,7 @@ import {
 	httpProibido,
 	httpSemConteudo,
 } from "@/util/http-util.js";
+import { PERFIS_ESCRITA_PLANO_CONTAS } from "@/util/usuario-perfil.js";
 import { verificarPermissao } from "@/util/verificar-permissao.js";
 
 type ExcluirPlanoContasParametros = {
@@ -25,8 +26,7 @@ export async function excluirPlanoContasService({
 	roles,
 }: ExcluirPlanoContasParametros): Promise<HttpResponse<PlanoContas | null>> {
 	const temPermissao = verificarPermissao(roles, [
-		"proprietario",
-		"financeiro",
+		...PERFIS_ESCRITA_PLANO_CONTAS,
 	]);
 
 	if (!temPermissao) {

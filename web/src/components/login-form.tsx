@@ -33,7 +33,10 @@ import {
 	extractSessionTokenFromLoginResponse,
 	setSessionToken,
 } from "@/lib/auth-token";
-import { resolveRedirectForUser } from "@/lib/perfis";
+import {
+	resolveRedirectForUser,
+	rotaQuandoUsuarioSemEmpresa,
+} from "@/lib/perfis";
 import { cn } from "@/lib/utils";
 import {
 	EMPRESA_FORCAR_PRIMEIRA_KEY,
@@ -201,7 +204,7 @@ export function LoginForm({
 				: null;
 			const destino =
 				empresasCarregadasComSucesso && empresasCount === 0
-					? "/empresas/nova"
+					? rotaQuandoUsuarioSemEmpresa(perfilUsuario)
 					: resolveRedirectForUser(perfilUsuario, redirectTo);
 			router.push(destino);
 		},

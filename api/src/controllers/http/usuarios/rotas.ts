@@ -13,7 +13,13 @@ export async function usuariosRotas(app: FastifyInstance) {
 
 	app.get("/usuarios", {
 		onRequest: [
-			requirePerfil("proprietario", "admin", "financeiro", "usuario"),
+			requirePerfil(
+				"proprietario",
+				"admin",
+				"financeiro",
+				"contabilidade",
+				"usuario",
+			),
 		],
 		handler: listarUsuarios,
 	});
