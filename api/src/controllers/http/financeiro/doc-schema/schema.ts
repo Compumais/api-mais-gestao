@@ -411,6 +411,14 @@ export const listarFinanceirosSchema: FastifySchema = {
 						totalPages: { type: "number" },
 					},
 				},
+				totais: {
+					type: "object",
+					description: "Somas da listagem filtrada, sem recorte de página",
+					properties: {
+						valor: { type: "number" },
+						saldo: { type: "number" },
+					},
+				},
 			},
 		},
 		400: {

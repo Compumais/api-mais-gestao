@@ -65,7 +65,13 @@ type ListarFinanceirosResposta = {
 		total: number;
 		totalPages: number;
 	};
+	totais: {
+		valor: number;
+		saldo: number;
+	};
 };
+
+const totaisZerados = { valor: 0, saldo: 0 };
 
 export async function listarFinanceirosService({
 	idusuario,
@@ -117,6 +123,7 @@ export async function listarFinanceirosService({
 				total: 0,
 				totalPages: 0,
 			},
+			totais: totaisZerados,
 		});
 	}
 
@@ -132,6 +139,7 @@ export async function listarFinanceirosService({
 					total: 0,
 					totalPages: 0,
 				},
+				totais: totaisZerados,
 			});
 		}
 		empresasParaBuscar = [idempresa];
@@ -139,7 +147,12 @@ export async function listarFinanceirosService({
 		empresasParaBuscar = idempresas;
 	}
 
-	const { financeiros, total } = await listarFinanceiro({
+	const {
+		financeiros,
+		total,
+		somaValor = 0,
+		somaSaldo = 0,
+	} = await listarFinanceiro({
 		idempresas: empresasParaBuscar,
 		saldo,
 		q,
@@ -185,6 +198,10 @@ export async function listarFinanceirosService({
 			limit,
 			total,
 			totalPages,
+		},
+		totais: {
+			valor: Number(somaValor) || 0,
+			saldo: Number(somaSaldo) || 0,
 		},
 	});
 }

@@ -96,6 +96,7 @@ import {
 	podeDarBaixa,
 	visibilidadePadraoColunasFinanceiro,
 } from "../components/financeiro-lista-colunas";
+import { FinanceiroListaTotais } from "../components/financeiro-lista-totais";
 import { PageContainer } from "../components/page-container";
 
 const QUERY_KEY_CONTAS_RECEBER = ["financeiro", "contas-receber"] as const;
@@ -774,6 +775,14 @@ export default function ContasAReceberPage() {
 									)}
 								</TableBody>
 							</Table>
+							<FinanceiroListaTotais
+								variante="receber"
+								totalRegistros={data?.paginacao.total ?? 0}
+								idsSelecionados={idsSelecionados}
+								registrosPagina={data?.data ?? []}
+								somaValor={data?.totais?.valor ?? 0}
+								somaSaldo={data?.totais?.saldo ?? 0}
+							/>
 							{data && data.paginacao.total > 0 && (
 								<div className="flex flex-col gap-4 border-t px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
 									<div className="flex items-center gap-2">
