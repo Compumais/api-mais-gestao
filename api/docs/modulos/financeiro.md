@@ -50,10 +50,10 @@ Nenhuma env específica deste módulo no código lido. Jobs que leem financeiro:
 ## Invariantes
 
 - Registros carregam `idempresa`. Services checam `verificarUsuarioPertenceEmpresa` antes de gravar.
-- Baixa de título **somente** via `POST /financeiro-lancamentos` (não via `PUT /financeiro` de status). Quitação total grava `status = P`; parcial mantém `A` com `saldo` reduzido. Estorno: `POST /financeiro-lancamentos/:id/estornar`.
+- Baixa de título **somente** via `POST /financeiro-lancamentos` (não via `PUT /financeiro` de status). Quitação total grava `status = P`; parcial mantém `A` com `saldo` reduzido. Estorno: `POST /financeiro-lancamentos/:id/estornar`. Excluir uma movimentação vinculada também estorna a baixa inteira. A prévia `GET /conta-corrente-lancamentos/:id/contexto-exclusao` informa título, valor a reabrir, movimentos e uma versão para confirmação no `DELETE`.
 - Conciliação Cielo **não** baixa automaticamente no import; só após confirmação explícita do usuário.
 - Título legado `status = P` com `saldo ≈ valor` e `valorpagorecebido` vazio = pago sem rastreio (atalho antigo); não reprocessar automaticamente.
-- Lançamento financeiro referencia título (`financeiro`) e movimenta conta corrente (crédito em receber, débito em pagar). Apagar o CRUD de lançamento sem o título deixa baixa órfã.
+- Lançamento financeiro referencia título (`financeiro`) e movimenta conta corrente (crédito em receber, débito em pagar). Apagar o CRUD de lançamento sem o título deixa baixa órfã. Estornos validam empresa, bloqueiam título e contas, preservam originais e identificam cada contrapartida por `idlancamentoestornado`. Evento com múltiplas baixas retorna conflito. Auditoria e efeitos são gravados juntos.
 - Origem do título: contrato de serviço `tipoorigem = 5`; locação de equipamento `tipoorigem = 6`, criada no fechamento da locação.
 - Condição de pagamento é usada para parcelar contas a receber da nota (`src/service/nota-fiscal/gerar-contas-receber-nf.ts`).
 - Tipos de documento padrão não devem ser removidos da população inicial: a geração de financeiro da nota procura esses tipos.

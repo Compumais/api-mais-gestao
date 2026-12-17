@@ -12,6 +12,7 @@ import {
 	criarContaCorrenteCaixaPadrao,
 	verificarContaCorrentePertenceEmpresa,
 } from "@/repositories/conta-corrente-repositories.js";
+import { bloquearTituloFinanceiro } from "@/repositories/estorno-movimentacao-repositories.js";
 import { buscarFinanceiroPorId } from "@/repositories/financeiro-repositories.js";
 import { inserirLancamentoCaixa } from "@/service/conta-corrente/inserir-lancamento-caixa.js";
 import {
@@ -43,6 +44,7 @@ interface CriarFinanceiroLancamentoParametros {
 	idusuario?: string | undefined;
 }
 
+class SaldoAlteradoDuranteBaixa extends Error {}
 const TOLERANCIA_MONETARIA = 0.009;
 
 function arredondarDinheiro(valor: number): number {
@@ -280,17 +282,29 @@ export async function criarFinanceiroLancamentoService({
 		});
 	}
 
-	const saldoNovo = arredondarDinheiro(
-		Math.max(0, saldoAtual - valorAbatimento),
-	);
-	const statusNovo = saldoNovo > TOLERANCIA_MONETARIA ? "A" : "P";
-	const valorPagoAnterior = parseValorMonetario(financeiro.valorpagorecebido);
 	const tipoMovimentoCc: "C" | "D" = financeiro.tipo === "P" ? "D" : "C";
 	const dataHoraMovimento =
 		dataInformadaBaixa ?? dataInformadaPagamento ?? dataBaixa;
 
 	try {
 		const financeiroLancamento = await db.transaction(async (tx) => {
+			const atual = await bloquearTituloFinanceiro(tx, financeiro.id);
+			if (
+				!atual ||
+				atual.idempresa !== financeiro.idempresa ||
+				atual.tipo !== financeiro.tipo ||
+				atual.status !== "A" ||
+				Number(atual.saldo) + TOLERANCIA_MONETARIA < valorAbatimento
+			)
+				throw new SaldoAlteradoDuranteBaixa(
+					"O título foi alterado. Atualize os dados antes de registrar a baixa.",
+				);
+			const saldoNovo = arredondarDinheiro(
+				Math.max(0, Number(atual.saldo ?? 0) - valorAbatimento),
+			);
+			const statusNovo = saldoNovo > TOLERANCIA_MONETARIA ? "A" : "P";
+			const valorPagoAnterior = parseValorMonetario(atual.valorpagorecebido);
+
 			const [lancamentoCriado] = await tx
 				.insert(schema.financeirolancamento)
 				.values({
@@ -324,7 +338,9 @@ export async function criarFinanceiroLancamentoService({
 				})
 				.where(eq(schema.financeiro.id, financeiro.id));
 
-			for (const movimento of movimentos) {
+			for (const movimento of [...movimentos].sort((a, b) =>
+				a.idcontacorrente.localeCompare(b.idcontacorrente),
+			)) {
 				await inserirLancamentoCaixa(tx, {
 					idcontacorrente: movimento.idcontacorrente,
 					idusuario,
@@ -343,6 +359,8 @@ export async function criarFinanceiroLancamentoService({
 
 		return httpCriacao<FinanceiroLancamento>(financeiroLancamento);
 	} catch (error) {
+		if (error instanceof SaldoAlteradoDuranteBaixa)
+			return httpBadRequest(error.message);
 		console.error("Erro ao criar baixa financeira:", error);
 		return httpErroInterno();
 	}

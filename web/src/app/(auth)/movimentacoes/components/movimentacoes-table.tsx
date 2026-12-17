@@ -16,6 +16,14 @@ import {
 } from "@tanstack/react-table";
 import { useCallback, useId, useMemo, useState } from "react";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
+import {
+	AlertDialog,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -44,6 +52,7 @@ import {
 } from "@/components/ui/table";
 import {
 	useContaCorrenteLancamentos,
+	useContextoExclusaoMovimentacao,
 	useDeletarContaCorrenteLancamento,
 } from "@/hooks/use-conta-corrente-lancamento";
 import {
@@ -51,7 +60,10 @@ import {
 	useColunasTabelaPersistidas,
 } from "@/hooks/use-preferencias-ui-usuario";
 import { extrairPeriodoFiltro, serializarPeriodoFiltro } from "@/lib/date";
-import type { ContaCorrenteLancamento } from "@/services/conta-corrente-lancamento.service";
+import type {
+	ContaCorrenteLancamento,
+	ContextoExclusaoMovimentacao,
+} from "@/services/conta-corrente-lancamento.service";
 import {
 	COLUNA_PARA_CAMPO_FILTRO_MOVIMENTACAO,
 	type ConfigFiltroColunaMovimentacao,
@@ -260,21 +272,30 @@ export function MovimentacoesTable({
 		ordem: ordem ?? undefined,
 	});
 
-	const { mutate: deletarLancamento } = useDeletarContaCorrenteLancamento();
+	const exclusao = useDeletarContaCorrenteLancamento();
+	const consultaExclusao = useContextoExclusaoMovimentacao();
+	const [confirmacao, setConfirmacao] = useState<{
+		id: string;
+		contexto: ContextoExclusaoMovimentacao;
+	} | null>(null);
 
+	const { mutateAsync: consultarContexto, isPending: consultando } =
+		consultaExclusao;
 	const handleDelete = useCallback(
-		(id: string) => {
-			if (
-				confirm(
-					"Tem certeza que deseja excluir esta movimentação? Esta ação não pode ser desfeita.",
-				)
-			) {
-				deletarLancamento(id);
-			}
+		async (id: string) => {
+			if (consultando) return;
+			try {
+				const contexto = await consultarContexto(id);
+				setConfirmacao({ id, contexto });
+			} catch {}
 		},
-		[deletarLancamento],
+		[consultarContexto, consultando],
 	);
-
+	const formatarDinheiro = (valor: string | null) =>
+		new Intl.NumberFormat("pt-BR", {
+			style: "currency",
+			currency: "BRL",
+		}).format(Number(valor ?? 0));
 	const columns = useMemo(
 		() =>
 			criarColunasMovimentacoes({
@@ -305,6 +326,7 @@ export function MovimentacoesTable({
 								<DropdownMenuSeparator />
 								<DropdownMenuItem
 									variant="destructive"
+									disabled={consultando || exclusao.isPending}
 									onClick={() => handleDelete(lancamento.id)}
 								>
 									<IconTrash className="size-4" />
@@ -324,6 +346,8 @@ export function MovimentacoesTable({
 			configFiltroPorColuna,
 			onEdit,
 			handleDelete,
+			consultando,
+			exclusao.isPending,
 		],
 	);
 
@@ -351,6 +375,96 @@ export function MovimentacoesTable({
 
 	return (
 		<div className="flex flex-col gap-4">
+			<AlertDialog
+				open={!!confirmacao}
+				onOpenChange={(aberto) => {
+					if (!aberto && !exclusao.isPending) setConfirmacao(null);
+				}}
+			>
+				<AlertDialogContent className="max-h-[85vh] overflow-y-auto">
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							{confirmacao?.contexto.operacao === "estornar"
+								? "Estornar baixa"
+								: "Excluir movimentação"}
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							{confirmacao?.contexto.operacao === "estornar"
+								? "A baixa inteira será desfeita, incluindo todas as contas abaixo. O histórico será preservado com movimentações inversas."
+								: "A movimentação será excluída e o saldo da conta será recalculado."}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					{confirmacao?.contexto.operacao === "estornar" && (
+						<div className="space-y-3 text-sm">
+							<p>
+								<strong>
+									{confirmacao.contexto.titulo.tipo === "P"
+										? "Conta a pagar"
+										: "Conta a receber"}
+								</strong>{" "}
+								—{" "}
+								{confirmacao.contexto.titulo.documento ||
+									confirmacao.contexto.titulo.id}
+							</p>
+							<p>
+								Valor que voltará a ficar em aberto{" "}
+								<strong>
+									{formatarDinheiro(
+										confirmacao.contexto.titulo.valorReabertura,
+									)}
+								</strong>
+							</p>
+							<ul className="space-y-2">
+								{confirmacao.contexto.movimentacoes.map((m) => (
+									<li
+										key={m.id}
+										className="flex justify-between gap-3 border-b pb-2"
+									>
+										<span>
+											{m.conta} ·{" "}
+											{["C", "E"].includes(m.tipo ?? "") ? "Entrada" : "Saída"}
+										</span>
+										<span>{formatarDinheiro(m.valor)}</span>
+									</li>
+								))}
+							</ul>
+							<p>Outras baixas do título serão preservadas.</p>
+						</div>
+					)}
+					<AlertDialogFooter>
+						<Button
+							variant="outline"
+							disabled={exclusao.isPending}
+							onClick={() => setConfirmacao(null)}
+						>
+							Cancelar
+						</Button>
+						<Button
+							variant="destructive"
+							disabled={exclusao.isPending || !confirmacao}
+							onClick={async () => {
+								if (!confirmacao || exclusao.isPending) return;
+								try {
+									await exclusao.mutateAsync({
+										id: confirmacao.id,
+										operacao: confirmacao.contexto.operacao,
+										versao: confirmacao.contexto.versao,
+									});
+									setConfirmacao(null);
+								} catch {
+									setConfirmacao(null);
+								}
+							}}
+						>
+							{exclusao.isPending
+								? "Processando…"
+								: confirmacao?.contexto.operacao === "estornar"
+									? "Estornar baixa"
+									: "Excluir movimentação"}
+						</Button>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 			<div className="rounded-lg border bg-card p-4">
 				<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(200px,1.5fr)_1fr_1fr_1fr_1fr_auto] lg:items-end">
 					<div className="space-y-1.5">
@@ -489,9 +603,7 @@ export function MovimentacoesTable({
 								<DropdownMenuCheckboxItem
 									key={column.id}
 									checked={column.getIsVisible()}
-									onCheckedChange={(value) =>
-										column.toggleVisibility(!!value)
-									}
+									onCheckedChange={(value) => column.toggleVisibility(!!value)}
 								>
 									{rotuloColuna(column)}
 								</DropdownMenuCheckboxItem>
@@ -504,111 +616,111 @@ export function MovimentacoesTable({
 				<MovimentacoesTableSkeleton />
 			) : (
 				<div className="overflow-hidden rounded-lg border bg-card">
-				<Table>
-					<TableHeader>
-						{table.getHeaderGroups().map((headerGroup) => (
-							<TableRow key={headerGroup.id}>
-								{headerGroup.headers.map((header) => (
-									<TableHead
-										key={header.id}
-										className={
-											header.id === "entrada" ||
-											header.id === "saida" ||
-											header.id === "saldoatual"
-												? "text-right"
-												: header.id === "acoes"
+					<Table>
+						<TableHeader>
+							{table.getHeaderGroups().map((headerGroup) => (
+								<TableRow key={headerGroup.id}>
+									{headerGroup.headers.map((header) => (
+										<TableHead
+											key={header.id}
+											className={
+												header.id === "entrada" ||
+												header.id === "saida" ||
+												header.id === "saldoatual"
 													? "text-right"
-													: undefined
-										}
-									>
-										{header.isPlaceholder
-											? null
-											: flexRender(
-													header.column.columnDef.header,
-													header.getContext(),
-												)}
-									</TableHead>
-								))}
-							</TableRow>
-						))}
-					</TableHeader>
-					<TableBody>
-						{table.getRowModel().rows.length === 0 ? (
-							<TableRow>
-								<TableCell
-									colSpan={colunasVisiveis.length}
-									className="h-24 text-center"
-								>
-									{comFiltros
-										? "Nenhuma movimentação encontrada para os filtros selecionados."
-										: "Nenhum resultado encontrado."}
-								</TableCell>
-							</TableRow>
-						) : (
-							table.getRowModel().rows.map((row) => (
-								<TableRow key={row.id}>
-									{row.getVisibleCells().map((cell) => (
-										<TableCell key={cell.id}>
-											{flexRender(
-												cell.column.columnDef.cell,
-												cell.getContext(),
-											)}
-										</TableCell>
+													: header.id === "acoes"
+														? "text-right"
+														: undefined
+											}
+										>
+											{header.isPlaceholder
+												? null
+												: flexRender(
+														header.column.columnDef.header,
+														header.getContext(),
+													)}
+										</TableHead>
 									))}
 								</TableRow>
-							))
-						)}
-					</TableBody>
-				</Table>
-				{data && data.paginacao.total > 0 && (
-					<div className="flex flex-col gap-4 border-t px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-						<div className="flex items-center gap-2">
-							<Label htmlFor={idPorPagina} className="text-sm">
-								Itens por página
-							</Label>
-							<Select
-								value={`${pagination.pageSize}`}
-								onValueChange={(value) => {
-									table.setPageSize(Number(value));
-									table.setPageIndex(0);
-								}}
-							>
-								<SelectTrigger id={idPorPagina} className="h-8 w-[72px]">
-									<SelectValue placeholder={pagination.pageSize} />
-								</SelectTrigger>
-								<SelectContent side="top">
-									{[10, 20, 30, 50, 100].map((tamanho) => (
-										<SelectItem key={tamanho} value={`${tamanho}`}>
-											{tamanho}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
+							))}
+						</TableHeader>
+						<TableBody>
+							{table.getRowModel().rows.length === 0 ? (
+								<TableRow>
+									<TableCell
+										colSpan={colunasVisiveis.length}
+										className="h-24 text-center"
+									>
+										{comFiltros
+											? "Nenhuma movimentação encontrada para os filtros selecionados."
+											: "Nenhum resultado encontrado."}
+									</TableCell>
+								</TableRow>
+							) : (
+								table.getRowModel().rows.map((row) => (
+									<TableRow key={row.id}>
+										{row.getVisibleCells().map((cell) => (
+											<TableCell key={cell.id}>
+												{flexRender(
+													cell.column.columnDef.cell,
+													cell.getContext(),
+												)}
+											</TableCell>
+										))}
+									</TableRow>
+								))
+							)}
+						</TableBody>
+					</Table>
+					{data && data.paginacao.total > 0 && (
+						<div className="flex flex-col gap-4 border-t px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+							<div className="flex items-center gap-2">
+								<Label htmlFor={idPorPagina} className="text-sm">
+									Itens por página
+								</Label>
+								<Select
+									value={`${pagination.pageSize}`}
+									onValueChange={(value) => {
+										table.setPageSize(Number(value));
+										table.setPageIndex(0);
+									}}
+								>
+									<SelectTrigger id={idPorPagina} className="h-8 w-[72px]">
+										<SelectValue placeholder={pagination.pageSize} />
+									</SelectTrigger>
+									<SelectContent side="top">
+										{[10, 20, 30, 50, 100].map((tamanho) => (
+											<SelectItem key={tamanho} value={`${tamanho}`}>
+												{tamanho}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</div>
+							<div className="text-sm text-muted-foreground">
+								Página {pagination.pageIndex + 1} de {data.paginacao.totalPages}{" "}
+								({data.paginacao.total} registros)
+							</div>
+							<div className="flex gap-2">
+								<Button
+									variant="outline"
+									size="sm"
+									onClick={() => table.previousPage()}
+									disabled={!table.getCanPreviousPage()}
+								>
+									Anterior
+								</Button>
+								<Button
+									variant="outline"
+									size="sm"
+									onClick={() => table.nextPage()}
+									disabled={!table.getCanNextPage()}
+								>
+									Próxima
+								</Button>
+							</div>
 						</div>
-						<div className="text-sm text-muted-foreground">
-							Página {pagination.pageIndex + 1} de {data.paginacao.totalPages} (
-							{data.paginacao.total} registros)
-						</div>
-						<div className="flex gap-2">
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={() => table.previousPage()}
-								disabled={!table.getCanPreviousPage()}
-							>
-								Anterior
-							</Button>
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={() => table.nextPage()}
-								disabled={!table.getCanNextPage()}
-							>
-								Próxima
-							</Button>
-						</div>
-					</div>
-				)}
+					)}
 				</div>
 			)}
 		</div>
