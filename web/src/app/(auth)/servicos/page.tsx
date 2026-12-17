@@ -20,7 +20,7 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { BotaoExportarCsv } from "@/components/botao-exportar-csv";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
@@ -54,7 +54,11 @@ import {
 	TABELA_SERVICOS,
 	useColunasTabelaPersistidas,
 } from "@/hooks/use-preferencias-ui-usuario";
-import { baixarArquivo } from "@/lib/baixar-arquivo";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import { type Produto, produtosService } from "@/services/produtos.service";
 import { PageContainer } from "../components/page-container";
 import {
@@ -254,29 +258,6 @@ export default function ServicosPage() {
 		},
 	});
 
-	const exportarServicosMutation = useMutation({
-		mutationFn: async () => {
-			if (!localStorageEmpresa) {
-				throw new Error("Empresa não selecionada");
-			}
-			const { idempresa, ...filtros } = montarParamsFiltroServicos({
-				idempresa: localStorageEmpresa.id,
-				qAplicado,
-				filtrosColuna,
-				ordenarPor,
-				ordem,
-			});
-			return produtosService.exportar(idempresa, "csv", filtros);
-		},
-		onSuccess: (blob) => {
-			baixarArquivo(blob, "servicos.csv");
-			toast.success("Serviços exportados com sucesso");
-		},
-		onError: (error: Error) => {
-			toast.error(error.message || "Erro ao exportar serviços");
-		},
-	});
-
 	const { mutate: alterarSituacao } = useMutation({
 		mutationFn: async ({
 			id,
@@ -424,6 +405,30 @@ export default function ServicosPage() {
 		],
 	);
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!localStorageEmpresa) return [];
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const res = await produtosService.listar({
+				...montarParamsFiltroServicos({
+					idempresa: localStorageEmpresa.id,
+					qAplicado,
+					filtrosColuna,
+					ordenarPor,
+					ordem,
+				}),
+				page,
+				limit,
+			});
+			return { registros: res.data, totalPages: res.paginacao.totalPages };
+		});
+	}, [
+		localStorageEmpresa,
+		qAplicado,
+		filtrosColuna,
+		ordenarPor,
+		ordem,
+	]);
+
 	const table = useReactTable({
 		data: data?.data || [],
 		columns,
@@ -450,10 +455,14 @@ export default function ServicosPage() {
 				<div className="flex items-center justify-between gap-2 px-4">
 					<h1 className="text-2xl font-bold">Serviços</h1>
 					<div className="flex flex-wrap items-center gap-2">
-						<BotaoExportarCsv
-							onExportar={() => exportarServicosMutation.mutate()}
-							isPending={exportarServicosMutation.isPending}
-							disabled={!localStorageEmpresa}
+						<BotaoExportarGrade
+							nomeArquivo="servicos"
+							desabilitado={!localStorageEmpresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
 						/>
 						<Button
 							onClick={() => router.push("/servicos/novo")}

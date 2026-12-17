@@ -1,7 +1,9 @@
 "use client";
 
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { KpiCard } from "@/components/dashboard/kpi-card";
+import { obterGradeEstatica, obterGradeMemoria } from "@/lib/obter-grade-listagem";
 import { VisualErrorBoundary } from "@/components/error-boundary/visual-error-boundary";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -133,8 +135,22 @@ export function ClientesSection() {
 			<div className="grid gap-4 lg:grid-cols-2">
 				<VisualErrorBoundary>
 					<Card>
-						<CardHeader>
+						<CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
 							<CardTitle>Top clientes</CardTitle>
+							<BotaoExportarGrade
+								nomeArquivo="dashboard-clientes-top"
+								desabilitado={data.topClientes.length === 0}
+								obterGrade={() =>
+									obterGradeEstatica(
+										["Cliente", "Compras", "Total"],
+										data.topClientes.map((c) => [
+											c.nome,
+											formatNumber(c.quantidade),
+											formatCurrency(c.total),
+										]),
+									)
+								}
+							/>
 						</CardHeader>
 						<CardContent>
 							<Table>
@@ -165,8 +181,35 @@ export function ClientesSection() {
 
 				<VisualErrorBoundary>
 					<Card>
-						<CardHeader>
+						<CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
 							<CardTitle>Clientes RFM</CardTitle>
+							<BotaoExportarGrade
+								nomeArquivo="dashboard-clientes-rfm"
+								desabilitado={(rfm?.clientes ?? []).length === 0}
+								obterGrade={(escopo) => {
+									const completo = rfm?.clientes ?? [];
+									const visiveis = completo.slice(0, 20);
+									return obterGradeMemoria(
+										escopo,
+										[
+											"Cliente",
+											"Segmento",
+											"Recência",
+											"Freq.",
+											"Valor",
+										],
+										visiveis,
+										completo,
+										(c) => [
+											c.nome,
+											SEGMENTO_LABEL[c.segmento] ?? c.segmento,
+											`${formatNumber(c.recenciaDias)}d`,
+											formatNumber(c.frequencia),
+											formatCurrency(c.monetario),
+										],
+									);
+								}}
+							/>
 						</CardHeader>
 						<CardContent className="overflow-x-auto">
 							<Table>

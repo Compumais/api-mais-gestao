@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { coletarTodasAsPaginas } from "@/lib/exportar-grade";
 import {
 	type FormatoExportacaoRelatorioProduto,
 	type FiltrosRelatorioProduto as ParametrosRelatorioProduto,
@@ -301,6 +302,25 @@ export function RelatorioProdutoClient({
 								dados={consulta.data.data}
 								ordenarPor={ordenarPor}
 								ordem={ordem}
+								nomeArquivo={`relatorio-produtos-${tipo}`}
+								obterDadosFiltrados={async () => {
+									if (!empresaId) return [];
+									return coletarTodasAsPaginas(async (pagina, limite) => {
+										const resposta = await relatoriosProdutosService.consultar(
+											tipo,
+											{
+												...filtros,
+												idempresa: empresaId,
+												page: pagina,
+												limit: limite,
+											},
+										);
+										return {
+											registros: resposta.data,
+											totalPages: resposta.paginacao.totalPages,
+										};
+									});
+								}}
 								onOrdenar={(chave, novaOrdem) =>
 									atualizarUrl({
 										ordenarPor: chave,

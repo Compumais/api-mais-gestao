@@ -7,6 +7,8 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { PageContainer } from "@/app/(auth)/components/page-container";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import { obterGradeListagem } from "@/lib/obter-grade-listagem";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -352,6 +354,61 @@ export default function RelatorioNotasFiscaisPage() {
 						))}
 
 						<div className="overflow-x-auto rounded-lg border bg-card">
+							<div className="flex justify-end border-b px-4 py-2">
+								<BotaoExportarGrade
+									nomeArquivo="relatorio-notas-fiscais"
+									desabilitado={
+										!idempresa || consulta.data.data.length === 0
+									}
+									obterGrade={(escopo) =>
+										obterGradeListagem(
+											escopo,
+											[
+												"Data/hora",
+												"Tipo",
+												"Modelo",
+												"Série/número/faixa",
+												"Chave/protocolo",
+												"Destinatário",
+												"Valor",
+												"Status",
+												"Ambiente",
+											],
+											consulta.data.data,
+											(linha) => [
+												linha.dataHora
+													? formatDateTimeBrasilia(linha.dataHora)
+													: "—",
+												linha.tipo === "INUTILIZACAO"
+													? "Inutilização"
+													: "Nota fiscal",
+												linha.modelo,
+												`${linha.serie ?? "—"}/${
+													linha.numeroInicial === linha.numeroFinal
+														? (linha.numeroInicial ?? "—")
+														: `${linha.numeroInicial ?? "—"}–${linha.numeroFinal ?? "—"}`
+												}`,
+												linha.chave ?? linha.protocolo ?? "—",
+												linha.destinatario ?? "—",
+												linha.valorTotal == null
+													? "—"
+													: formatCurrency(Number(linha.valorTotal)),
+												linha.status,
+												linha.ambienteLabel,
+											],
+											idempresa
+												? (paginaBusca, limiteBusca) =>
+														relatorioNotasFiscaisService.consultar({
+															...filtros,
+															idempresa,
+															page: paginaBusca,
+															limit: limiteBusca,
+														})
+												: undefined,
+										)
+									}
+								/>
+							</div>
 							<Table>
 								<TableHeader>
 									<TableRow>

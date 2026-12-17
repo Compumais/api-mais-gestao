@@ -13,6 +13,8 @@ import {
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import { obterGradeListagem } from "@/lib/obter-grade-listagem";
 import { Controller, type Resolver, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { TableSkeleton } from "@/components/table-skeleton";
@@ -96,6 +98,47 @@ const VALORES_PADRAO: RegraFiscalFormData = {
 	resultadoJson: '{"st_aplicavel":null,"difal_aplicavel":null,"fcp_aplicavel":null}',
 	fontesJson: '[{"orgao":"SEFAZ","tipo":"PROTOCOLO_ICMS","numero":"","url":""}]',
 };
+
+function textoCondicoesRegra(cond: Record<string, unknown>): string {
+	const partes: string[] = [];
+	if (cond.uf_emitente || cond.uf_destinatario) {
+		partes.push(
+			`${String(cond.uf_emitente ?? "Qualquer")} → ${String(cond.uf_destinatario ?? "Qualquer")}`,
+		);
+	}
+	if (cond.cfop) partes.push(`CFOP: ${String(cond.cfop)}`);
+	else if (cond.cfop_prefixo) {
+		partes.push(`CFOP: ${String(cond.cfop_prefixo)}xx`);
+	}
+	if (cond.ncm) partes.push(`NCM: ${String(cond.ncm)}`);
+	return partes.join("; ") || "—";
+}
+
+function textoTributacaoRegra(res: Record<string, unknown>): string {
+	const partes: string[] = [];
+	if (res.st_aplicavel === true) partes.push("ST: Sim");
+	if (res.st_aplicavel === false) partes.push("ST: Não");
+	if (res.fcp_aplicavel === true) partes.push("FCP: Sim");
+	if (res.difal_aplicavel === true) partes.push("DIFAL: Sim");
+	if (res.csosn) partes.push(`CSOSN ${String(res.csosn)}`);
+	if (res.cst) partes.push(`CST ${String(res.cst)}`);
+	return partes.join("; ") || "—";
+}
+
+function textoStatusRegra(status: string): string {
+	if (status === "validado") return "Validado";
+	if (status === "pendente_revisao") return "Pendente Revisão";
+	if (status === "desativado") return "Desativado";
+	return "Rascunho";
+}
+
+function textoVigenciaRegra(
+	inicio: string,
+	fim: string | null | undefined,
+): string {
+	const base = inicio.slice(0, 10);
+	return fim ? `${base} até ${fim.slice(0, 10)}` : `${base} (vigente)`;
+}
 
 function parseJsonCampo(texto: string, rotulo: string): unknown {
 	try {
@@ -392,6 +435,53 @@ export default function RegrasFiscaisPage() {
 				<TableSkeleton />
 			) : (
 				<div className="rounded-md border bg-card">
+					<div className="flex justify-end border-b px-4 py-2">
+						<BotaoExportarGrade
+							nomeArquivo="regras-fiscais"
+							desabilitado={registros.length === 0}
+							obterGrade={(escopo) =>
+								obterGradeListagem(
+									escopo,
+									[
+										"Identificador / Regra",
+										"Condições Chave",
+										"Tributação Aplicável",
+										"Status",
+										"Vigência",
+										"Versão",
+									],
+									registros,
+									(registro) => {
+										const cond = (registro.condicoes || {}) as Record<
+											string,
+											unknown
+										>;
+										const res = (registro.resultado || {}) as Record<
+											string,
+											unknown
+										>;
+										return [
+											`${registro.ruleid} — ${registro.descricao}`,
+											textoCondicoesRegra(cond),
+											textoTributacaoRegra(res),
+											textoStatusRegra(registro.status),
+											textoVigenciaRegra(
+												registro.vigenciainicio,
+												registro.vigenciafim,
+											),
+											`v${registro.versao}`,
+										];
+									},
+									(page, limit) =>
+										regrasFiscaisService.listar({
+											page,
+											limit,
+											busca: busca || undefined,
+										}),
+								)
+							}
+						/>
+					</div>
 					<Table>
 						<TableHeader>
 							<TableRow>

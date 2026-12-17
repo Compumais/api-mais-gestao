@@ -19,6 +19,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,6 +49,11 @@ import {
 } from "@/components/ui/table";
 import { useContaContabil } from "@/hooks/use-conta-contabil";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	TABELA_CODIGOS_REDUZIDOS,
 	useColunasTabelaPersistidas,
@@ -343,6 +349,41 @@ export default function CodigosReduzidosPage() {
 	const comFiltros =
 		!!qAplicado || filtrosColunaAtivos(filtrosColuna) || !!ordenarPor;
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!localStorageEmpresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		const situacaoCodigo =
+			filtrosColuna.situacaoCodigo === "com" ||
+			filtrosColuna.situacaoCodigo === "sem"
+				? (filtrosColuna.situacaoCodigo as SituacaoCodigoReduzido)
+				: undefined;
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const resposta = await contaContabilService.listar({
+				idempresa: localStorageEmpresa.id,
+				q: qAplicado || undefined,
+				codigoreduzido: filtrosColuna.codigoreduzido || undefined,
+				descricao: filtrosColuna.descricao || undefined,
+				codigoextenso: filtrosColuna.codigoextenso || undefined,
+				natureza: filtrosColuna.natureza || undefined,
+				tipocontacontabil: filtrosColuna.tipocontacontabil || undefined,
+				inativo:
+					filtrosColuna.inativo !== ""
+						? Number(filtrosColuna.inativo)
+						: undefined,
+				situacaoCodigo,
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+				page,
+				limit,
+			});
+			return {
+				registros: resposta.data,
+				totalPages: resposta.paginacao.totalPages,
+			};
+		});
+	}, [localStorageEmpresa, qAplicado, filtrosColuna, ordenarPor, ordem]);
+
 	return (
 		<PageContainer>
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
@@ -353,14 +394,25 @@ export default function CodigosReduzidosPage() {
 							Vincule e consulte os códigos reduzidos das contas contábeis
 						</p>
 					</div>
-					<Button
-						onClick={abrirInclusao}
-						className="gap-2"
-						disabled={!localStorageEmpresa}
-					>
-						<IconPlus className="size-4" />
-						Vincular (F2)
-					</Button>
+					<div className="flex flex-wrap items-center gap-2">
+						<BotaoExportarGrade
+							nomeArquivo="codigo-reduzidos"
+							desabilitado={!localStorageEmpresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
+						<Button
+							onClick={abrirInclusao}
+							className="gap-2"
+							disabled={!localStorageEmpresa}
+						>
+							<IconPlus className="size-4" />
+							Vincular (F2)
+						</Button>
+					</div>
 				</div>
 				<div className="flex flex-wrap items-center justify-between gap-2 px-4">
 					<div className="flex gap-2">

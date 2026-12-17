@@ -3,7 +3,6 @@
 import {
 	AlertTriangle,
 	BarChart3,
-	Download,
 	LayoutDashboard,
 	Table as TableIcon,
 } from "lucide-react";
@@ -21,6 +20,8 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import { montarGrade } from "@/lib/exportar-grade";
 import type {
 	BiColSpan,
 	BiFormatoValor,
@@ -45,27 +46,10 @@ interface ResultadoPainelProps {
 	publicando: boolean;
 }
 
-function exportarCsv(colunas: string[], linhas: Record<string, unknown>[]) {
-	const escapar = (v: unknown) => {
-		const s = v === null || v === undefined ? "" : String(v);
-		if (s.includes(";") || s.includes('"') || s.includes("\n")) {
-			return `"${s.replace(/"/g, '""')}"`;
-		}
-		return s;
-	};
-	const cabecalho = colunas.map(escapar).join(";");
-	const corpo = linhas
-		.map((row) => colunas.map((c) => escapar(row[c])).join(";"))
-		.join("\n");
-	const blob = new Blob([`\uFEFF${cabecalho}\n${corpo}`], {
-		type: "text/csv;charset=utf-8;",
-	});
-	const url = URL.createObjectURL(blob);
-	const a = document.createElement("a");
-	a.href = url;
-	a.download = `consulta-bi-${new Date().toISOString().slice(0, 10)}.csv`;
-	a.click();
-	URL.revokeObjectURL(url);
+function textoCelulaSql(valor: unknown): string {
+	if (valor === null || valor === undefined) return "—";
+	if (typeof valor === "object") return JSON.stringify(valor);
+	return String(valor);
 }
 
 export function ResultadoPainel({
@@ -144,16 +128,19 @@ export function ResultadoPainel({
 					)}
 				</div>
 
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					onClick={() => exportarCsv(colunas, linhas)}
-					disabled={linhas.length === 0}
-				>
-					<Download className="mr-1.5 size-3.5" />
-					Exportar CSV
-				</Button>
+				<BotaoExportarGrade
+					nomeArquivo={`consulta-bi-${new Date().toISOString().slice(0, 10)}`}
+					desabilitado={linhas.length === 0}
+					obterGrade={(escopo) => {
+						const fonte = escopo === "visualizada" ? linhasFiltradas : linhas;
+						return montarGrade(
+							colunas,
+							fonte.map((row) =>
+								colunas.map((col) => textoCelulaSql(row[col])),
+							),
+						);
+					}}
+				/>
 			</div>
 
 			<Tabs defaultValue="tabela" className="p-4">

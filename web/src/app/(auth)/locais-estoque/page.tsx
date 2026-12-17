@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PageContainer } from "@/app/(auth)/components/page-container";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import { obterGradeListagem } from "@/lib/obter-grade-listagem";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -162,6 +164,37 @@ export default function LocaisEstoquePage() {
 			</div>
 
 			<div className="mx-4 rounded-lg border bg-card">
+				<div className="flex justify-end border-b px-4 py-2">
+					<BotaoExportarGrade
+						nomeArquivo="locais-estoque"
+						desabilitado={isLoading || !idempresa}
+						obterGrade={(escopo) =>
+							obterGradeListagem(
+								escopo,
+								["Código", "Descrição", "Posse", "Padrão", "Situação"],
+								data?.data ?? [],
+								(local) => [
+									local.codigo || "-",
+									local.descricao || "-",
+									local.posse
+										? (POSSE_LABELS[local.posse] ?? local.posse)
+										: "Próprio",
+									local.padrao === 1 ? "Padrão" : "Não",
+									local.inativo === 1 ? "Inativo" : "Ativo",
+								],
+								idempresa
+									? (paginaBusca, limiteBusca) =>
+											localEstoqueService.listar({
+												idempresa,
+												page: paginaBusca,
+												limit: limiteBusca,
+												...busca,
+											})
+									: undefined,
+							)
+						}
+					/>
+				</div>
 				<Table>
 					<TableHeader>
 						<TableRow>

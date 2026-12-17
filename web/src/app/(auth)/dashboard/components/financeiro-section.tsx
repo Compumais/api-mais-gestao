@@ -1,6 +1,8 @@
 "use client";
 
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { KpiCard } from "@/components/dashboard/kpi-card";
+import { obterGradeEstatica } from "@/lib/obter-grade-listagem";
 import { VisualErrorBoundary } from "@/components/error-boundary/visual-error-boundary";
 import {
 	Card,
@@ -80,12 +82,29 @@ export function FinanceiroSection() {
 
 			<VisualErrorBoundary>
 				<Card>
-					<CardHeader>
-						<CardTitle>Extrato</CardTitle>
-						<CardDescription>
-							Saldo final de cada conta corrente em{" "}
-							{formatDataCivilBrasilia(dataFim)}
-						</CardDescription>
+					<CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+						<div className="space-y-1.5">
+							<CardTitle>Extrato</CardTitle>
+							<CardDescription>
+								Saldo final de cada conta corrente em{" "}
+								{formatDataCivilBrasilia(dataFim)}
+							</CardDescription>
+						</div>
+						<BotaoExportarGrade
+							nomeArquivo="dashboard-financeiro-extrato"
+							desabilitado={extratoContas.length === 0}
+							obterGrade={() => {
+								const linhas = extratoContas.map((conta) => [
+									conta.nome,
+									formatCurrency(conta.saldo),
+								]);
+								linhas.push(["Total", formatCurrency(saldoFinalExtrato)]);
+								return obterGradeEstatica(
+									["Conta corrente", "Saldo final"],
+									linhas,
+								);
+							}}
+						/>
 					</CardHeader>
 					<CardContent>
 						<Table>
@@ -136,9 +155,25 @@ export function FinanceiroSection() {
 			<div className="grid gap-4 lg:grid-cols-2">
 				<VisualErrorBoundary>
 					<Card>
-						<CardHeader>
-							<CardTitle>Aging a receber</CardTitle>
-							<CardDescription>Envelhecimento das contas</CardDescription>
+						<CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+							<div className="space-y-1.5">
+								<CardTitle>Aging a receber</CardTitle>
+								<CardDescription>Envelhecimento das contas</CardDescription>
+							</div>
+							<BotaoExportarGrade
+								nomeArquivo="dashboard-aging-receber"
+								desabilitado={data.agingReceber.length === 0}
+								obterGrade={() =>
+									obterGradeEstatica(
+										["Situação", "Qtd", "Valor"],
+										data.agingReceber.map((bucket) => [
+											bucket.faixa,
+											formatNumber(bucket.quantidade),
+											formatCurrency(bucket.valor),
+										]),
+									)
+								}
+							/>
 						</CardHeader>
 						<CardContent>
 							<Table>
@@ -169,8 +204,22 @@ export function FinanceiroSection() {
 
 				<VisualErrorBoundary>
 					<Card>
-						<CardHeader>
+						<CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
 							<CardTitle>Aging a pagar</CardTitle>
+							<BotaoExportarGrade
+								nomeArquivo="dashboard-aging-pagar"
+								desabilitado={data.agingPagar.length === 0}
+								obterGrade={() =>
+									obterGradeEstatica(
+										["Situação", "Qtd", "Valor"],
+										data.agingPagar.map((bucket) => [
+											bucket.faixa,
+											formatNumber(bucket.quantidade),
+											formatCurrency(bucket.valor),
+										]),
+									)
+								}
+							/>
 						</CardHeader>
 						<CardContent>
 							<Table>
@@ -207,8 +256,22 @@ export function FinanceiroSection() {
 
 			<VisualErrorBoundary>
 				<Card>
-					<CardHeader>
+					<CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
 						<CardTitle>Maiores inadimplentes</CardTitle>
+						<BotaoExportarGrade
+							nomeArquivo="dashboard-inadimplentes"
+							desabilitado={data.topInadimplentes.length === 0}
+							obterGrade={() =>
+								obterGradeEstatica(
+									["Cliente", "Dias", "Valor"],
+									data.topInadimplentes.map((item) => [
+										item.nome,
+										formatNumber(item.diasAtraso),
+										formatCurrency(item.valor),
+									]),
+								)
+							}
+						/>
 					</CardHeader>
 					<CardContent>
 						<Table>

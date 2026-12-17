@@ -18,8 +18,9 @@ import {
 	useReactTable,
 } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,6 +49,11 @@ import {
 } from "@/components/ui/table";
 import { nomeMesBudget } from "@/constants/budget-constants";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	type BudgetComPlanoContas,
 	budgetsService,
@@ -243,6 +249,28 @@ export default function BudgetPage() {
 		pageCount: data?.paginacao.totalPages ?? 0,
 	});
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!empresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const resposta = await budgetsService.listar({
+				idempresa: empresa.id,
+				page,
+				limit,
+				ano: filtroAno ? Number(filtroAno) : undefined,
+				periodicidade:
+					filtroPeriodicidade === "M" || filtroPeriodicidade === "A"
+						? filtroPeriodicidade
+						: undefined,
+			});
+			return {
+				registros: resposta.data,
+				totalPages: resposta.paginacao.totalPages,
+			};
+		});
+	}, [empresa, filtroAno, filtroPeriodicidade]);
+
 	const handleFiltroAno = (value: string) => {
 		setFiltroAno(value);
 		setPagination({ ...pagination, pageIndex: 0 });
@@ -258,7 +286,16 @@ export default function BudgetPage() {
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
 				<div className="flex items-center justify-between px-4">
 					<h1 className="text-2xl font-bold">Budget</h1>
-					<div className="flex gap-2">
+					<div className="flex flex-wrap items-center gap-2">
+						<BotaoExportarGrade
+							nomeArquivo="budget"
+							desabilitado={!empresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
 						<Button
 							variant="outline"
 							onClick={() => router.push("/budget/acompanhamento")}

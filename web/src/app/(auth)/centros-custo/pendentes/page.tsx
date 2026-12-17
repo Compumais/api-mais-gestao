@@ -31,6 +31,8 @@ import {
 	type FinanceiroSemApropriacao,
 	apropriacaoCentroCustoService,
 } from "@/services/apropriacao-centro-custo.service";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import { obterGradeEstatica } from "@/lib/obter-grade-listagem";
 import { PageContainer } from "../../components/page-container";
 
 const formatarMoeda = (valor: string | null | undefined) => {
@@ -149,6 +151,32 @@ export default function CentrosCustoPendentesPage() {
 				</div>
 
 				<div className="rounded-lg border bg-card mx-4">
+					{empresa && !isLoading ? (
+						<div className="flex justify-end border-b px-4 py-2">
+							<BotaoExportarGrade
+								nomeArquivo="centros-custo-pendentes"
+								desabilitado={itens.length === 0}
+								obterGrade={() =>
+									obterGradeEstatica(
+										[
+											"Documento",
+											"Histórico",
+											"Emissão",
+											"Vencimento",
+											"Valor",
+										],
+										itens.map((item) => [
+											item.documento ?? "—",
+											item.historico ?? "—",
+											extractDateOnly(item.emissao) ?? "—",
+											extractDateOnly(item.vencimento) ?? "—",
+											formatarMoeda(item.valor),
+										]),
+									)
+								}
+							/>
+						</div>
+					) : null}
 					{!empresa ? (
 						<p className="text-center text-muted-foreground py-8">
 							Selecione uma empresa

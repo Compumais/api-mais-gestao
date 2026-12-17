@@ -1,5 +1,8 @@
 "use client";
 
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import type { EscopoExportacaoGrade } from "@/lib/exportar-grade";
+import { montarGrade } from "@/lib/exportar-grade";
 import {
 	IconArrowsSort,
 	IconSortAscending,
@@ -27,6 +30,8 @@ interface Props {
 	ordenarPor?: string;
 	ordem?: "asc" | "desc";
 	onOrdenar: (chave: string, ordem: "asc" | "desc") => void;
+	nomeArquivo?: string;
+	obterDadosFiltrados?: () => Promise<RelatorioProduto["data"]>;
 }
 
 export function TabelaRelatorioProduto({
@@ -35,9 +40,40 @@ export function TabelaRelatorioProduto({
 	ordenarPor,
 	ordem,
 	onOrdenar,
+	nomeArquivo,
+	obterDadosFiltrados,
 }: Props) {
+	const cabecalhos = colunas.map((coluna) => coluna.label);
+
+	function linhasGrade(registros: RelatorioProduto["data"]) {
+		return registros.map((linha) =>
+			colunas.map((coluna) =>
+				formatarValorRelatorio(linha[coluna.chave] ?? null, coluna.tipo),
+			),
+		);
+	}
+
+	async function obterGrade(escopo: EscopoExportacaoGrade) {
+		if (escopo === "visualizada") {
+			return montarGrade(cabecalhos, linhasGrade(dados));
+		}
+		const completos = obterDadosFiltrados
+			? await obterDadosFiltrados()
+			: dados;
+		return montarGrade(cabecalhos, linhasGrade(completos));
+	}
+
 	return (
 		<div className="overflow-x-auto rounded-lg border bg-card">
+			{nomeArquivo ? (
+				<div className="flex justify-end border-b px-4 py-2">
+					<BotaoExportarGrade
+						nomeArquivo={nomeArquivo}
+						desabilitado={dados.length === 0}
+						obterGrade={obterGrade}
+					/>
+				</div>
+			) : null}
 			<Table>
 				<TableHeader>
 					<TableRow>

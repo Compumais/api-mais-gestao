@@ -27,6 +27,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import {
 	useCriarMetaDashboard,
 	useDashboardMetasAcompanhamento,
@@ -38,6 +39,7 @@ import {
 	formatPercent,
 } from "@/lib/dashboard-periodo";
 import { inicioFimMesBrasilia } from "@/lib/date";
+import { obterGradeEstatica } from "@/lib/obter-grade-listagem";
 import type { TipoMetaDashboard } from "@/services/dashboard.service";
 
 const TIPOS: { value: TipoMetaDashboard; label: string }[] = [
@@ -217,8 +219,25 @@ export function MetasSection() {
 
 			{(data ?? []).length > 0 && (
 				<Card>
-					<CardHeader>
+					<CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
 						<CardTitle>Acompanhamento</CardTitle>
+						<BotaoExportarGrade
+							nomeArquivo="dashboard-metas"
+							desabilitado={(data ?? []).length === 0}
+							obterGrade={() =>
+								obterGradeEstatica(
+									["Tipo", "Período", "Meta", "Realizado", "%"],
+									(data ?? []).map((meta) => [
+										TIPOS.find((t) => t.value === meta.tipo)?.label ??
+											meta.tipo,
+										`${meta.periodoInicio} → ${meta.periodoFim}`,
+										formatCurrency(Number(meta.valorMeta)),
+										formatCurrency(meta.valorRealizado),
+										formatPercent(meta.percentualAtingido),
+									]),
+								)
+							}
+						/>
 					</CardHeader>
 					<CardContent>
 						<Table>

@@ -2,8 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LayoutGrid, List } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -29,6 +30,10 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+	coletarTodasAsPaginas,
+	montarGrade,
+} from "@/lib/exportar-grade";
 import { formatarPerfilLabel } from "@/lib/perfis";
 import { type AdminUsuario, adminService } from "@/services/admin.service";
 import { DialogEntitlementProprietario } from "../components/dialog-entitlement-proprietario";
@@ -175,6 +180,39 @@ export default function SuperUsuariosPage() {
 		},
 	});
 
+	const gradeUsuarios = useCallback(
+		(lista: AdminUsuario[]) =>
+			montarGrade(
+				["Nome", "E-mail", "Perfil", "Status"],
+				lista.map((usuario) => [
+					usuario.nome ?? "",
+					usuario.email ?? "",
+					formatarPerfilLabel(usuario.perfil?.[0]),
+					usuario.ativo === false ? "Inativo" : "Ativo",
+				]),
+			),
+		[],
+	);
+
+	const buscarFiltrados = useCallback(async () => {
+		return coletarTodasAsPaginas(async (pageBusca, limitBusca) => {
+			const resposta = await adminService.listarUsuarios({
+				nome: busca.nome,
+				email: busca.email,
+				ativo: status === "todos" ? undefined : status === "ativos",
+				page: pageBusca,
+				limit: limitBusca,
+			});
+			return {
+				registros: resposta.usuarios,
+				totalPages: Math.max(
+					1,
+					Math.ceil(resposta.total / limitBusca),
+				),
+			};
+		});
+	}, [busca, status]);
+
 	function acoes(usuario: AdminUsuario) {
 		return (
 			<div className="flex flex-wrap justify-end gap-2">
@@ -225,9 +263,19 @@ export default function SuperUsuariosPage() {
 						Contabilidade, escolha as empresas que o usuário pode acessar.
 					</p>
 				</div>
-				<Button onClick={() => setCadastrandoContabilidade(true)}>
-					Cadastrar contabilidade
-				</Button>
+				<div className="flex flex-wrap items-center gap-2">
+					<BotaoExportarGrade
+						nomeArquivo="usuarios-plataforma"
+						obterGrade={async (escopo) =>
+							escopo === "visualizada"
+								? gradeUsuarios(data?.usuarios ?? [])
+								: gradeUsuarios(await buscarFiltrados())
+						}
+					/>
+					<Button onClick={() => setCadastrandoContabilidade(true)}>
+						Cadastrar contabilidade
+					</Button>
+				</div>
 			</div>
 
 			<div className="flex flex-wrap gap-3 items-center">

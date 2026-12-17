@@ -22,7 +22,7 @@ import {
 	type RowSelectionState,
 	useReactTable,
 } from "@tanstack/react-table";
-import { Download, FileDown, FileSpreadsheet, FileText } from "lucide-react";
+import { Download, FileSpreadsheet, FileText } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -33,6 +33,7 @@ import { HistoricoProdutoModal } from "@/app/(auth)/produtos/components/historic
 import { ImportarProdutosDialog } from "@/app/(auth)/produtos/components/importar-produtos-dialog";
 import { ModalComposicaoPrecoProduto } from "@/app/(auth)/produtos/components/modal-composicao-preco-produto";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { PersonalizarColunasDropdown } from "@/components/personalizar-colunas-dropdown";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
@@ -70,6 +71,11 @@ import {
 	useColunasTabelaPersistidas,
 } from "@/hooks/use-preferencias-ui-usuario";
 import { baixarArquivo } from "@/lib/baixar-arquivo";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	type FormatoImportacaoProdutos,
 	type Produto,
@@ -552,30 +558,31 @@ export default function ProdutosPage() {
 		},
 	});
 
-	const exportarProdutosMutation = useMutation({
-		mutationFn: async (formato: FormatoImportacaoProdutos) => {
-			if (!localStorageEmpresa) {
-				throw new Error("Empresa não selecionada");
-			}
-			const { idempresa, ...filtros } = montarParamsFiltroProdutos({
-				idempresa: localStorageEmpresa.id,
-				qAplicado,
-				filtrosColuna,
-				ordenarPor,
-				ordem,
-				mostrarInativos,
+	const buscarFiltrados = useCallback(async () => {
+		if (!localStorageEmpresa) return [];
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const res = await produtosService.listar({
+				...montarParamsFiltroProdutos({
+					idempresa: localStorageEmpresa.id,
+					qAplicado,
+					filtrosColuna,
+					ordenarPor,
+					ordem,
+					mostrarInativos,
+				}),
+				page,
+				limit,
 			});
-			const blob = await produtosService.exportar(idempresa, formato, filtros);
-			return { blob, formato };
-		},
-		onSuccess: ({ blob, formato }) => {
-			baixarArquivo(blob, `produtos-completo.${formato}`);
-			toast.success("Produtos exportados com sucesso");
-		},
-		onError: (error: Error) => {
-			toast.error(error.message || "Erro ao exportar produtos");
-		},
-	});
+			return { registros: res.data, totalPages: res.paginacao.totalPages };
+		});
+	}, [
+		localStorageEmpresa,
+		qAplicado,
+		filtrosColuna,
+		ordenarPor,
+		ordem,
+		mostrarInativos,
+	]);
 
 	const mostrarSkeleton =
 		carregandoMetaColunas || isLoading || isLoadingPreferencias;
@@ -655,30 +662,6 @@ export default function ProdutosPage() {
 										</DropdownMenuItem>
 									</DropdownMenuSubContent>
 								</DropdownMenuSub>
-								<DropdownMenuSub>
-									<DropdownMenuSubTrigger
-										disabled={
-											!localStorageEmpresa || exportarProdutosMutation.isPending
-										}
-									>
-										<FileDown className="h-4 w-4" aria-hidden="true" />
-										{exportarProdutosMutation.isPending
-											? "Exportando..."
-											: "Exportar"}
-									</DropdownMenuSubTrigger>
-									<DropdownMenuSubContent>
-										<DropdownMenuItem
-											onClick={() => exportarProdutosMutation.mutate("csv")}
-										>
-											Exportar CSV
-										</DropdownMenuItem>
-										<DropdownMenuItem
-											onClick={() => exportarProdutosMutation.mutate("xlsx")}
-										>
-											Exportar XLSX
-										</DropdownMenuItem>
-									</DropdownMenuSubContent>
-								</DropdownMenuSub>
 								<DropdownMenuSeparator />
 								<DropdownMenuItem
 									onClick={() => setAjusteAberto(true)}
@@ -704,6 +687,15 @@ export default function ProdutosPage() {
 								</DropdownMenuItem>
 							</DropdownMenuContent>
 						</DropdownMenu>
+						<BotaoExportarGrade
+							nomeArquivo="produtos"
+							desabilitado={!localStorageEmpresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
 						<Button
 							onClick={() => router.push("/produtos/novo")}
 							className="gap-2"

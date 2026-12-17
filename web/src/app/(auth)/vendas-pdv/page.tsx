@@ -35,6 +35,12 @@ import { produtosService } from "@/services/produtos.service";
 import { usuariosService } from "@/services/usuarios.service";
 import type { VendaPdvGourmet } from "@/services/venda-pdv-gourmet.service";
 import { vendaPdvGourmetService } from "@/services/venda-pdv-gourmet.service";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import { PageContainer } from "../components/page-container";
 import { DialogFecharCaixaPdv } from "../fechamentos-caixa/dialog-fechar-caixa-pdv";
 import { DialogDetalhesNfce } from "../nfce/components/dialog-detalhes-nfce";
@@ -401,6 +407,40 @@ export default function VendasPdvPage() {
 		],
 	);
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!empresa) return [];
+		const todos = await coletarTodasAsPaginas(async (pageBusca, limitBusca) => {
+			const dia = filtrosColuna.datacriacao.trim() || undefined;
+			const res = await vendaPdvGourmetService.listar({
+				idempresa: empresa.id,
+				dataInicio: dia,
+				dataFim: dia,
+				numeropdv: numeropdvApi,
+				page: pageBusca,
+				limit: limitBusca,
+			});
+			return { registros: res.data, totalPages: res.paginacao.totalPages };
+		});
+		const filtradas = filtrarVendasPdvColuna(
+			todos,
+			filtrosColuna,
+			usuariosPorId,
+		);
+		return ordenarVendasPdvColuna(
+			filtradas,
+			ordenarPor,
+			ordem,
+			usuariosPorId,
+		);
+	}, [
+		empresa,
+		filtrosColuna,
+		numeropdvApi,
+		ordenarPor,
+		ordem,
+		usuariosPorId,
+	]);
+
 	const table = useReactTable({
 		data: vendasExibidas,
 		columns,
@@ -433,6 +473,15 @@ export default function VendasPdvPage() {
 						</p>
 					</div>
 					<div className="flex items-center gap-2">
+						<BotaoExportarGrade
+							nomeArquivo="vendas-pdv"
+							desabilitado={!empresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
 						{empresa ? (
 							<Button
 								variant="outline"

@@ -14,7 +14,9 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { obterGradeListagem } from "@/lib/obter-grade-listagem";
 import {
 	type CfopDePara,
 	cfopDeParaService,
@@ -113,6 +115,32 @@ export default function CfopDeParaPage() {
 				</div>
 			) : (
 				<div className="rounded-lg border">
+					<div className="flex justify-end border-b px-4 py-2">
+						<BotaoExportarGrade
+							nomeArquivo="cfop-depara"
+							desabilitado={registros.length === 0}
+							obterGrade={(escopo) =>
+								obterGradeListagem(
+									escopo,
+									["CFOP entrada", "CFOP saída", "UF"],
+									registros,
+									(r) => [
+										r.codigoentrada ?? "-",
+										r.codigosaida ?? "-",
+										r.uf ?? "Todas",
+									],
+									empresa
+										? (page, limit) =>
+												cfopDeParaService.listar({
+													idempresa: empresa.id,
+													page,
+													limit,
+												})
+										: undefined,
+								)
+							}
+						/>
+					</div>
 					<Table>
 						<TableHeader>
 							<TableRow>

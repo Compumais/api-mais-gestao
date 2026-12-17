@@ -5,6 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { PageContainer } from "@/app/(auth)/components/page-container";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import { obterGradeListagem } from "@/lib/obter-grade-listagem";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -24,6 +26,14 @@ const SITUACAO: Record<string, string> = {
 	fechada: "Fechada",
 	cancelada: "Cancelada",
 };
+
+const CABECALHOS_LOCACOES = [
+	"Código",
+	"Cliente",
+	"Início",
+	"Situação",
+	"Total",
+];
 
 export default function LocacoesPage() {
 	const { empresa } = useEmpresa();
@@ -63,6 +73,35 @@ export default function LocacoesPage() {
 					className="max-w-sm mb-4"
 				/>
 				<div className="rounded-lg border bg-card">
+					<div className="flex justify-end border-b px-4 py-2">
+						<BotaoExportarGrade
+							nomeArquivo="locacoes"
+							desabilitado={isLoading || !empresa?.id}
+							obterGrade={(escopo) =>
+								obterGradeListagem(
+									escopo,
+									CABECALHOS_LOCACOES,
+									data?.data ?? [],
+									(item) => [
+										item.codigo,
+										item.nomecliente,
+										formatarDataBr(item.datainicio),
+										SITUACAO[item.situacao] ?? item.situacao,
+										formatarMoeda(item.valortotal),
+									],
+									empresa?.id
+										? (page, limit) =>
+												locacaoService.listar({
+													idempresa: empresa.id,
+													codigo: codigo || undefined,
+													page,
+													limit,
+												})
+										: undefined,
+								)
+							}
+						/>
+					</div>
 					<Table>
 						<TableHeader>
 							<TableRow>

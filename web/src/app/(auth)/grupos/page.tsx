@@ -19,6 +19,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,6 +48,11 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	TABELA_GRUPOS,
 	useColunasTabelaPersistidas,
@@ -318,19 +324,63 @@ export default function HierarquiasPage() {
 	const comFiltros =
 		!!qAplicado || filtrosColunaAtivos(filtrosColuna) || !!ordenarPor;
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!localStorageEmpresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const resposta = await hierarquiasService.listar({
+				idempresa: localStorageEmpresa.id,
+				page,
+				limit,
+				...(qAplicado ? { q: qAplicado } : {}),
+				...(filtrosColuna.nome ? { nome: filtrosColuna.nome } : {}),
+				...(filtrosColuna.codigo ? { codigo: filtrosColuna.codigo } : {}),
+				...(filtrosColuna.ncm ? { ncm: filtrosColuna.ncm } : {}),
+				...(filtrosColuna.classe !== ""
+					? { classe: Number(filtrosColuna.classe) }
+					: {}),
+				...(filtrosColuna.origem !== ""
+					? { origem: Number(filtrosColuna.origem) }
+					: {}),
+				...(filtrosColuna.comissao ? { comissao: filtrosColuna.comissao } : {}),
+				...(filtrosColuna.enviamobile !== ""
+					? { enviamobile: Number(filtrosColuna.enviamobile) }
+					: {}),
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+			});
+			return {
+				registros: resposta.data,
+				totalPages: resposta.paginacao.totalPages,
+			};
+		});
+	}, [localStorageEmpresa, qAplicado, filtrosColuna, ordenarPor, ordem]);
+
 	return (
 		<PageContainer>
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
 				<div className="flex items-center justify-between px-4">
 					<h1 className="text-2xl font-bold">Grupos</h1>
-					<Button
-						onClick={() => router.push("/grupos/novo")}
-						className="gap-2"
-						disabled={!localStorageEmpresa}
-					>
-						<IconPlus className="size-4" />
-						Cadastrar Novo Grupo
-					</Button>
+					<div className="flex flex-wrap items-center gap-2">
+						<BotaoExportarGrade
+							nomeArquivo="grupos"
+							desabilitado={!localStorageEmpresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
+						<Button
+							onClick={() => router.push("/grupos/novo")}
+							className="gap-2"
+							disabled={!localStorageEmpresa}
+						>
+							<IconPlus className="size-4" />
+							Cadastrar Novo Grupo
+						</Button>
+					</div>
 				</div>
 				<div className="flex flex-wrap items-center justify-between gap-2 px-4">
 					<div className="flex gap-2">

@@ -22,6 +22,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import {
 	type DadosConfirmacaoBaixa,
 	ModalBaixaFinanceiro,
@@ -66,6 +67,11 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	TABELA_CONTAS_RECEBER,
 	useColunasTabelaPersistidas,
@@ -550,6 +556,28 @@ export default function ContasAReceberPage() {
 	const mostrarSkeleton = isLoading || isLoadingPreferencias;
 	const comFiltros = filtrosColunaAtivos(filtrosColuna) || !!ordenarPor || !!buscaAplicada;
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!empresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const resposta = await financeiroService.listar({
+				idempresa: empresa.id,
+				tipo: "R",
+				page,
+				limit,
+				...montarParamsFiltroFinanceiro(filtrosColuna),
+				...(buscaAplicada ? { q: buscaAplicada } : {}),
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+			});
+			return {
+				registros: resposta.data,
+				totalPages: resposta.paginacao.totalPages,
+			};
+		});
+	}, [empresa, filtrosColuna, buscaAplicada, ordenarPor, ordem]);
+
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
 			const isInputFocused =
@@ -601,6 +629,15 @@ export default function ContasAReceberPage() {
 								Dar baixa ({idsSelecionados.length})
 							</Button>
 						)}
+						<BotaoExportarGrade
+							nomeArquivo="contas-receber"
+							desabilitado={!empresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
 						<Button
 							disabled={!empresa}
 							onClick={() => router.push("/contas-receber/novo")}

@@ -41,6 +41,8 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import { obterGradeMemoria } from "@/lib/obter-grade-listagem";
 import {
 	useDashboardMatrizProdutos,
 	useDashboardTopProdutosAvancado,
@@ -196,6 +198,34 @@ export function VendasSection() {
 							<CardTitle>Top produtos</CardTitle>
 							<CardDescription>Ranking com margem e lucro</CardDescription>
 						</div>
+						<div className="flex items-center gap-2">
+							<BotaoExportarGrade
+								nomeArquivo="dashboard-vendas-top-produtos"
+								desabilitado={(tops ?? []).length === 0}
+								obterGrade={(escopo) =>
+									obterGradeMemoria(
+										escopo,
+										[
+											"Produto",
+											"Qtd",
+											"Faturamento",
+											"Custo",
+											"Lucro",
+											"Margem",
+										],
+										tops ?? [],
+										tops ?? [],
+										(item) => [
+											item.nome,
+											formatNumber(item.quantidade, 2),
+											formatCurrency(item.faturamento),
+											formatCurrency(item.custo),
+											formatCurrency(item.lucro),
+											formatPercent(item.margemPct),
+										],
+									)
+								}
+							/>
 						<Select
 							value={ordenacao}
 							onValueChange={(v) => setOrdenacao(v as RankingOrdenacao)}
@@ -210,6 +240,7 @@ export function VendasSection() {
 								<SelectItem value="margem">Margem</SelectItem>
 							</SelectContent>
 						</Select>
+						</div>
 					</CardHeader>
 					<CardContent>
 						<Table>
@@ -252,8 +283,37 @@ export function VendasSection() {
 
 			<VisualErrorBoundary>
 				<Card>
-					<CardHeader>
+					<CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
 						<CardTitle>Matriz produto × indicador</CardTitle>
+						<BotaoExportarGrade
+							nomeArquivo="dashboard-vendas-matriz-produtos"
+							desabilitado={(matriz ?? []).length === 0}
+							obterGrade={(escopo) => {
+								const completo = matriz ?? [];
+								const visiveis = completo.slice(0, 30);
+								return obterGradeMemoria(
+									escopo,
+									[
+										"Produto",
+										"Vendas",
+										"Faturamento",
+										"Custo",
+										"Lucro",
+										"Margem",
+									],
+									visiveis,
+									completo,
+									(item) => [
+										item.nome,
+										formatNumber(item.vendas),
+										formatCurrency(item.faturamento),
+										formatCurrency(item.custo),
+										formatCurrency(item.lucro),
+										formatPercent(item.margemPct),
+									],
+								);
+							}}
+						/>
 					</CardHeader>
 					<CardContent className="overflow-x-auto">
 						<Table>
