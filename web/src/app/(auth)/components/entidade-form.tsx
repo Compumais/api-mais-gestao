@@ -29,7 +29,6 @@ import {
 import { useConsultaCnpjEntidade } from "@/hooks/use-consulta-cnpj-entidade";
 import { useEmpresa } from "@/hooks/use-empresa";
 import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
-import { isGooglePlacesDisponivel } from "@/hooks/use-google-places";
 import { useRascunhoAbaForm } from "@/hooks/use-rascunho-aba-form";
 import { maskCep, maskCpfCnpj, maskPhone } from "@/lib/masks";
 import {
@@ -962,48 +961,36 @@ export function EntidadeForm({
 
 						<Field data-invalid={!!errors.endereco}>
 							<FieldLabel htmlFor="endereco">Endereço</FieldLabel>
-							{isGooglePlacesDisponivel() ? (
-								<AddressAutocompleteInput
-									id="endereco"
-									value={endereco ?? ""}
-									onChange={(valor) =>
-										setValue("endereco", valor, { shouldValidate: true })
+							<AddressAutocompleteInput
+								id="endereco"
+								value={endereco ?? ""}
+								onChange={(valor) =>
+									setValue("endereco", valor, { shouldValidate: true })
+								}
+								onEnderecoSelecionado={(enderecoSelecionado) => {
+									if (enderecoSelecionado.bairro) {
+										setValue("bairro", enderecoSelecionado.bairro, {
+											shouldValidate: true,
+										});
 									}
-									onEnderecoSelecionado={(enderecoSelecionado) => {
-										if (enderecoSelecionado.bairro) {
-											setValue("bairro", enderecoSelecionado.bairro, {
-												shouldValidate: true,
-											});
-										}
-										if (enderecoSelecionado.idestado) {
-											setValue("idestado", enderecoSelecionado.idestado, {
-												shouldValidate: true,
-											});
-										}
-										if (enderecoSelecionado.cep) {
-											setValue("cep", maskCep(enderecoSelecionado.cep), {
-												shouldValidate: true,
-											});
-										}
-									}}
-									idestado={idestado}
-									cepConsultado={cepConsultado}
-									aria-invalid={!!errors.endereco}
-									aria-describedby={
-										errors.endereco ? "endereco-error" : undefined
+									if (enderecoSelecionado.idestado) {
+										setValue("idestado", enderecoSelecionado.idestado, {
+											shouldValidate: true,
+										});
 									}
-								/>
-							) : (
-								<Input
-									id="endereco"
-									placeholder="Rua, Avenida, etc."
-									aria-invalid={!!errors.endereco}
-									aria-describedby={
-										errors.endereco ? "endereco-error" : undefined
+									if (enderecoSelecionado.cep) {
+										setValue("cep", maskCep(enderecoSelecionado.cep), {
+											shouldValidate: true,
+										});
 									}
-									{...register("endereco")}
-								/>
-							)}
+								}}
+								idestado={idestado}
+								cepConsultado={cepConsultado}
+								aria-invalid={!!errors.endereco}
+								aria-describedby={
+									errors.endereco ? "endereco-error" : undefined
+								}
+							/>
 							<FieldError errors={errors.endereco ? [errors.endereco] : []} />
 						</Field>
 

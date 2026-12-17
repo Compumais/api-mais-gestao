@@ -12,11 +12,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useChaveGoogleMaps } from "@/hooks/use-chave-google-maps";
 import {
 	type EnderecoDoPonto,
 	geocodificarEndereco,
 	geocodificarPonto,
-	googleMapsDisponivel,
 } from "@/lib/google-maps";
 import { localidadesService } from "@/services/localidades.service";
 import { MapaGoogle } from "./mapa-google";
@@ -51,6 +51,7 @@ export function ApontarEnderecoDialog({
 	enderecoAtual,
 	onConfirmar,
 }: Props) {
+	const { disponivel, carregando: carregandoMapa } = useChaveGoogleMaps();
 	const [ponto, setPonto] = useState<EnderecoDoPonto | null>(null);
 	const [busca, setBusca] = useState(enderecoAtual);
 	const [buscando, setBuscando] = useState(false);
@@ -187,7 +188,9 @@ export function ApontarEnderecoDialog({
 					<p className="text-muted-foreground">
 						Clique no mapa para marcar onde o equipamento está.
 					</p>
-					{aberto && googleMapsDisponivel() ? (
+					{carregandoMapa ? (
+						<p>Carregando mapa...</p>
+					) : disponivel ? (
 						<MapaGoogle
 							marcadores={marcadores}
 							ajustarEnquadramento
@@ -197,8 +200,7 @@ export function ApontarEnderecoDialog({
 						/>
 					) : (
 						<p>
-							Configure NEXT_PUBLIC_GOOGLE_PLACES_API_KEY para apontar o
-							endereço no Google Maps.
+							O administrador ainda não configurou a chave do Google Maps.
 						</p>
 					)}
 					{ponto && (

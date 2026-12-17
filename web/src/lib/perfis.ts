@@ -16,6 +16,7 @@ export const SUPER_ALLOWED_ROUTES = [
 	"/super/banco-imagens",
 	"/super/informativos",
 	"/super/cms",
+	"/super/configuracoes",
 ] as const;
 
 export const GARCOM_ALLOWED_ROUTES = [

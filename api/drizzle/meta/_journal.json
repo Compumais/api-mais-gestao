@@ -953,6 +953,13 @@
                         "when":  1797264000000,
                         "tag":  "0133_schema_pl_010i",
                         "breakpoints":  true
+                    },
+                    {
+                        "idx":  135,
+                        "version":  "7",
+                        "when":  1797529792489,
+                        "tag":  "0134_configuracao_google_maps",
+                        "breakpoints":  true
                     }
                 ]
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { configuracaoPlataformaService } from "@/services/configuracao-plataforma.service";
+
 type ComponenteEndereco = {
 	long_name: string;
 	short_name: string;
@@ -70,58 +72,103 @@ export type EnderecoDoPonto = {
 	cidade: string;
 };
 
-const GOOGLE_MAPS_API_KEY =
+const CHAVE_AMBIENTE =
 	process.env.NEXT_PUBLIC_GOOGLE_PLACES_API_KEY?.trim() ?? "";
 
-let scriptPromise: Promise<void> | null = null;
+let chaveCache: string | undefined;
+let chaveDoScript: string | null = null;
+let scriptPromise: Promise<GoogleMapsApi> | null = null;
 
-export function googleMapsDisponivel() {
-	return Boolean(GOOGLE_MAPS_API_KEY);
+export function limparCacheChaveGoogleMaps() {
+	chaveCache = undefined;
 }
 
-export async function carregarGoogleMaps() {
+export async function resolverChaveGoogleMaps() {
+	if (chaveCache !== undefined) return chaveCache;
+
+	try {
+		const dados = await configuracaoPlataformaService.obterChaveGoogleMaps();
+		chaveCache = dados.chave?.trim() || CHAVE_AMBIENTE;
+		return chaveCache;
+	} catch (erro) {
+		if (CHAVE_AMBIENTE) {
+			chaveCache = CHAVE_AMBIENTE;
+			return chaveCache;
+		}
+		throw erro;
+	}
+}
+
+async function garantirScript(chave: string) {
 	if (typeof window === "undefined") {
 		throw new Error("Google Maps indisponível no servidor");
 	}
-	if (!GOOGLE_MAPS_API_KEY) {
-		throw new Error("Chave do Google Maps não configurada");
+	if (scriptPromise) {
+		if (chaveDoScript !== chave) {
+			throw new Error(
+				"O Google Maps já foi carregado com outra chave. Recarregue a página para testar de novo.",
+			);
+		}
+		return scriptPromise;
 	}
 
-	if (!scriptPromise) {
-		scriptPromise = new Promise((resolve, reject) => {
-			const scriptId = "google-maps-places-script";
-			const existente = document.getElementById(scriptId);
-			if (existente) {
-				if ((window as GoogleMapsWindow).google?.maps) {
-					resolve();
-					return;
-				}
-				existente.addEventListener("load", () => resolve());
-				existente.addEventListener("error", () =>
-					reject(new Error("Falha ao carregar o Google Maps")),
-				);
+	chaveDoScript = chave;
+	scriptPromise = new Promise<GoogleMapsApi>((resolve, reject) => {
+		const scriptId = "google-maps-places-script";
+		const existente = document.getElementById(scriptId);
+		const concluir = () => {
+			const maps = (window as GoogleMapsWindow).google?.maps;
+			if (!maps?.importLibrary) {
+				reject(new Error("Google Maps indisponível"));
 				return;
 			}
+			resolve(maps);
+		};
 
-			const script = document.createElement("script");
-			script.id = scriptId;
-			script.async = true;
-			script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=places&loading=async&v=weekly`;
-			script.onload = () => resolve();
-			script.onerror = () => {
-				scriptPromise = null;
-				reject(new Error("Falha ao carregar o Google Maps"));
-			};
-			document.head.appendChild(script);
-		});
-	}
+		if (existente) {
+			if ((window as GoogleMapsWindow).google?.maps) {
+				concluir();
+				return;
+			}
+			existente.addEventListener("load", concluir);
+			existente.addEventListener("error", () =>
+				reject(new Error("Falha ao carregar o Google Maps")),
+			);
+			return;
+		}
 
-	await scriptPromise;
-	const maps = (window as GoogleMapsWindow).google?.maps;
-	if (!maps?.importLibrary) {
-		throw new Error("Google Maps indisponível");
+		const script = document.createElement("script");
+		script.id = scriptId;
+		script.async = true;
+		script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(chave)}&libraries=places&loading=async&v=weekly`;
+		script.onload = concluir;
+		script.onerror = () => reject(new Error("Falha ao carregar o Google Maps"));
+		document.head.appendChild(script);
+	}).catch((erro: unknown) => {
+		scriptPromise = null;
+		chaveDoScript = null;
+		throw erro;
+	});
+
+	return scriptPromise;
+}
+
+export async function carregarBibliotecaMapa(chave: string) {
+	const normalizada = chave.trim();
+	if (!normalizada) {
+		throw new Error("Chave do Google Maps não configurada");
 	}
+	const maps = await garantirScript(normalizada);
 	await maps.importLibrary("maps");
+	return maps;
+}
+
+export async function carregarGoogleMaps() {
+	const chave = await resolverChaveGoogleMaps();
+	if (!chave) {
+		throw new Error("Chave do Google Maps não configurada");
+	}
+	const maps = await carregarBibliotecaMapa(chave);
 	await maps.importLibrary("geocoding");
 	await maps.importLibrary("places");
 	return maps;

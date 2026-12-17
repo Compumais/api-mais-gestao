@@ -4,6 +4,7 @@ import {
 	IconChartBar,
 	IconCreditCard,
 	IconInfoCircle,
+	IconMapPin,
 	IconNews,
 	IconPhoto,
 	IconUserPlus,
@@ -51,6 +52,11 @@ export const SUPER_NAV = {
 			title: "CMS",
 			url: "/super/cms",
 			icon: IconNews,
+		},
+		{
+			title: "Configurações",
+			url: "/super/configuracoes",
+			icon: IconMapPin,
 		},
 	],
 	navSecondary: [

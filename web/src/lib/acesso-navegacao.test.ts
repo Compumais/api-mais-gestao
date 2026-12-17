@@ -131,4 +131,8 @@ describe("rotas super", () => {
 	it("permite /super/banco-imagens", () => {
 		expect(isRouteAllowedForSuper("/super/banco-imagens")).toBe(true);
 	});
+
+	it("permite /super/configuracoes", () => {
+		expect(isRouteAllowedForSuper("/super/configuracoes")).toBe(true);
+	});
 });
