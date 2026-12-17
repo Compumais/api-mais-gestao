@@ -29,6 +29,8 @@ import {
 	type RegimeApropriacao,
 } from "@/constants/centro-custo-constants";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import { obterGradeEstatica } from "@/lib/obter-grade-listagem";
 import { budgetsCentroCustoService } from "@/services/budgets-centro-custo.service";
 import { PageContainer } from "../components/page-container";
 
@@ -167,7 +169,36 @@ export default function OrcamentoCentroCustosPage() {
 									<TableCell>Consumo</TableCell>
 								</TableSkeleton>
 							) : (
-								<Table>
+								<>
+									<div className="flex justify-end border-b px-4 py-2">
+										<BotaoExportarGrade
+											nomeArquivo="orcamento-centro-custos"
+											desabilitado={itens.length === 0}
+											obterGrade={() =>
+												obterGradeEstatica(
+													[
+														"Centro de custo",
+														"Plano de contas",
+														"Limite",
+														"Realizado",
+														"Saldo",
+														"Execução",
+													],
+													itens.map((item) => [
+														`${item.centrocustocodigo ? `${item.centrocustocodigo} - ` : ""}${item.centrocustonome}`,
+														item.idplanocontas
+															? `${item.planocontascodigo ? `${item.planocontascodigo} - ` : ""}${item.planocontasnome ?? item.idplanocontas}`
+															: "Geral",
+														formatarMoeda(item.limite),
+														formatarMoeda(item.realizado),
+														formatarMoeda(item.saldo),
+														`${item.percentualExecucao.toFixed(1)}%`,
+													]),
+												)
+											}
+										/>
+									</div>
+									<Table>
 									<TableHeader>
 										<TableRow>
 											<TableHead>Centro de custo</TableHead>
@@ -231,6 +262,7 @@ export default function OrcamentoCentroCustosPage() {
 										)}
 									</TableBody>
 								</Table>
+								</>
 							)}
 						</>
 					)}

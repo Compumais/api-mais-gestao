@@ -1,8 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,6 +23,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { montarGrade } from "@/lib/exportar-grade";
 import {
 	type AdminModuloSaas,
 	type AdminPlanoSaas,
@@ -489,6 +491,45 @@ export default function SuperPlanosPage() {
 		queryFn: adminService.listarPlanosSaas,
 	});
 
+	const obterGradeCatalogo = useCallback(() => {
+		const planos = data?.planos ?? [];
+		const modulos = data?.modulos ?? [];
+		return montarGrade(
+			[
+				"Tipo",
+				"Código",
+				"Nome",
+				"Descrição",
+				"Valor mensal",
+				"Máx. empresas",
+				"Máx. usuários",
+				"Ativo",
+			],
+			[
+				...planos.map((plano) => [
+					"Plano",
+					plano.codigo,
+					plano.nome,
+					plano.descricao ?? "",
+					plano.valormensal,
+					plano.maxempresas,
+					plano.maxusuarios,
+					plano.ativo ? "Sim" : "Não",
+				]),
+				...modulos.map((modulo) => [
+					"Módulo",
+					modulo.codigo,
+					modulo.nome,
+					modulo.descricao ?? "",
+					modulo.valormensal,
+					"",
+					"",
+					modulo.ativo ? "Sim" : "Não",
+				]),
+			],
+		);
+	}, [data?.modulos, data?.planos]);
+
 	if (isLoading) return <p>Carregando catálogo...</p>;
 
 	return (
@@ -501,6 +542,10 @@ export default function SuperPlanosPage() {
 					</p>
 				</div>
 				<div className="flex gap-2">
+					<BotaoExportarGrade
+						nomeArquivo="planos-modulos"
+						obterGrade={async () => obterGradeCatalogo()}
+					/>
 					<Button variant="outline" onClick={() => setNovoModuloAberto(true)}>
 						Novo módulo
 					</Button>

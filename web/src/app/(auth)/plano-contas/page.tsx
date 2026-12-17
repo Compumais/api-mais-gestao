@@ -1,17 +1,12 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import {
-	Download,
-	FileDown,
-	FileSpreadsheet,
-	FileText,
-	PlusIcon,
-} from "lucide-react";
+import { Download, FileSpreadsheet, FileText, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { ImportarPlanoContasDialog } from "@/app/(auth)/plano-contas/componentes/importar-plano-contas-dialog";
 import { PlanoContasTree } from "@/app/(auth)/plano-contas/componentes/plano-contas-tree";
 import { Button } from "@/components/ui/button";
@@ -23,6 +18,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useEmpresa } from "@/hooks/use-empresa";
 import { baixarArquivo } from "@/lib/baixar-arquivo";
+import {
+	coletarTodasAsPaginas,
+	montarGrade,
+} from "@/lib/exportar-grade";
 import {
 	type FormatoImportacaoPlanoContas,
 	planoContasService,
@@ -71,30 +70,33 @@ export default function PlanoContasPage() {
 		},
 	});
 
-	const exportarPlanoMutation = useMutation({
-		mutationFn: async (formato: FormatoImportacaoPlanoContas) => {
-			if (!empresa?.id) {
-				throw new Error(
-					"Selecione uma empresa para exportar o plano de contas",
-				);
-			}
-
-			const blob = await planoContasService.exportar(empresa.id, formato);
-			return { blob, formato };
-		},
-		onSuccess: ({ blob, formato }) => {
-			baixarArquivo(blob, `plano-de-contas.${formato}`);
-			toast.success("Plano de contas exportado com sucesso");
-		},
-		onError: (error: Error) => {
-			toast.error(error.message || "Erro ao exportar plano de contas");
-		},
-	});
-
-	const exportacaoDesabilitada =
-		!empresa?.id ||
-		exportarPlanoMutation.isPending ||
-		baixarModeloMutation.isPending;
+	const obterGradePlano = useCallback(async () => {
+		if (!empresa?.id) {
+			return montarGrade([], []);
+		}
+		const planos = await coletarTodasAsPaginas(async (page, limit) => {
+			const resposta = await planoContasService.listar({
+				idempresa: empresa.id,
+				listarTudo: true,
+				limit,
+				page,
+			});
+			const totalPages = Math.max(
+				1,
+				Math.ceil(resposta.paginacao.total / limit),
+			);
+			return { registros: resposta.data, totalPages };
+		});
+		return montarGrade(
+			["Código", "Nome", "Tipo movimento", "Inativo"],
+			planos.map((plano) => [
+				plano.codigo ?? "",
+				plano.nome ?? "",
+				plano.tipomovimento ?? "",
+				plano.inativo === 1 ? "Sim" : "Não",
+			]),
+		);
+	}, [empresa?.id]);
 
 	return (
 		<PageContainer>
@@ -144,32 +146,13 @@ export default function PlanoContasPage() {
 									</DropdownMenuItem>
 								</DropdownMenuContent>
 							</DropdownMenu>
-							<DropdownMenu>
-								<DropdownMenuTrigger asChild>
-									<Button
-										variant="outline"
-										className="rounded-l-none"
-										disabled={exportacaoDesabilitada}
-									>
-										<FileDown className="h-4 w-4" aria-hidden="true" />
-										Exportar
-									</Button>
-								</DropdownMenuTrigger>
-								<DropdownMenuContent align="end">
-									<DropdownMenuItem
-										onClick={() => exportarPlanoMutation.mutate("csv")}
-									>
-										Exportar CSV
-									</DropdownMenuItem>
-									<DropdownMenuItem
-										onClick={() => exportarPlanoMutation.mutate("xlsx")}
-									>
-										Exportar XLSX
-									</DropdownMenuItem>
-								</DropdownMenuContent>
-							</DropdownMenu>
 						</div>
 
+						<BotaoExportarGrade
+							nomeArquivo="plano-contas"
+							desabilitado={!empresa?.id}
+							obterGrade={async () => obterGradePlano()}
+						/>
 						<Button asChild>
 							<Link href="/plano-contas/novo">
 								<PlusIcon className="h-4 w-4" />

@@ -25,7 +25,9 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { useDashboardRentabilidade } from "@/hooks/dashboard/use-dashboard-queries";
+import { obterGradeEstatica } from "@/lib/obter-grade-listagem";
 import {
 	formatCurrency,
 	formatNumber,
@@ -99,12 +101,40 @@ export function RentabilidadeSection() {
 
 			<VisualErrorBoundary>
 				<Card>
-					<CardHeader>
-						<CardTitle>Quadrante volume × margem</CardTitle>
-						<CardDescription>
-							Alto volume + alta margem = estrela; baixo volume + baixa margem =
-							revisar
-						</CardDescription>
+					<CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+						<div className="space-y-1.5">
+							<CardTitle>Quadrante volume × margem</CardTitle>
+							<CardDescription>
+								Alto volume + alta margem = estrela; baixo volume + baixa margem =
+								revisar
+							</CardDescription>
+						</div>
+						<BotaoExportarGrade
+							nomeArquivo="dashboard-rentabilidade"
+							desabilitado={data.itens.length === 0}
+							obterGrade={() =>
+								obterGradeEstatica(
+									[
+										"Item",
+										"Quadrante",
+										"Qtd",
+										"Receita",
+										"Custo",
+										"Lucro",
+										"Margem",
+									],
+									data.itens.map((item) => [
+										item.nome,
+										QUADRANTE_LABEL[item.quadrante],
+										formatNumber(item.quantidade, 2),
+										formatCurrency(item.faturamento),
+										formatCurrency(item.custo),
+										formatCurrency(item.lucro),
+										formatPercent(item.margemPct),
+									]),
+								)
+							}
+						/>
 					</CardHeader>
 					<CardContent className="overflow-x-auto">
 						<Table>

@@ -12,8 +12,9 @@ import {
 } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,6 +27,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { formatDateTimeBrasilia } from "@/lib/date";
+import { montarGrade } from "@/lib/exportar-grade";
 import { adminService } from "@/services/admin.service";
 
 function normalizarTexto(valor: string): string {
@@ -86,6 +88,33 @@ export default function SuperCmsPage() {
 		});
 	}, [posts, busca]);
 
+	const gradePosts = useCallback(
+		(lista: typeof postsFiltrados) =>
+			montarGrade(
+				[
+					"Título",
+					"Categoria",
+					"Breve descrição",
+					"Likes",
+					"Deslikes",
+					"Última alteração",
+					"Autor",
+					"Publicado",
+				],
+				lista.map((post) => [
+					post.titulo,
+					post.categoria ?? "",
+					post.subtitulo ?? "",
+					post.likesCount ?? 0,
+					post.dislikesCount ?? 0,
+					formatDateTimeBrasilia(post.atualizadoem),
+					post.autorNome ?? "",
+					post.publicado ? "Sim" : "Não",
+				]),
+			),
+		[],
+	);
+
 	return (
 		<div className="space-y-6">
 			<div className="flex flex-wrap items-start justify-between gap-4">
@@ -95,12 +124,22 @@ export default function SuperCmsPage() {
 						Gerencie as postagens da Central de Ajuda
 					</p>
 				</div>
+				<div className="flex flex-wrap items-center gap-2">
+					<BotaoExportarGrade
+						nomeArquivo="cms-ajuda"
+						obterGrade={async (escopo) =>
+							gradePosts(
+								escopo === "visualizada" ? postsFiltrados : posts,
+							)
+						}
+					/>
 				<Button asChild>
 					<Link href="/super/cms/nova">
 						<IconPlus className="size-4" />
 						Nova postagem
 					</Link>
 				</Button>
+				</div>
 			</div>
 
 			{posts.length > 0 && (

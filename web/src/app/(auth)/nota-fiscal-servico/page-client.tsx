@@ -16,6 +16,7 @@ import Link from "next/link";
 import { useCallback, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertaVencimentoCertificado } from "@/components/alerta-vencimento-certificado";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
 import { TableSkeleton } from "@/components/table-skeleton";
 import {
@@ -54,6 +55,11 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { NFE_STATUS } from "@/constants/nfe-status";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	TABELA_NOTA_FISCAL_SERVICO,
 	useColunasTabelaPersistidas,
@@ -339,6 +345,37 @@ export default function NotaFiscalServicoPage() {
 		],
 	);
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!empresa) return [];
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const res = await listarNfsesEmitidas({
+				idempresa: empresa.id,
+				page,
+				limit,
+				...(qAplicado ? { q: qAplicado } : {}),
+				...(filtrosColuna.numero ? { numero: filtrosColuna.numero } : {}),
+				...(filtrosColuna.numeronfse
+					? { numeronfse: filtrosColuna.numeronfse }
+					: {}),
+				...(filtrosColuna.razaosocial
+					? { razaosocial: filtrosColuna.razaosocial }
+					: {}),
+				...(filtrosColuna.emissao
+					? {
+							dataInicio: filtrosColuna.emissao,
+							dataFim: filtrosColuna.emissao,
+						}
+					: {}),
+				...(filtrosColuna.status
+					? { status: Number(filtrosColuna.status) }
+					: {}),
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+			});
+			return { registros: res.data, totalPages: res.paginacao.totalPages };
+		});
+	}, [empresa, qAplicado, filtrosColuna, ordenarPor, ordem]);
+
 	const table = useReactTable({
 		data: data?.data ?? [],
 		columns,
@@ -377,6 +414,15 @@ export default function NotaFiscalServicoPage() {
 						</p>
 					</div>
 					<div className="flex items-center gap-2">
+						<BotaoExportarGrade
+							nomeArquivo="nota-fiscal-servico"
+							desabilitado={!empresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
 						<AvisoAmbienteNfse ambiente={nfseConfiguracao?.ambiente} />
 						<Button asChild>
 							<Link href="/nota-fiscal-servico/nova">

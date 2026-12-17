@@ -14,7 +14,8 @@ import {
 	useReactTable,
 } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,10 +38,17 @@ import {
 	TABELA_ORDENS_SERVICO,
 	useColunasTabelaPersistidas,
 } from "@/hooks/use-preferencias-ui-usuario";
-import type {
-	ConfiguracaoOrdemServico,
-	OrdemServico,
-	TipoOrdemServicoEvento,
+import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
+import {
+	type ConfiguracaoOrdemServico,
+	ordemServicoService,
+	type OrdemServico,
+	type TipoOrdemServicoEvento,
 } from "@/services/ordem-servico.service";
 import { osBloqueadaEdicao, osPodeExcluir } from "@/util/ordem-servico-ui";
 import {
@@ -76,6 +84,12 @@ type OrdensServicoTabelaProps = {
 	onFiltrarColuna: (colunaId: string, valor: string) => void;
 	configFiltroPorColuna: Record<string, ConfigFiltroColunaOs>;
 };
+
+function numeroOpcional(valor: string): number | undefined {
+	if (valor.trim() === "") return undefined;
+	const n = Number(valor);
+	return Number.isFinite(n) ? n : undefined;
+}
 
 function rotuloColuna(column: {
 	id: string;
@@ -113,6 +127,7 @@ export function OrdensServicoTabela({
 	configFiltroPorColuna,
 }: OrdensServicoTabelaProps) {
 	const router = useRouter();
+	const { localStorageEmpresa: empresa } = useEmpresa();
 
 	const visibilidadePadrao = useMemo(
 		() =>
@@ -213,6 +228,65 @@ export function OrdensServicoTabela({
 		],
 	);
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!empresa) return [];
+		return coletarTodasAsPaginas(async (pageBusca, limitBusca) => {
+			const res = await ordemServicoService.listar({
+				idempresa: empresa.id,
+				page: pageBusca,
+				limit: limitBusca,
+				dataInicio: filtros.dataInicio || undefined,
+				dataFim: filtros.dataFim || undefined,
+				idcliente: filtros.idcliente || undefined,
+				idultimotecnico: filtros.idultimotecnico || undefined,
+				idatendente: filtros.idatendente || undefined,
+				idobjeto: filtros.idobjeto || undefined,
+				idarea: filtros.idarea || undefined,
+				idtipoproblema: filtros.idtipoproblema || undefined,
+				status: numeroOpcional(filtros.status),
+				codigo: numeroOpcional(filtros.codigo),
+				orcamento: numeroOpcional(filtros.orcamento),
+				busca: filtros.busca || undefined,
+				cnpjcpfcliente: filtros.cnpjcpfcliente || undefined,
+				geroufinanceiro: numeroOpcional(filtros.geroufinanceiro),
+				faturouparanota: numeroOpcional(filtros.faturouparanota),
+				faturouparacupom: numeroOpcional(filtros.faturouparacupom),
+				agendamento: filtros.agendamento || undefined,
+				previsaoconclusao: filtros.previsaoconclusao || undefined,
+				dataultimoevento: filtros.dataultimoevento || undefined,
+				problemadescrito: filtros.problemadescrito || undefined,
+				laudotecnico: filtros.laudotecnico || undefined,
+				observacao: filtros.observacao || undefined,
+				descricaotipoultimoevento:
+					filtros.descricaotipoultimoevento || undefined,
+				descricaoultimoevento: filtros.descricaoultimoevento || undefined,
+				placa: filtros.placa || undefined,
+				marca: filtros.marca || undefined,
+				modelo: filtros.modelo || undefined,
+				renavam: filtros.renavam || undefined,
+				extra1: filtros.extra1 || undefined,
+				extra2: filtros.extra2 || undefined,
+				extra3: filtros.extra3 || undefined,
+				extra4: filtros.extra4 || undefined,
+				extra5: filtros.extra5 || undefined,
+				extra6: filtros.extra6 || undefined,
+				extra7: filtros.extra7 || undefined,
+				extra8: filtros.extra8 || undefined,
+				extra9: filtros.extra9 || undefined,
+				extra10: filtros.extra10 || undefined,
+				extra11: filtros.extra11 || undefined,
+				extra12: filtros.extra12 || undefined,
+				extra13: filtros.extra13 || undefined,
+				extra14: filtros.extra14 || undefined,
+				extra15: filtros.extra15 || undefined,
+				extra16: filtros.extra16 || undefined,
+				ordenarPor: ordenarPor || undefined,
+				ordem: ordem || undefined,
+			});
+			return { registros: res.data, totalPages: res.paginacao.totalPages };
+		});
+	}, [empresa, filtros, ordenarPor, ordem]);
+
 	const tabela = useReactTable({
 		data: ordens,
 		columns: colunas,
@@ -229,7 +303,16 @@ export function OrdensServicoTabela({
 
 	return (
 		<div className="flex flex-col gap-3">
-			<div className="flex justify-end">
+			<div className="flex justify-end gap-2">
+				<BotaoExportarGrade
+					nomeArquivo="ordens-servico"
+					desabilitado={!empresa}
+					obterGrade={async (escopo) =>
+						escopo === "visualizada"
+							? gradeDaTabela(tabela, "pagina")
+							: gradeDeRegistros(tabela, await buscarFiltrados())
+					}
+				/>
 				<DropdownMenu>
 					<DropdownMenuTrigger asChild>
 						<Button variant="outline" size="sm">

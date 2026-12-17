@@ -24,7 +24,9 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { useDashboardDreAvancado } from "@/hooks/dashboard/use-dashboard-queries";
+import { obterGradeEstatica } from "@/lib/obter-grade-listagem";
 import { formatCurrency, formatPercent } from "@/lib/dashboard-periodo";
 import { anoMesBrasilia } from "@/lib/date";
 import { cn } from "@/lib/utils";
@@ -123,12 +125,30 @@ export function DreSection() {
 
 			<VisualErrorBoundary>
 				<Card>
-					<CardHeader>
-						<CardTitle>DRE gerencial</CardTitle>
-						<CardDescription>
-							Receita, CMV, custos variáveis e fixos, investimentos, margem e
-							lucro
-						</CardDescription>
+					<CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+						<div className="space-y-1.5">
+							<CardTitle>DRE gerencial</CardTitle>
+							<CardDescription>
+								Receita, CMV, custos variáveis e fixos, investimentos, margem e
+								lucro
+							</CardDescription>
+						</div>
+						{data ? (
+							<BotaoExportarGrade
+								nomeArquivo="dashboard-dre"
+								desabilitado={data.linhas.length === 0}
+								obterGrade={() =>
+									obterGradeEstatica(
+										["Indicador", "Valor", "% Receita"],
+										data.linhas.map((linha) => [
+											linha.nome,
+											formatCurrency(linha.valor),
+											formatPercent(linha.percentualReceita),
+										]),
+									)
+								}
+							/>
+						) : null}
 					</CardHeader>
 					<CardContent>
 						{isLoading || !data ? (

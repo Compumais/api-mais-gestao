@@ -3,8 +3,9 @@
 import { IconLayoutGrid, IconList } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +31,7 @@ import { useEmpresa } from "@/hooks/use-empresa";
 import { marcarAcessoBaseAtivo } from "@/lib/acesso-base";
 import { setSessionToken } from "@/lib/auth-token";
 import { formatDateTimeBrasilia } from "@/lib/date";
+import { montarGrade } from "@/lib/exportar-grade";
 import { acessoBaseService } from "@/services/acesso-base.service";
 import { type AdminEmpresa, adminService } from "@/services/admin.service";
 import { DialogEntitlementProprietario } from "../components/dialog-entitlement-proprietario";
@@ -129,6 +131,31 @@ export default function SuperEmpresasPage() {
 		});
 	}, [busca, data?.empresas, exibirInativas]);
 
+	const gradeEmpresas = useCallback(
+		(lista: AdminEmpresa[]) =>
+			montarGrade(
+				[
+					"Nome",
+					"CNPJ",
+					"Proprietário",
+					"E-mail proprietário",
+					"Plano",
+					"Último acesso",
+					"Status",
+				],
+				lista.map((empresa) => [
+					empresa.nome ?? "",
+					empresa.cnpj ?? "",
+					empresa.proprietarioNome ?? "",
+					empresa.proprietarioEmail ?? "",
+					rotuloPlano(empresa),
+					rotuloUltimoAcesso(empresa),
+					empresaInativa(empresa) ? "Inativa" : "Ativa",
+				]),
+			),
+		[],
+	);
+
 	function renderAcoes(empresa: AdminEmpresa, larguraCheia = false) {
 		const inativa = empresaInativa(empresa);
 		const alterandoStatus =
@@ -190,22 +217,28 @@ export default function SuperEmpresasPage() {
 						plano/módulos do proprietário
 					</p>
 				</div>
-				<ToggleGroup
-					type="single"
-					variant="outline"
-					value={modo}
-					onValueChange={(value) => {
-						if (value === "cards" || value === "tabela") setModo(value);
-					}}
-					aria-label="Modo de visualização"
-				>
-					<ToggleGroupItem value="cards" aria-label="Cards">
-						<IconLayoutGrid className="size-4" />
-					</ToggleGroupItem>
-					<ToggleGroupItem value="tabela" aria-label="Tabela">
-						<IconList className="size-4" />
-					</ToggleGroupItem>
-				</ToggleGroup>
+				<div className="flex flex-wrap items-center gap-2">
+					<BotaoExportarGrade
+						nomeArquivo="empresas"
+						obterGrade={async () => gradeEmpresas(empresasFiltradas)}
+					/>
+					<ToggleGroup
+						type="single"
+						variant="outline"
+						value={modo}
+						onValueChange={(value) => {
+							if (value === "cards" || value === "tabela") setModo(value);
+						}}
+						aria-label="Modo de visualização"
+					>
+						<ToggleGroupItem value="cards" aria-label="Cards">
+							<IconLayoutGrid className="size-4" />
+						</ToggleGroupItem>
+						<ToggleGroupItem value="tabela" aria-label="Tabela">
+							<IconList className="size-4" />
+						</ToggleGroupItem>
+					</ToggleGroup>
+				</div>
 			</div>
 
 			<div className="flex flex-col gap-3 sm:flex-row sm:items-center">

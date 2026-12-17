@@ -25,7 +25,9 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { obterGradeEstatica } from "@/lib/obter-grade-listagem";
 import { hojeBrasiliaIsoDate } from "@/lib/date";
 import { dashboardService } from "@/services/dashboard.service";
 
@@ -96,11 +98,42 @@ export function ControleSection() {
 
 			<VisualErrorBoundary>
 				<Card>
-					<CardHeader>
-						<CardTitle>Despesas por Plano de Contas — {ano}</CardTitle>
-						<CardDescription>
-							Valores mensais por conta de despesa
-						</CardDescription>
+					<CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+						<div className="space-y-1.5">
+							<CardTitle>Despesas por Plano de Contas — {ano}</CardTitle>
+							<CardDescription>
+								Valores mensais por conta de despesa
+							</CardDescription>
+						</div>
+						{data ? (
+							<BotaoExportarGrade
+								nomeArquivo="dashboard-controle-plano-contas"
+								desabilitado={(data.linhas ?? []).length === 0}
+								obterGrade={() => {
+									const cabecalhos = [
+										"Plano de Contas",
+										...MESES,
+										"Total",
+									];
+									const linhasGrade = (data.linhas ?? []).map((linha) => [
+										`${linha.codigo ? `${linha.codigo} — ` : ""}${linha.nome ?? "Sem nome"}`,
+										...linha.meses.map((valor) =>
+											valor !== 0
+												? formatCurrency(Math.abs(valor))
+												: "—",
+										),
+										formatCurrency(Math.abs(linha.total)),
+									]);
+									const saldos = data.saldoLiquidoMensal ?? Array(12).fill(0);
+									linhasGrade.push([
+										"Saldo Líquido",
+										...saldos.map((valor) => formatCurrency(valor)),
+										formatCurrency(saldos.reduce((a, b) => a + b, 0)),
+									]);
+									return obterGradeEstatica(cabecalhos, linhasGrade);
+								}}
+							/>
+						) : null}
 					</CardHeader>
 					<CardContent className="overflow-x-auto">
 						{isLoading ? (

@@ -251,6 +251,8 @@ describe("listarFinanceirosService", () => {
 		vi.mocked(financeiroRepository.listarFinanceiro).mockResolvedValue({
 			financeiros: financeirosMock,
 			total: 2,
+			somaValor: 0,
+			somaSaldo: 0,
 		});
 
 		const resultado = await listarFinanceirosService({
@@ -287,6 +289,8 @@ describe("listarFinanceirosService", () => {
 		vi.mocked(financeiroRepository.listarFinanceiro).mockResolvedValue({
 			financeiros: [financeirosMock[0]!],
 			total: 1,
+			somaValor: 0,
+			somaSaldo: 0,
 		});
 
 		const resultado = await listarFinanceirosService({
@@ -315,6 +319,8 @@ describe("listarFinanceirosService", () => {
 		vi.mocked(financeiroRepository.listarFinanceiro).mockResolvedValue({
 			financeiros: financeirosMock,
 			total: 2,
+			somaValor: 0,
+			somaSaldo: 0,
 		});
 
 		const resultado = await listarFinanceirosService({
@@ -342,6 +348,8 @@ describe("listarFinanceirosService", () => {
 		vi.mocked(financeiroRepository.listarFinanceiro).mockResolvedValue({
 			financeiros: financeirosMock,
 			total: 25,
+			somaValor: 0,
+			somaSaldo: 0,
 		});
 
 		const resultado = await listarFinanceirosService({
@@ -374,6 +382,8 @@ describe("listarFinanceirosService", () => {
 		vi.mocked(financeiroRepository.listarFinanceiro).mockResolvedValue({
 			financeiros: financeirosMock,
 			total: 25,
+			somaValor: 0,
+			somaSaldo: 0,
 		});
 
 		const resultado = await listarFinanceirosService({
@@ -395,6 +405,8 @@ describe("listarFinanceirosService", () => {
 		vi.mocked(financeiroRepository.listarFinanceiro).mockResolvedValue({
 			financeiros: [],
 			total: 0,
+			somaValor: 0,
+			somaSaldo: 0,
 		});
 
 		const resultado = await listarFinanceirosService({
@@ -416,6 +428,8 @@ describe("listarFinanceirosService", () => {
 		vi.mocked(financeiroRepository.listarFinanceiro).mockResolvedValue({
 			financeiros: [financeirosMock[0]!],
 			total: 1,
+			somaValor: 0,
+			somaSaldo: 0,
 		});
 
 		const resultado = await listarFinanceirosService({
@@ -442,6 +456,8 @@ describe("listarFinanceirosService", () => {
 		vi.mocked(financeiroRepository.listarFinanceiro).mockResolvedValue({
 			financeiros: [financeirosMock[0]!],
 			total: 1,
+			somaValor: 0,
+			somaSaldo: 0,
 		});
 
 		const resultado = await listarFinanceirosService({

@@ -33,7 +33,9 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { obterGradeListagem } from "@/lib/obter-grade-listagem";
 import {
 	type ParametrizacaoTributosFormData,
 	parametrizacaoTributosFormSchema,
@@ -319,6 +321,34 @@ export default function ParametrizacaoTributosPage() {
 				</div>
 			) : (
 				<div className="rounded-lg border">
+					<div className="flex justify-end border-b px-4 py-2">
+						<BotaoExportarGrade
+							nomeArquivo="parametrizacao-tributos"
+							desabilitado={registros.length === 0}
+							obterGrade={(escopo) =>
+								obterGradeListagem(
+									escopo,
+									["CFOP entrada", "CST/CSOSN", "NCM", "UF"],
+									registros,
+									(registro) => [
+										registro.codigocfopentrada ?? "-",
+										registro.cstentrada || registro.csosnentrada || "-",
+										registro.ncm ?? "-",
+										registro.uf ?? "-",
+									],
+									empresa
+										? (page, limit) =>
+												parametrizacaoTributosService.listar({
+													idempresa: empresa.id,
+													page,
+													limit,
+													busca: busca || undefined,
+												})
+										: undefined,
+								)
+							}
+						/>
+					</div>
 					<Table>
 						<TableHeader>
 							<TableRow>

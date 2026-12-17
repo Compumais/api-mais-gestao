@@ -810,10 +810,10 @@ async function agingFinanceiro(
 		SELECT
 			CASE
 				WHEN vencimento IS NULL THEN 'sem_vencimento'
-				WHEN vencimento >= ${hoje}::date THEN 'a_vencer'
-				WHEN ${hoje}::date - vencimento BETWEEN 1 AND 30 THEN '1_30'
-				WHEN ${hoje}::date - vencimento BETWEEN 31 AND 60 THEN '31_60'
-				WHEN ${hoje}::date - vencimento BETWEEN 61 AND 90 THEN '61_90'
+				WHEN vencimento < ${hoje}::date THEN 'vencido'
+				WHEN vencimento - ${hoje}::date BETWEEN 0 AND 30 THEN '1_30'
+				WHEN vencimento - ${hoje}::date BETWEEN 31 AND 60 THEN '31_60'
+				WHEN vencimento - ${hoje}::date BETWEEN 61 AND 90 THEN '61_90'
 				ELSE '90_mais'
 			END as faixa,
 			COUNT(*)::int as quantidade,
@@ -834,7 +834,14 @@ async function agingFinanceiro(
 		]),
 	);
 
-	const faixas = ["a_vencer", "1_30", "31_60", "61_90", "90_mais", "sem_vencimento"];
+	const faixas = [
+		"vencido",
+		"1_30",
+		"31_60",
+		"61_90",
+		"90_mais",
+		"sem_vencimento",
+	];
 	return faixas.map(
 		(faixa) => mapa.get(faixa) ?? { faixa, quantidade: 0, valor: 0 },
 	);

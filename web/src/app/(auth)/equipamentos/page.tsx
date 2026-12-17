@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PageContainer } from "@/app/(auth)/components/page-container";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import { obterGradeListagem } from "@/lib/obter-grade-listagem";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -25,6 +27,15 @@ const SITUACAO: Record<string, string> = {
 	alocado: "Alocado",
 	inativo: "Inativo",
 };
+
+const CABECALHOS_EQUIPAMENTOS = [
+	"Código",
+	"Descrição",
+	"Série",
+	"Situação",
+	"Diária",
+	"Mensal",
+];
 
 export default function EquipamentosPage() {
 	const { empresa } = useEmpresa();
@@ -70,6 +81,36 @@ export default function EquipamentosPage() {
 					className="max-w-sm mb-4"
 				/>
 				<div className="rounded-lg border bg-card">
+					<div className="flex justify-end border-b px-4 py-2">
+						<BotaoExportarGrade
+							nomeArquivo="equipamentos"
+							desabilitado={isLoading || !empresa?.id}
+							obterGrade={(escopo) =>
+								obterGradeListagem(
+									escopo,
+									CABECALHOS_EQUIPAMENTOS,
+									data?.data ?? [],
+									(item) => [
+										item.codigo,
+										item.descricao,
+										item.numeroserie || "—",
+										SITUACAO[item.situacao] ?? item.situacao,
+										formatarMoeda(item.precodiaria),
+										formatarMoeda(item.precomensal),
+									],
+									empresa?.id
+										? (page, limit) =>
+												equipamentoService.listar({
+													idempresa: empresa.id,
+													descricao: descricao || undefined,
+													page,
+													limit,
+												})
+										: undefined,
+								)
+							}
+						/>
+					</div>
 					<Table>
 						<TableHeader>
 							<TableRow>

@@ -10,7 +10,8 @@ import {
 	type SortingState,
 	useReactTable,
 } from "@tanstack/react-table";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +23,11 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import { type Entidade, entidadesService } from "@/services/entidades.service";
 import { PageContainer } from "../components/page-container";
 
@@ -94,11 +100,37 @@ export default function CompradoresPage() {
 		pageCount: data?.paginacao.totalPages ?? 0,
 	});
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!localStorageEmpresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const resposta = await entidadesService.listar({
+				idempresa: localStorageEmpresa.id,
+				page,
+				limit,
+			});
+			return {
+				registros: resposta.data,
+				totalPages: resposta.paginacao.totalPages,
+			};
+		});
+	}, [localStorageEmpresa]);
+
 	return (
 		<PageContainer>
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
-				<div className="flex items-center justify-start px-4">
+				<div className="flex items-center justify-between px-4">
 					<h1 className="text-2xl font-bold">Compradores</h1>
+					<BotaoExportarGrade
+						nomeArquivo="compradores"
+						desabilitado={!localStorageEmpresa}
+						obterGrade={async (escopo) =>
+							escopo === "visualizada"
+								? gradeDaTabela(table, "pagina")
+								: gradeDeRegistros(table, await buscarFiltrados())
+						}
+					/>
 				</div>
 				<div className="rounded-lg border bg-card mx-4">
 					{!localStorageEmpresa ? (

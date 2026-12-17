@@ -3,6 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { PageContainer } from "@/app/(auth)/components/page-container";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import { obterGradeListagem } from "@/lib/obter-grade-listagem";
 import { Button } from "@/components/ui/button";
 import {
 	Table,
@@ -58,6 +60,40 @@ export default function RemessasBancariasPage() {
 			</div>
 			<div className="px-4 pb-4">
 				<div className="rounded-lg border bg-card">
+					<div className="flex justify-end border-b px-4 py-2">
+						<BotaoExportarGrade
+							nomeArquivo="remessas-bancarias"
+							desabilitado={isLoading || !empresa?.id}
+							obterGrade={(escopo) =>
+								obterGradeListagem(
+									escopo,
+									[
+										"Sequência",
+										"Layout",
+										"Status",
+										"Arquivo",
+										"Criada em",
+									],
+									data?.data ?? [],
+									(r) => [
+										r.sequencia,
+										r.layout,
+										r.status,
+										r.nomearquivo || "-",
+										new Date(r.criadoem).toLocaleString("pt-BR"),
+									],
+									empresa?.id
+										? (page, limit) =>
+												remessaBancariaService.listar({
+													idempresa: empresa.id,
+													page,
+													limit,
+												})
+										: undefined,
+								)
+							}
+						/>
+					</div>
 					<Table>
 						<TableHeader>
 							<TableRow>

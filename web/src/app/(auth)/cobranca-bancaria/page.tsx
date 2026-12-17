@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageContainer } from "@/app/(auth)/components/page-container";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import { obterGradeEstatica, obterGradeListagem } from "@/lib/obter-grade-listagem";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox } from "@/components/ui/combobox";
@@ -465,13 +467,53 @@ export default function CobrancaBancariaPage() {
 								</div>
 
 								<div className="rounded-lg border bg-card min-h-[min(60vh,560px)] flex flex-col">
-									<div className="p-3 border-b flex items-center justify-between shrink-0">
+									<div className="p-3 border-b flex items-center justify-between shrink-0 gap-2 flex-wrap">
 										<h2 className="font-semibold">
 											Duplicatas ({titulos.length})
 										</h2>
-										<span className="text-sm text-muted-foreground">
-											{selecionados.size} selecionada(s)
-										</span>
+										<div className="flex items-center gap-2">
+											<span className="text-sm text-muted-foreground">
+												{selecionados.size} selecionada(s)
+											</span>
+											<BotaoExportarGrade
+												nomeArquivo="cobranca-duplicatas"
+												desabilitado={carregandoTitulos || !idempresa}
+												obterGrade={(escopo) =>
+													obterGradeListagem(
+														escopo,
+														[
+															"Documento",
+															"Tipo",
+															"Cliente",
+															"Emissão",
+															"Vencimento",
+															"Valor",
+															"Nosso número",
+															"DV",
+														],
+														titulos,
+														(t) => [
+															t.documento || "-",
+															t.tipodocumentodescricao || "-",
+															t.nomecliente || t.emitente || "-",
+															t.emissao || "-",
+															t.vencimento || "-",
+															formatarMoeda(t.valor),
+															t.nossonumero || "-",
+															t.dvnossonumero || "-",
+														],
+														idempresa
+															? (page, limit) =>
+																	cobrancaBancariaService.listarTitulos({
+																		...filtrosTitulos,
+																		page,
+																		limit,
+																	})
+															: undefined,
+													)
+												}
+											/>
+										</div>
 									</div>
 									<div className="overflow-auto flex-1">
 										<Table>
@@ -741,20 +783,58 @@ export default function CobrancaBancariaPage() {
 						</div>
 
 						<div className="rounded-lg border bg-card">
-							<div className="p-3 border-b flex items-center justify-between gap-2">
+							<div className="p-3 border-b flex items-center justify-between gap-2 flex-wrap">
 								<h2 className="font-semibold">
 									Ocorrências bancárias ({itensRetorno.length})
 								</h2>
-								<Button
-									onClick={() => processarRetorno.mutate()}
-									disabled={
-										processarRetorno.isPending || !idRetornoAtual
-									}
-								>
-									{processarRetorno.isPending
-										? "Processando..."
-										: "Processar retorno"}
-								</Button>
+								<div className="flex items-center gap-2">
+									<BotaoExportarGrade
+										nomeArquivo="cobranca-retorno"
+										desabilitado={itensRetorno.length === 0}
+										obterGrade={() =>
+											obterGradeEstatica(
+												[
+													"Nosso número",
+													"Documento",
+													"Sacado",
+													"Valor",
+													"Valor pago",
+													"Vencimento",
+													"Crédito",
+													"Ocorrência",
+													"Motivo",
+													"Juros",
+													"Multa",
+													"Status",
+												],
+												itensRetorno.map((item) => [
+													item.nossonumero || "-",
+													item.numerodocumento || "-",
+													item.nomesacado || "-",
+													formatarMoeda(item.valor),
+													formatarMoeda(item.valorpago),
+													item.vencimento || "-",
+													item.datacredito || "-",
+													`${item.ocorrencia}${item.ocorrenciadescricao ? ` - ${item.ocorrenciadescricao}` : ""}`,
+													item.motivo || "-",
+													formatarMoeda(item.juros),
+													formatarMoeda(item.multa),
+													`${item.statusprocessamento}${item.mensagemerro ? ` (${item.mensagemerro})` : ""}`,
+												]),
+											)
+										}
+									/>
+									<Button
+										onClick={() => processarRetorno.mutate()}
+										disabled={
+											processarRetorno.isPending || !idRetornoAtual
+										}
+									>
+										{processarRetorno.isPending
+											? "Processando..."
+											: "Processar retorno"}
+									</Button>
+								</div>
 							</div>
 							<div className="overflow-auto">
 								<Table>

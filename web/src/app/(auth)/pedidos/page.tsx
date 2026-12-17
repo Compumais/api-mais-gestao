@@ -14,8 +14,9 @@ import {
 import { ExternalLink, FilterX, Plus, Send, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { TableSkeleton } from "@/components/table-skeleton";
 import {
 	AlertDialog,
@@ -57,6 +58,11 @@ import {
 } from "@/constants/dav-status";
 import { useEmpresa } from "@/hooks/use-empresa";
 import { formatDataCivilBrasilia } from "@/lib/date";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import { davService, type PedidoDav } from "@/services/dav.service";
 import { entidadesService } from "@/services/entidades.service";
 import { PageContainer } from "../components/page-container";
@@ -259,6 +265,7 @@ export default function PedidosPage() {
 			{
 				id: "cliente",
 				header: "Cliente",
+				accessorFn: (row) => row.nomecliente ?? "Sem cliente",
 				cell: ({ row }) => (
 					<div className="max-w-[220px] truncate">
 						{row.original.nomecliente ?? "Sem cliente"}
@@ -268,17 +275,21 @@ export default function PedidosPage() {
 			{
 				id: "data",
 				header: "Data",
+				accessorFn: (row) =>
+					formatarData(row.data ?? row.datainclusao),
 				cell: ({ row }) =>
 					formatarData(row.original.data ?? row.original.datainclusao),
 			},
 			{
 				id: "valor",
 				header: "Valor",
+				accessorFn: (row) => formatarMoeda(row.valor),
 				cell: ({ row }) => formatarMoeda(row.original.valor),
 			},
 			{
 				id: "status",
 				header: "Status",
+				accessorFn: (row) => obterStatusPedido(row),
 				cell: ({ row }) => {
 					const label = obterStatusPedido(row.original);
 					const faturado = pedidoJaFaturado(row.original);
@@ -348,6 +359,42 @@ export default function PedidosPage() {
 		],
 		[filtrarOrigemPos],
 	);
+
+	const buscarFiltrados = useCallback(async () => {
+		if (!empresa) return [];
+		return coletarTodasAsPaginas(async (pageBusca, limitBusca) => {
+			const statusFiltro = filtrosAplicados.statusFiltro;
+			const faturado =
+				statusFiltro === "faturado"
+					? true
+					: statusFiltro === "nao_faturado"
+						? false
+						: undefined;
+			const status =
+				statusFiltro &&
+				statusFiltro !== "faturado" &&
+				statusFiltro !== "nao_faturado"
+					? Number(statusFiltro)
+					: undefined;
+
+			const res = await davService.listar({
+				idempresa: empresa.id,
+				page: pageBusca,
+				limit: limitBusca,
+				dataInicio: filtrosAplicados.dataInicio || undefined,
+				dataFim: filtrosAplicados.dataFim || undefined,
+				idcliente: filtrosAplicados.idcliente || undefined,
+				status,
+				faturado,
+				codigo: filtrosAplicados.codigo
+					? Number(filtrosAplicados.codigo)
+					: undefined,
+				busca: filtrosAplicados.busca || undefined,
+				origem: origemPos,
+			});
+			return { registros: res.data, totalPages: res.paginacao.totalPages };
+		});
+	}, [empresa, filtrosAplicados, origemPos]);
 
 	const tabela = useReactTable({
 		data: pedidos,
@@ -488,6 +535,15 @@ export default function PedidosPage() {
 						</p>
 					</div>
 					<div className="flex flex-wrap gap-2">
+						<BotaoExportarGrade
+							nomeArquivo="pedidos"
+							desabilitado={!empresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(tabela, "pagina")
+									: gradeDeRegistros(tabela, await buscarFiltrados())
+							}
+						/>
 						{pedidosSelecionados.length > 0 && (
 							<Button
 								onClick={() => void faturarSelecionados()}

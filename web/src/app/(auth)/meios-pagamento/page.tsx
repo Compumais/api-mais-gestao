@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,6 +48,11 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	TABELA_CONDICOES_PAGAMENTO,
 	useColunasTabelaPersistidas,
@@ -304,6 +310,40 @@ export default function MeiosPagamentoPage() {
 	const comFiltros =
 		!!busca.trim() || filtrosColunaAtivos(filtrosColuna) || !!ordenarPor;
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!localStorageEmpresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const resposta = await condicaoPagamentoService.listar({
+				idempresa: localStorageEmpresa.id,
+				page,
+				limit,
+				...(busca.trim() ? { descricao: busca.trim() } : {}),
+				...(filtrosColuna.codigo ? { codigo: filtrosColuna.codigo } : {}),
+				...(filtrosColuna.descricao
+					? { descricao: filtrosColuna.descricao }
+					: {}),
+				...(filtrosColuna.parcelas
+					? { parcelas: filtrosColuna.parcelas }
+					: {}),
+				...(filtrosColuna.prazos ? { prazos: filtrosColuna.prazos } : {}),
+				...(filtrosColuna.escopo !== ""
+					? { escopo: Number(filtrosColuna.escopo) }
+					: {}),
+				...(filtrosColuna.inativo !== ""
+					? { inativo: Number(filtrosColuna.inativo) }
+					: {}),
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+			});
+			return {
+				registros: resposta.data,
+				totalPages: resposta.paginacao.totalPages,
+			};
+		});
+	}, [localStorageEmpresa, busca, filtrosColuna, ordenarPor, ordem]);
+
 	return (
 		<PageContainer>
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
@@ -325,14 +365,25 @@ export default function MeiosPagamentoPage() {
 					<TabsContent value="condicoes" className="mt-4 space-y-4">
 						<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 							<h2 className="text-lg font-semibold">Condições de pagamento</h2>
-							<Button
-								onClick={() => router.push(`${ROTA_BASE}/novo`)}
-								className="gap-2"
-								disabled={!localStorageEmpresa}
-							>
-								<IconPlus className="size-4" />
-								Cadastrar condição
-							</Button>
+							<div className="flex flex-wrap items-center gap-2">
+								<BotaoExportarGrade
+									nomeArquivo="condicoes-pagamento"
+									desabilitado={!localStorageEmpresa}
+									obterGrade={async (escopo) =>
+										escopo === "visualizada"
+											? gradeDaTabela(table, "pagina")
+											: gradeDeRegistros(table, await buscarFiltrados())
+									}
+								/>
+								<Button
+									onClick={() => router.push(`${ROTA_BASE}/novo`)}
+									className="gap-2"
+									disabled={!localStorageEmpresa}
+								>
+									<IconPlus className="size-4" />
+									Cadastrar condição
+								</Button>
+							</div>
 						</div>
 
 						<div className="flex flex-wrap items-center justify-between gap-2">

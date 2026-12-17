@@ -17,8 +17,9 @@ import {
 	useReactTable,
 } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,6 +39,11 @@ import {
 } from "@/components/ui/table";
 import { useAuth } from "@/hooks/use-auth";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import { useEntitlements } from "@/hooks/use-plano";
 import { formatarPerfilLabel } from "@/lib/perfis";
 import { type Usuario, usuariosService } from "@/services/usuarios.service";
@@ -198,6 +204,18 @@ export default function UsuariosPage() {
 		usuarioAutenticadoId: user?.id || null,
 	});
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!localStorageEmpresa) return [];
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const res = await usuariosService.listar({
+				idempresa: localStorageEmpresa.id,
+				page,
+				limit,
+			});
+			return { registros: res.data, totalPages: res.paginacao.totalPages };
+		});
+	}, [localStorageEmpresa]);
+
 	const table = useReactTable({
 		data: data?.data || [],
 		columns,
@@ -219,6 +237,16 @@ export default function UsuariosPage() {
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
 				<div className="flex items-center justify-between px-4">
 					<h1 className="text-2xl font-bold">Usuários</h1>
+					<div className="flex flex-wrap items-center gap-2">
+						<BotaoExportarGrade
+							nomeArquivo="usuarios"
+							desabilitado={!localStorageEmpresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
 					<Button
 						onClick={() => {
 							if (
@@ -244,6 +272,7 @@ export default function UsuariosPage() {
 						<IconPlus className="size-4" />
 						Incluir Novo Usuário
 					</Button>
+					</div>
 				</div>
 				<div className="rounded-lg border bg-card mx-4">
 					{!localStorageEmpresa ? (

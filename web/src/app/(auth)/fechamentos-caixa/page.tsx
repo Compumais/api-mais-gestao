@@ -11,6 +11,7 @@ import {
 } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { TableSkeleton } from "@/components/table-skeleton";
 import {
 	AlertDialog,
@@ -42,6 +43,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { gradeDaTabela, gradeDeRegistros } from "@/lib/exportar-grade";
 import { dataCivilBrasiliaIso, formatDateTimeBrasilia } from "@/lib/date";
 import {
 	formatCurrency,
@@ -357,7 +359,16 @@ export default function FechamentosCaixaPage() {
 							Horários em Brasília (GMT−3).
 						</p>
 					</div>
-					<div className="flex items-center gap-2">
+					<div className="flex flex-wrap items-center gap-2">
+						<BotaoExportarGrade
+							nomeArquivo="fechamentos-caixa"
+							desabilitado={!empresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, itensFiltrados)
+							}
+						/>
 						{empresa ? (
 							<Button
 								variant="outline"

@@ -15,7 +15,9 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { obterGradeListagem } from "@/lib/obter-grade-listagem";
 import {
 	type TaxaUf,
 	taxaUfService,
@@ -114,6 +116,29 @@ export default function TaxasPage() {
 				</div>
 			) : (
 				<div className="rounded-lg border">
+					<div className="flex justify-end border-b px-4 py-2">
+						<BotaoExportarGrade
+							nomeArquivo="taxas-uf"
+							desabilitado={registros.length === 0}
+							obterGrade={(escopo) =>
+								obterGradeListagem(
+									escopo,
+									["Código", "Descrição"],
+									registros,
+									(r) => [r.codigo, r.descricao],
+									empresa
+										? (page, limit) =>
+												taxaUfService.listar({
+													idempresa: empresa.id,
+													page,
+													limit,
+													busca: busca || undefined,
+												})
+										: undefined,
+								)
+							}
+						/>
+					</div>
 					<Table>
 						<TableHeader>
 							<TableRow>

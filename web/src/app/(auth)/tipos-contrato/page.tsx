@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PageContainer } from "@/app/(auth)/components/page-container";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import { obterGradeListagem } from "@/lib/obter-grade-listagem";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -63,6 +65,36 @@ export default function TiposContratoPage() {
 					className="max-w-sm mb-4"
 				/>
 				<div className="rounded-lg border bg-card">
+					<div className="flex justify-end border-b px-4 py-2">
+						<BotaoExportarGrade
+							nomeArquivo="tipos-contrato"
+							desabilitado={isLoading || !empresa?.id}
+							obterGrade={(escopo) =>
+								obterGradeListagem(
+									escopo,
+									["Código", "Descrição", "Valor sugerido"],
+									data?.data ?? [],
+									(t) => [
+										t.codigo,
+										t.descricao,
+										Number(t.valor).toLocaleString("pt-BR", {
+											style: "currency",
+											currency: "BRL",
+										}),
+									],
+									empresa?.id
+										? (page, limit) =>
+												tipoContratoService.listar({
+													idempresa: empresa.id,
+													descricao: descricao || undefined,
+													page,
+													limit,
+												})
+										: undefined,
+								)
+							}
+						/>
+					</div>
 					<Table>
 						<TableHeader>
 							<TableRow>

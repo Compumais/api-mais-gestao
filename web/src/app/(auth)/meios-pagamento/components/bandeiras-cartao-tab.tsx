@@ -14,6 +14,7 @@ import {
 import { useCallback, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,6 +49,11 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	TABELA_BANDEIRAS_CARTAO,
 	useColunasTabelaPersistidas,
@@ -295,6 +301,32 @@ export function BandeirasCartaoTab() {
 	const comFiltros = filtrosColunaAtivos(filtrosColuna) || !!ordenarPor;
 	const semRegistros = (data?.paginacao.total ?? 0) === 0 && !comFiltros;
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!empresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const resposta = await bandeiraCartaoService.listar({
+				idempresa: empresa.id,
+				page,
+				limit,
+				...(filtrosColuna.descricao
+					? { descricao: filtrosColuna.descricao }
+					: {}),
+				...(filtrosColuna.codigo ? { codigo: filtrosColuna.codigo } : {}),
+				...(filtrosColuna.inativo !== ""
+					? { inativo: Number(filtrosColuna.inativo) }
+					: {}),
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+			});
+			return {
+				registros: resposta.data,
+				totalPages: resposta.paginacao.totalPages,
+			};
+		});
+	}, [empresa, filtrosColuna, ordenarPor, ordem]);
+
 	if (!empresa) {
 		return (
 			<p className="px-4 text-muted-foreground">
@@ -306,7 +338,7 @@ export function BandeirasCartaoTab() {
 	return (
 		<div className="flex flex-col gap-4">
 			<div className="flex flex-wrap items-center justify-between gap-2 px-4">
-				<div className="flex flex-wrap gap-2">
+				<div className="flex flex-wrap items-center gap-2">
 					<Button
 						variant="outline"
 						onClick={() => popularPadrao()}
@@ -314,6 +346,15 @@ export function BandeirasCartaoTab() {
 					>
 						{populando ? "Criando..." : "Criar bandeiras padrão"}
 					</Button>
+					<BotaoExportarGrade
+						nomeArquivo="bandeiras-cartao"
+						desabilitado={!empresa}
+						obterGrade={async (escopo) =>
+							escopo === "visualizada"
+								? gradeDaTabela(table, "pagina")
+								: gradeDeRegistros(table, await buscarFiltrados())
+						}
+					/>
 					<Button onClick={() => setModalAberto(true)}>Nova bandeira</Button>
 				</div>
 				<DropdownMenu>

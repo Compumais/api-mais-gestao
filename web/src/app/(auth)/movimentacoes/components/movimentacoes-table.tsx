@@ -15,6 +15,7 @@ import {
 	useReactTable,
 } from "@tanstack/react-table";
 import { useCallback, useId, useMemo, useState } from "react";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
 import {
 	AlertDialog,
@@ -55,15 +56,26 @@ import {
 	useContextoExclusaoMovimentacao,
 	useDeletarContaCorrenteLancamento,
 } from "@/hooks/use-conta-corrente-lancamento";
+import { useEmpresa } from "@/hooks/use-empresa";
 import {
 	TABELA_MOVIMENTACOES,
 	useColunasTabelaPersistidas,
 } from "@/hooks/use-preferencias-ui-usuario";
-import { extrairPeriodoFiltro, serializarPeriodoFiltro } from "@/lib/date";
+import {
+	extrairPeriodoFiltro,
+	formatDateOnlyDisplay,
+	serializarPeriodoFiltro,
+} from "@/lib/date";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import type {
 	ContaCorrenteLancamento,
 	ContextoExclusaoMovimentacao,
 } from "@/services/conta-corrente-lancamento.service";
+import { contaCorrenteLancamentoService } from "@/services/conta-corrente-lancamento.service";
 import {
 	COLUNA_PARA_CAMPO_FILTRO_MOVIMENTACAO,
 	type ConfigFiltroColunaMovimentacao,
@@ -116,10 +128,28 @@ function filtrosBarraAtivos(filtros: FiltrosBarraMovimentacoes) {
 	return Object.values(filtros).some((valor) => valor.trim() !== "");
 }
 
+function formatCurrencyExport(valor: string | null | undefined) {
+	const num = Number(valor);
+	if (!Number.isFinite(num)) return "";
+	return new Intl.NumberFormat("pt-BR", {
+		style: "currency",
+		currency: "BRL",
+	}).format(num);
+}
+
+function ehEntradaExport(tipo: string | null | undefined) {
+	return tipo === "C" || tipo === "E";
+}
+
+function ehSaidaExport(tipo: string | null | undefined) {
+	return tipo === "D" || tipo === "S";
+}
+
 export function MovimentacoesTable({
 	idcontacorrente,
 	onEdit,
 }: MovimentacoesTableProps) {
+	const { localStorageEmpresa } = useEmpresa();
 	const idPorPagina = useId();
 	const idBuscaPessoa = useId();
 	const idDataInicio = useId();
@@ -296,60 +326,127 @@ export function MovimentacoesTable({
 			style: "currency",
 			currency: "BRL",
 		}).format(Number(valor ?? 0));
-	const columns = useMemo(
-		() =>
-			criarColunasMovimentacoes({
-				filtros: filtrosColuna,
-				ordenarPor,
-				ordem,
-				onOrdenarColuna,
-				onFiltrarColuna,
-				configFiltroPorColuna,
-				renderAcoes: (lancamento) => (
-					<div className="flex justify-end">
-						<DropdownMenu>
-							<DropdownMenuTrigger asChild>
-								<Button
-									variant="ghost"
-									size="icon"
-									className="h-8 w-8"
-									aria-label="Abrir menu de ações"
-								>
-									<IconDotsVertical className="size-4" />
-								</Button>
-							</DropdownMenuTrigger>
-							<DropdownMenuContent align="end">
-								<DropdownMenuItem onClick={() => onEdit(lancamento)}>
-									<IconPencil className="size-4" />
-									Editar
-								</DropdownMenuItem>
-								<DropdownMenuSeparator />
-								<DropdownMenuItem
-									variant="destructive"
-									disabled={consultando || exclusao.isPending}
-									onClick={() => handleDelete(lancamento.id)}
-								>
-									<IconTrash className="size-4" />
-									Excluir
-								</DropdownMenuItem>
-							</DropdownMenuContent>
-						</DropdownMenu>
-					</div>
-				),
-			}),
-		[
-			filtrosColuna,
+	const columns = useMemo(() => {
+		const base = criarColunasMovimentacoes({
+			filtros: filtrosColuna,
 			ordenarPor,
 			ordem,
 			onOrdenarColuna,
 			onFiltrarColuna,
 			configFiltroPorColuna,
-			onEdit,
-			handleDelete,
-			consultando,
-			exclusao.isPending,
-		],
-	);
+			renderAcoes: (lancamento) => (
+				<div className="flex justify-end">
+					<DropdownMenu>
+						<DropdownMenuTrigger asChild>
+							<Button
+								variant="ghost"
+								size="icon"
+								className="h-8 w-8"
+								aria-label="Abrir menu de ações"
+							>
+								<IconDotsVertical className="size-4" />
+							</Button>
+						</DropdownMenuTrigger>
+						<DropdownMenuContent align="end">
+							<DropdownMenuItem onClick={() => onEdit(lancamento)}>
+								<IconPencil className="size-4" />
+								Editar
+							</DropdownMenuItem>
+							<DropdownMenuSeparator />
+							<DropdownMenuItem
+								variant="destructive"
+								disabled={consultando || exclusao.isPending}
+								onClick={() => handleDelete(lancamento.id)}
+							>
+								<IconTrash className="size-4" />
+								Excluir
+							</DropdownMenuItem>
+						</DropdownMenuContent>
+					</DropdownMenu>
+				</div>
+			),
+		});
+		return base.map((coluna) => {
+			if (coluna.id === "entrada") {
+				return {
+					...coluna,
+					accessorFn: (row: ContaCorrenteLancamento) =>
+						ehEntradaExport(row.tipo) ? formatCurrencyExport(row.valor) : "",
+				};
+			}
+			if (coluna.id === "saida") {
+				return {
+					...coluna,
+					accessorFn: (row: ContaCorrenteLancamento) =>
+						ehSaidaExport(row.tipo) ? formatCurrencyExport(row.valor) : "",
+				};
+			}
+			if (coluna.id === "datahora") {
+				return {
+					...coluna,
+					accessorFn: (row: ContaCorrenteLancamento) =>
+						formatDateOnlyDisplay(row.datahora) || "",
+				};
+			}
+			return coluna;
+		});
+	}, [
+		filtrosColuna,
+		ordenarPor,
+		ordem,
+		onOrdenarColuna,
+		onFiltrarColuna,
+		configFiltroPorColuna,
+		onEdit,
+		handleDelete,
+		consultando,
+		exclusao.isPending,
+	]);
+
+	const buscarFiltrados = useCallback(async () => {
+		const resposta = await coletarTodasAsPaginas(async (page, limit) => {
+			const res = await contaCorrenteLancamentoService.listar({
+				idcontacorrente,
+				page,
+				limit,
+				...(filtrosColuna.historico
+					? { historico: filtrosColuna.historico }
+					: {}),
+				...(filtrosColuna.documento
+					? { documento: filtrosColuna.documento }
+					: {}),
+				...(filtrosColuna.planocontasnome
+					? { planocontasnome: filtrosColuna.planocontasnome }
+					: {}),
+				...(pessoaEfetiva ? { clienteFornecedor: pessoaEfetiva } : {}),
+				...(dataInicioEfetiva ? { dataInicio: dataInicioEfetiva } : {}),
+				...(dataFimEfetiva ? { dataFim: dataFimEfetiva } : {}),
+				...(filtrosBarra.valorMin ? { valorMin: filtrosBarra.valorMin } : {}),
+				...(filtrosBarra.valorMax ? { valorMax: filtrosBarra.valorMax } : {}),
+				...(filtrosColuna.sentido === "entrada" ||
+				filtrosColuna.sentido === "saida"
+					? { sentido: filtrosColuna.sentido }
+					: {}),
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+			});
+			return {
+				registros: res.data,
+				totalPages: res.paginacao.totalPages,
+			};
+		});
+		return resposta;
+	}, [
+		idcontacorrente,
+		filtrosColuna,
+		pessoaEfetiva,
+		dataInicioEfetiva,
+		dataFimEfetiva,
+		filtrosBarra.valorMin,
+		filtrosBarra.valorMax,
+		ordenarPor,
+		ordem,
+	]);
 
 	const table = useReactTable({
 		data: data?.data ?? [],
@@ -582,7 +679,16 @@ export function MovimentacoesTable({
 				</div>
 			</div>
 
-			<div className="flex items-center justify-end">
+			<div className="flex items-center justify-end gap-2">
+				<BotaoExportarGrade
+					nomeArquivo="movimentacoes"
+					desabilitado={!localStorageEmpresa}
+					obterGrade={async (escopo) =>
+						escopo === "visualizada"
+							? gradeDaTabela(table, "pagina")
+							: gradeDeRegistros(table, await buscarFiltrados())
+					}
+				/>
 				<DropdownMenu>
 					<DropdownMenuTrigger asChild>
 						<Button variant="outline" size="sm">

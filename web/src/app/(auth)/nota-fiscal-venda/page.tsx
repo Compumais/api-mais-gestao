@@ -15,6 +15,7 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,11 @@ import {
 } from "@/components/ui/table";
 import { obterLabelStatus } from "@/constants/nfe-status";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import { useNfeConfiguracao } from "@/hooks/use-nfe-configuracao";
 import {
 	TABELA_NOTA_FISCAL_PRODUTO,
@@ -328,6 +334,35 @@ export default function NotaFiscalVendaPage() {
 		],
 	);
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!empresa) return [];
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const res = await listarNfesEmitidas({
+				idempresa: empresa.id,
+				page,
+				limit,
+				...(qAplicado ? { q: qAplicado } : {}),
+				...(filtrosColuna.numero ? { numero: filtrosColuna.numero } : {}),
+				...(filtrosColuna.razaosocial
+					? { razaosocial: filtrosColuna.razaosocial }
+					: {}),
+				...(filtrosColuna.emissao
+					? {
+							dataInicio: filtrosColuna.emissao,
+							dataFim: filtrosColuna.emissao,
+						}
+					: {}),
+				...(filtrosColuna.status
+					? { status: Number(filtrosColuna.status) }
+					: {}),
+				...(filtrosColuna.chavenfe ? { chavenfe: filtrosColuna.chavenfe } : {}),
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+			});
+			return { registros: res.data, totalPages: res.paginacao.totalPages };
+		});
+	}, [empresa, qAplicado, filtrosColuna, ordenarPor, ordem]);
+
 	const table = useReactTable({
 		data: data?.data ?? [],
 		columns,
@@ -351,6 +386,15 @@ export default function NotaFiscalVendaPage() {
 					<h1 className="text-2xl font-bold">Notas Fiscais de Venda (NF-e)</h1>
 					{empresa && (
 						<div className="flex flex-wrap items-center gap-2">
+							<BotaoExportarGrade
+								nomeArquivo="nota-fiscal-venda"
+								desabilitado={!empresa}
+								obterGrade={async (escopo) =>
+									escopo === "visualizada"
+										? gradeDaTabela(table, "pagina")
+										: gradeDeRegistros(table, await buscarFiltrados())
+								}
+							/>
 							<BotaoAlterarNumeracao idempresa={empresa.id} abaInicial="nfe" />
 							<Link href="/nota-fiscal-venda/nova">
 								<Button className="gap-2">
