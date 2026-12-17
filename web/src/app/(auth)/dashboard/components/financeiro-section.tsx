@@ -30,6 +30,19 @@ import {
 import { formatDataCivilBrasilia } from "@/lib/date";
 import { TopTitulosFinanceiros } from "./top-titulos-financeiros";
 
+const ROTULOS_PRAZO_PREVISAO: Record<string, string> = {
+	vencido: "Vencido",
+	"1_30": "Até 30 dias",
+	"31_60": "31 a 60 dias",
+	"61_90": "61 a 90 dias",
+	"90_mais": "Mais de 90 dias",
+	sem_vencimento: "Sem vencimento",
+};
+
+function rotuloPrazoPrevisao(faixa: string) {
+	return ROTULOS_PRAZO_PREVISAO[faixa] ?? faixa;
+}
+
 export function FinanceiroSection() {
 	const { periodoParams } = useDashboardFilters();
 	const dataFim = limitesPeriodo(periodoParams).fim;
@@ -157,17 +170,19 @@ export function FinanceiroSection() {
 					<Card>
 						<CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
 							<div className="space-y-1.5">
-								<CardTitle>Aging a receber</CardTitle>
-								<CardDescription>Envelhecimento das contas</CardDescription>
+								<CardTitle>Previsão a receber</CardTitle>
+								<CardDescription>
+									Títulos em aberto por prazo de vencimento
+								</CardDescription>
 							</div>
 							<BotaoExportarGrade
-								nomeArquivo="dashboard-aging-receber"
+								nomeArquivo="dashboard-previsao-receber"
 								desabilitado={data.agingReceber.length === 0}
 								obterGrade={() =>
 									obterGradeEstatica(
-										["Situação", "Qtd", "Valor"],
+										["Prazo", "Qtd", "Valor"],
 										data.agingReceber.map((bucket) => [
-											bucket.faixa,
+											rotuloPrazoPrevisao(bucket.faixa),
 											formatNumber(bucket.quantidade),
 											formatCurrency(bucket.valor),
 										]),
@@ -179,7 +194,7 @@ export function FinanceiroSection() {
 							<Table>
 								<TableHeader>
 									<TableRow>
-										<TableHead>Situação</TableHead>
+										<TableHead>Prazo</TableHead>
 										<TableHead className="text-right">Qtd</TableHead>
 										<TableHead className="text-right">Valor</TableHead>
 									</TableRow>
@@ -187,7 +202,9 @@ export function FinanceiroSection() {
 								<TableBody>
 									{data.agingReceber.map((bucket) => (
 										<TableRow key={bucket.faixa}>
-											<TableCell>{bucket.faixa}</TableCell>
+											<TableCell>
+												{rotuloPrazoPrevisao(bucket.faixa)}
+											</TableCell>
 											<TableCell className="text-right tabular-nums">
 												{formatNumber(bucket.quantidade)}
 											</TableCell>
@@ -204,16 +221,21 @@ export function FinanceiroSection() {
 
 				<VisualErrorBoundary>
 					<Card>
-						<CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-							<CardTitle>Aging a pagar</CardTitle>
+						<CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+							<div className="space-y-1.5">
+								<CardTitle>Previsão a pagar</CardTitle>
+								<CardDescription>
+									Títulos em aberto por prazo de vencimento
+								</CardDescription>
+							</div>
 							<BotaoExportarGrade
-								nomeArquivo="dashboard-aging-pagar"
+								nomeArquivo="dashboard-previsao-pagar"
 								desabilitado={data.agingPagar.length === 0}
 								obterGrade={() =>
 									obterGradeEstatica(
-										["Situação", "Qtd", "Valor"],
+										["Prazo", "Qtd", "Valor"],
 										data.agingPagar.map((bucket) => [
-											bucket.faixa,
+											rotuloPrazoPrevisao(bucket.faixa),
 											formatNumber(bucket.quantidade),
 											formatCurrency(bucket.valor),
 										]),
@@ -225,7 +247,7 @@ export function FinanceiroSection() {
 							<Table>
 								<TableHeader>
 									<TableRow>
-										<TableHead>Situação</TableHead>
+										<TableHead>Prazo</TableHead>
 										<TableHead className="text-right">Qtd</TableHead>
 										<TableHead className="text-right">Valor</TableHead>
 									</TableRow>
@@ -233,7 +255,9 @@ export function FinanceiroSection() {
 								<TableBody>
 									{data.agingPagar.map((bucket) => (
 										<TableRow key={bucket.faixa}>
-											<TableCell>{bucket.faixa}</TableCell>
+											<TableCell>
+												{rotuloPrazoPrevisao(bucket.faixa)}
+											</TableCell>
 											<TableCell className="text-right tabular-nums">
 												{formatNumber(bucket.quantidade)}
 											</TableCell>
