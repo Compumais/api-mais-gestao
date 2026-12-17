@@ -1,17 +1,17 @@
 "use client";
 
 import { ArrowLeft, Save } from "lucide-react";
-import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageContainer } from "@/app/(auth)/components/page-container";
 import { Button } from "@/components/ui/button";
 import { useEmpresa } from "@/hooks/use-empresa";
-import { useTituloAba } from "@/hooks/use-titulo-aba";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	useAtualizarModeloImpressaoPedido,
 	useModeloImpressaoPedido,
 } from "@/hooks/use-modelo-impressao-pedido";
+import { useTituloAba } from "@/hooks/use-titulo-aba";
 import type { LayoutModeloImpressaoPedido } from "@/schemas/modelo-impressao-pedido.schema";
 import { EditorModeloImpressaoPedido } from "../components/editor-modelo-impressao-pedido";
 
@@ -21,6 +21,9 @@ export default function EditarModeloImpressaoPedidoPage({
 	params: Promise<{ id: string }>;
 }) {
 	const { id } = use(params);
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario({
+		detalheEditavel: true,
+	});
 	const { localStorageEmpresa: empresa } = useEmpresa();
 	const { data: modelo, isLoading } = useModeloImpressaoPedido(
 		empresa?.id ?? null,
@@ -88,10 +91,10 @@ export default function EditarModeloImpressaoPedidoPage({
 				},
 			});
 			toast.success("Modelo atualizado");
+			fecharAposSalvar("/configuracoes?tab=modelos-impressao");
 		} catch (erro) {
 			toast.error("Erro ao salvar", {
-				description:
-					erro instanceof Error ? erro.message : "Erro desconhecido",
+				description: erro instanceof Error ? erro.message : "Erro desconhecido",
 			});
 		}
 	}
@@ -101,10 +104,15 @@ export default function EditarModeloImpressaoPedidoPage({
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6 px-4">
 				<div className="flex items-center justify-between gap-3">
 					<div className="flex items-center gap-3">
-						<Button variant="ghost" size="icon" asChild>
-							<Link href="/configuracoes?tab=modelos-impressao">
-								<ArrowLeft className="h-4 w-4" aria-hidden="true" />
-							</Link>
+						<Button
+							variant="ghost"
+							size="icon"
+							aria-label="Voltar para modelos"
+							onClick={() =>
+								fecharAposCancelar("/configuracoes?tab=modelos-impressao")
+							}
+						>
+							<ArrowLeft className="h-4 w-4" aria-hidden="true" />
 						</Button>
 						<div>
 							<h1 className="text-2xl font-bold">

@@ -327,8 +327,12 @@ export function renderizarHtmlModeloImpressaoPedido(
 
 export const CSS_MODELO_IMPRESSAO_PEDIDO = CSS_MODELO_IMPRESSAO_OS;
 
-export function imprimirHtmlModeloPedido(htmlInterno: string, titulo: string) {
-	return imprimirHtmlModeloOs(htmlInterno, titulo);
+export function imprimirHtmlModeloPedido(
+	htmlInterno: string,
+	titulo: string,
+	aoTerminar?: () => void,
+) {
+	return imprimirHtmlModeloOs(htmlInterno, titulo, aoTerminar);
 }
 
 export const DADOS_AMOSTRA_MODELO_IMPRESSAO_PEDIDO: DadosPreviewModeloImpressaoPedido =

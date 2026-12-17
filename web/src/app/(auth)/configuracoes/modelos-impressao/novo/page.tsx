@@ -36,18 +36,17 @@ export default function NovoModeloImpressaoOsPage() {
 			return;
 		}
 		try {
-			const criado = await criar.mutateAsync({
+			await criar.mutateAsync({
 				nome: nome.trim(),
 				descricao: descricao.trim() || null,
 				layout,
 				primario,
 			});
 			toast.success("Modelo criado");
-			fecharAposSalvar(`/configuracoes/modelos-impressao/${criado.id}`);
+			fecharAposSalvar("/configuracoes?tab=modelos-impressao");
 		} catch (erro) {
 			toast.error("Erro ao salvar modelo", {
-				description:
-					erro instanceof Error ? erro.message : "Erro desconhecido",
+				description: erro instanceof Error ? erro.message : "Erro desconhecido",
 			});
 		}
 	}

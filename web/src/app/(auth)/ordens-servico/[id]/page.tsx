@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { ArrowLeft, Printer, Save, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { use, useEffect, useMemo, useState } from "react";
 import type { FieldErrors } from "react-hook-form";
 import { useForm } from "react-hook-form";
@@ -24,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ORDEM_SERVICO_CAMPOS_EXTRA } from "@/constants/ordem-servico-status";
 import { useEmpresa } from "@/hooks/use-empresa";
-import { useTituloAba } from "@/hooks/use-titulo-aba";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	useAtualizarOrdemServico,
 	useConfiguracaoOrdemServico,
@@ -33,6 +32,7 @@ import {
 	useOrdemServicoItens,
 	useTiposOrdemServicoEvento,
 } from "@/hooks/use-ordem-servico";
+import { useTituloAba } from "@/hooks/use-titulo-aba";
 import {
 	type OrdemServicoFormData,
 	type OrdemServicoFormInput,
@@ -108,16 +108,16 @@ export default function OrdemServicoDetalhePage({
 	params: Promise<{ id: string }>;
 }) {
 	const { id } = use(params);
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario({
+		detalheEditavel: true,
+	});
 	const { localStorageEmpresa: empresa } = useEmpresa();
 	const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
 	const [modalImpressaoAberto, setModalImpressaoAberto] = useState(false);
 
 	const { data: os, isLoading } = useOrdemServico(id);
 	useTituloAba(
-		os?.codigo != null
-			? `OS ${os.codigo}`
-			: os?.nomecliente ?? undefined,
+		os?.codigo != null ? `OS ${os.codigo}` : (os?.nomecliente ?? undefined),
 	);
 	const { data: config } = useConfiguracaoOrdemServico(empresa?.id ?? null);
 	const { data: tipos = [] } = useTiposOrdemServicoEvento(empresa?.id ?? null);
@@ -125,11 +125,7 @@ export default function OrdemServicoDetalhePage({
 	const atualizar = useAtualizarOrdemServico(id);
 	const excluir = useExcluirOrdemServico();
 
-	const form = useForm<
-		OrdemServicoFormInput,
-		unknown,
-		OrdemServicoFormData
-	>({
+	const form = useForm<OrdemServicoFormInput, unknown, OrdemServicoFormData>({
 		resolver: zodResolver(ordemServicoFormSchema),
 		defaultValues: {
 			orcamento: 0,
@@ -280,6 +276,7 @@ export default function OrdemServicoDetalhePage({
 				cnpjcpfcliente: cliente?.cnpjcpf ?? null,
 			});
 			toast.success("Ordem de serviço salva");
+			fecharAposSalvar("/ordens-servico");
 		} catch (erro) {
 			toast.error("Erro ao salvar", {
 				description: erro instanceof Error ? erro.message : "Erro desconhecido",
@@ -288,9 +285,7 @@ export default function OrdemServicoDetalhePage({
 	}
 
 	function onInvalid(erros: FieldErrors<OrdemServicoFormInput>) {
-		const mensagens = listarErrosFormularioOs(
-			erros as Record<string, unknown>,
-		);
+		const mensagens = listarErrosFormularioOs(erros as Record<string, unknown>);
 		toast.error("Não foi possível salvar a ordem de serviço", {
 			description:
 				mensagens.length > 0
@@ -304,7 +299,7 @@ export default function OrdemServicoDetalhePage({
 		try {
 			await excluir.mutateAsync({ id, idempresa: empresa.id });
 			toast.success("Ordem de serviço excluída");
-			router.push("/ordens-servico");
+			fecharAposSalvar("/ordens-servico");
 		} catch (erro) {
 			toast.error("Erro ao excluir", {
 				description: erro instanceof Error ? erro.message : "Erro desconhecido",
@@ -354,11 +349,14 @@ export default function OrdemServicoDetalhePage({
 			<div className="flex flex-col gap-6 p-4 md:p-6">
 				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 					<div className="space-y-2">
-						<Button variant="ghost" size="sm" asChild className="-ml-2 w-fit">
-							<Link href="/ordens-servico">
-								<ArrowLeft className="h-4 w-4" />
-								Ordens de serviço
-							</Link>
+						<Button
+							variant="ghost"
+							size="sm"
+							className="-ml-2 w-fit"
+							onClick={() => fecharAposCancelar("/ordens-servico")}
+						>
+							<ArrowLeft className="h-4 w-4" />
+							Ordens de serviço
 						</Button>
 						<div className="flex flex-wrap items-center gap-2">
 							<h1 className="text-2xl font-semibold tracking-tight">

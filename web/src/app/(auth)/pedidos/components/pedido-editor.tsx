@@ -104,7 +104,9 @@ type PedidoEditorProps = {
 export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 	const modoCriacao = !pedidoId;
 	const router = useRouter();
-	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario({
+		detalheEditavel: true,
+	});
 	const searchParams = useSearchParams();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
@@ -123,6 +125,9 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 	const [itemEditando, setItemEditando] = useState<PedidoDavItem | null>(null);
 	const [indoParaEmissao, setIndoParaEmissao] = useState(false);
 	const [confirmandoCancelamento, setConfirmandoCancelamento] = useState(false);
+	const [pedidoConcluido, setPedidoConcluido] = useState<PedidoDav | null>(
+		null,
+	);
 	const [modalImpressaoAberto, setModalImpressaoAberto] = useState(false);
 
 	const { data: pedido, isLoading: carregandoPedido } = useQuery({
@@ -348,6 +353,7 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 	const podeConcluir = !pedidoFaturado && !pedidoCancelado && !pedidoFechado;
 
 	const pedidoParaImpressao = useMemo((): PedidoDav | null => {
+		if (pedidoConcluido) return pedidoConcluido;
 		if (!pedido) return null;
 		const cliente = entidadesLista?.find((item) => item.id === idcliente);
 		return {
@@ -367,6 +373,7 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 			valor: totalPedido.toFixed(2),
 		};
 	}, [
+		pedidoConcluido,
 		pedido,
 		entidadesLista,
 		idcliente,
@@ -479,11 +486,11 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 			}
 
 			if (!pedidoId) throw new Error("Pedido não informado");
-			await davService.atualizar(pedidoId, {
+			const atualizado = await davService.atualizar(pedidoId, {
 				...montarPayloadCabecalho(),
 				...(opcoes?.concluir ? { status: DAV_STATUS.FECHADO } : {}),
 			});
-			return { vazio: false as const };
+			return { vazio: false as const, pedido: atualizado };
 		},
 		onSuccess: (resultado, opcoes) => {
 			if (resultado.vazio) {
@@ -501,22 +508,15 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 			void queryClient.invalidateQueries({
 				queryKey: ["produtos-pedido-busca", empresa?.id],
 			});
-			if (resultado.pedido) {
-				toast.success(opcoes?.concluir ? "Pedido concluído" : "Pedido salvo");
-				fecharAposSalvar(
-					opcoes?.concluir
-						? `/pedidos/${resultado.pedido.id}?imprimir=1`
-						: `/pedidos/${resultado.pedido.id}`,
-				);
-				return;
-			}
-			if (pedidoId) {
+			if (pedidoId)
 				void queryClient.invalidateQueries({ queryKey: ["pedido", pedidoId] });
-			}
 			toast.success(opcoes?.concluir ? "Pedido concluído" : "Pedido salvo");
 			if (opcoes?.concluir) {
+				setPedidoConcluido(resultado.pedido);
 				setModalImpressaoAberto(true);
+				return;
 			}
+			fecharAposSalvar(hrefListaPedidos);
 		},
 		onError: (erro) => {
 			toast.error("Erro ao salvar pedido", {
@@ -1353,7 +1353,10 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 			{pedidoParaImpressao && (
 				<ModalImprimirPedido
 					open={modalImpressaoAberto}
-					onClose={() => setModalImpressaoAberto(false)}
+					onClose={() => {
+						setModalImpressaoAberto(false);
+						if (pedidoConcluido) fecharAposSalvar(hrefListaPedidos);
+					}}
 					idempresa={empresa.id}
 					empresa={empresa}
 					pedido={pedidoParaImpressao}

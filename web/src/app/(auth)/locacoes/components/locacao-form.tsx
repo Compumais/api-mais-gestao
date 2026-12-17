@@ -210,11 +210,11 @@ export function LocacaoForm({ modo, locacao }: Props) {
 				? locacaoService.criar(payload)
 				: locacaoService.atualizar(locacao!.id, payload);
 		},
-		onSuccess: (registro) => {
+		onSuccess: () => {
 			toast.success(modo === "criar" ? "Locação aberta" : "Locação atualizada");
 			queryClient.invalidateQueries({ queryKey: ["locacoes"] });
 			queryClient.invalidateQueries({ queryKey: ["equipamentos"] });
-			fecharAposSalvar(`/locacoes/${registro.id}`);
+			fecharAposSalvar("/locacoes");
 		},
 		onError: (erro: Error) => toast.error(erro.message || "Falha ao salvar"),
 	});

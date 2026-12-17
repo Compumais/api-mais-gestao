@@ -170,7 +170,7 @@ export function PedidoCompraForm() {
 					? "Pedido criado e vinculado à cotação"
 					: "Pedido de compra criado",
 			);
-			fecharAposSalvar(`/compras/pedidos/${pedido.id}`);
+			fecharAposSalvar("/compras/pedidos");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao salvar pedido");

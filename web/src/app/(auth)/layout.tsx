@@ -12,6 +12,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteHeaderTopbar } from "@/components/site-header-topbar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useAuth } from "@/hooks/use-auth";
+import { useEmpresa } from "@/hooks/use-empresa";
 import { NavAbasAbertasProvider } from "@/hooks/use-nav-abas-abertas";
 import { useLayoutMenu } from "@/hooks/use-preferencias-ui-usuario";
 import {
@@ -95,13 +96,12 @@ function LayoutTopbar({ children }: { children: React.ReactNode }) {
 function AuthLayoutShell({ children }: { children: React.ReactNode }) {
 	const { layoutMenu, isLoading } = useLayoutMenu();
 	const { user } = useAuth();
+	const { localStorageEmpresa } = useEmpresa();
 
 	const shell = (() => {
 		// Evita flash do menu lateral para quem usa topbar enquanto preferências carregam.
 		if (isLoading) {
-			return (
-				<div className="min-h-svh bg-background" aria-busy="true" />
-			);
+			return <div className="min-h-svh bg-background" aria-busy="true" />;
 		}
 		if (layoutMenu === "topbar") {
 			return <LayoutTopbar>{children}</LayoutTopbar>;
@@ -110,7 +110,13 @@ function AuthLayoutShell({ children }: { children: React.ReactNode }) {
 	})();
 
 	return (
-		<NavAbasAbertasProvider userId={user?.id}>{shell}</NavAbasAbertasProvider>
+		<NavAbasAbertasProvider
+			key={user?.id}
+			userId={user?.id}
+			empresaId={localStorageEmpresa?.id}
+		>
+			{shell}
+		</NavAbasAbertasProvider>
 	);
 }
 

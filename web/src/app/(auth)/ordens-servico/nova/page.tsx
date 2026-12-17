@@ -132,11 +132,7 @@ export default function NovaOrdemServicoPage() {
 	const mostrarTipoProblema = config?.usatipoproblema !== 0;
 	const mostrarVeiculo = config?.usadadosveiculo !== 0;
 
-	const form = useForm<
-		OrdemServicoFormInput,
-		unknown,
-		OrdemServicoFormData
-	>({
+	const form = useForm<OrdemServicoFormInput, unknown, OrdemServicoFormData>({
 		resolver: zodResolver(ordemServicoFormSchema),
 		defaultValues: defaultsForm(),
 	});
@@ -224,11 +220,7 @@ export default function NovaOrdemServicoPage() {
 			}
 		}
 
-		if (
-			mostrarObjeto &&
-			config?.pedirprimeiroobjeto === 1 &&
-			!dados.idobjeto
-		) {
+		if (mostrarObjeto && config?.pedirprimeiroobjeto === 1 && !dados.idobjeto) {
 			toast.error("Selecione o objeto da ordem de serviço");
 			return;
 		}
@@ -242,7 +234,7 @@ export default function NovaOrdemServicoPage() {
 		});
 
 		try {
-			const criada = await criar.mutateAsync({
+			await criar.mutateAsync({
 				idempresa: empresa.id,
 				...payload,
 				nomecliente:
@@ -253,7 +245,7 @@ export default function NovaOrdemServicoPage() {
 				cnpjcpfcliente: cliente?.cnpjcpf ?? null,
 			});
 			toast.success("Ordem de serviço criada");
-			fecharAposSalvar(`/ordens-servico/${criada.id}`);
+			fecharAposSalvar("/ordens-servico");
 		} catch (erro) {
 			toast.error("Erro ao criar ordem de serviço", {
 				description: erro instanceof Error ? erro.message : "Erro desconhecido",
@@ -262,9 +254,7 @@ export default function NovaOrdemServicoPage() {
 	}
 
 	function onInvalid(erros: FieldErrors<OrdemServicoFormInput>) {
-		const mensagens = listarErrosFormularioOs(
-			erros as Record<string, unknown>,
-		);
+		const mensagens = listarErrosFormularioOs(erros as Record<string, unknown>);
 		toast.error("Não foi possível criar a ordem de serviço", {
 			description:
 				mensagens.length > 0

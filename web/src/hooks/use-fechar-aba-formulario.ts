@@ -8,25 +8,30 @@ import { classificarRotaAba } from "@/lib/nav-aba-titulos";
 /**
  * Fecha automaticamente a aba atual na barra de abas quando ela é do tipo
  * registro (`/novo`, `/nova`) ou edição (`/editar`) ao salvar ou cancelar.
- * Fora de rotas de criação/edição (ex.: formulário em modal ou tela de detalhe),
+ * Telas de detalhe editáveis optam explicitamente pelo fechamento. Fora dessas rotas,
  * apenas navega sem fechar a aba hospedeira.
  */
-export function useFecharAbaFormulario() {
+export function useFecharAbaFormulario({
+	detalheEditavel = false,
+}: {
+	detalheEditavel?: boolean;
+} = {}) {
 	const router = useRouter();
 	const pathname = usePathname() ?? "";
 	const ctx = useNavAbasAbertasOpcional();
 
 	const ehRegistroOuEdicao = React.useMemo(() => {
 		const { tipo } = classificarRotaAba(pathname);
-		return tipo === "criacao" || tipo === "edicao";
-	}, [pathname]);
+		return detalheEditavel || tipo === "criacao" || tipo === "edicao";
+	}, [pathname, detalheEditavel]);
 
 	const fecharAposSalvar = React.useCallback(
 		(destino: string, opcoes?: { replace?: boolean }) => {
 			if (ctx && ehRegistroOuEdicao) {
 				ctx.fecharAba(pathname, {
 					navegarPara: destino,
-					replace: opcoes?.replace,
+					replace: opcoes?.replace ?? true,
+					restaurarListagem: true,
 				});
 				return;
 			}
@@ -42,7 +47,11 @@ export function useFecharAbaFormulario() {
 	const fecharAposCancelar = React.useCallback(
 		(destinoFallback?: string) => {
 			if (ctx && ehRegistroOuEdicao) {
-				ctx.fecharAba(pathname);
+				ctx.fecharAba(pathname, {
+					navegarPara: destinoFallback,
+					replace: true,
+					restaurarListagem: true,
+				});
 				return;
 			}
 			if (destinoFallback) {

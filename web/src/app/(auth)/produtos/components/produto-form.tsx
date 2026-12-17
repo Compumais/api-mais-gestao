@@ -100,9 +100,7 @@ function buildProdutoPayload(
 		codigoanp: data.derivadopetroleo
 			? textoOuNulo(data.codigoanp)?.replace(/\D/g, "") || null
 			: null,
-		descricaoanp: data.derivadopetroleo
-			? textoOuNulo(data.descricaoanp)
-			: null,
+		descricaoanp: data.derivadopetroleo ? textoOuNulo(data.descricaoanp) : null,
 		percentualbiodiesel: data.derivadopetroleo
 			? textoOuNulo(data.percentualbiodiesel)
 			: null,
@@ -199,6 +197,7 @@ export function ProdutoForm(props: ProdutoFormProps) {
 	const modo = props.modo ?? "criar";
 	const isEdicao = modo === "editar";
 	const ehVariacao = Boolean(props.idprodutopai);
+	const [idCriado, setIdCriado] = useState<string>();
 	const [arquivosImagem, setArquivosImagem] = useState<File[]>([]);
 	const [bancoSelecionadoId, setBancoSelecionadoId] = useState<string | null>(
 		null,
@@ -424,11 +423,16 @@ export function ProdutoForm(props: ProdutoFormProps) {
 			dados: CriarProdutoData;
 			imagens: File[];
 		}) => {
-			const produto = await produtosService.criar(dados);
+			const produto = idCriado
+				? await produtosService.atualizar(idCriado, dados, dados.idempresa)
+				: await produtosService.criar(dados);
 			if (imagens.length > 0) {
 				try {
 					for (const imagem of imagens) {
 						await produtosService.adicionarImagem(produto.id, imagem);
+						setArquivosImagem((atuais) =>
+							atuais.filter((arquivo) => arquivo !== imagem),
+						);
 					}
 					return await produtosService.buscar(produto.id);
 				} catch (erro) {
@@ -452,16 +456,15 @@ export function ProdutoForm(props: ProdutoFormProps) {
 					? "Variação cadastrada com sucesso!"
 					: "Produto cadastrado com sucesso!",
 			);
-			fecharAposSalvar(
-				ehVariacao && props.idprodutopai
-					? `/produtos/${props.idprodutopai}/editar`
-					: "/produtos",
-			);
+			fecharAposSalvar("/produtos");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao cadastrar produto");
 			const produtoId = (error as Error & { produtoId?: string }).produtoId;
-			if (produtoId) fecharAposSalvar(`/produtos/${produtoId}/editar`);
+			if (produtoId) {
+				setIdCriado(produtoId);
+				void queryClient.invalidateQueries({ queryKey: ["produtos"] });
+			}
 		},
 	});
 
@@ -495,11 +498,7 @@ export function ProdutoForm(props: ProdutoFormProps) {
 						? "Variação atualizada com sucesso!"
 						: "Produto atualizado com sucesso!",
 				);
-				fecharAposSalvar(
-					ehVariacao && props.idprodutopai
-						? `/produtos/${props.idprodutopai}/editar`
-						: "/produtos",
-				);
+				fecharAposSalvar("/produtos");
 			},
 			onError: (error: Error) => {
 				toast.error(error.message || "Erro ao atualizar produto");
@@ -523,9 +522,7 @@ export function ProdutoForm(props: ProdutoFormProps) {
 					...(ehVariacao && props.idprodutopai
 						? { idprodutopai: props.idprodutopai }
 						: {}),
-					...(semFotoPendente && ignorarBanco
-						? { idbancoimagem: null }
-						: {}),
+					...(semFotoPendente && ignorarBanco ? { idbancoimagem: null } : {}),
 					...(semFotoPendente && !ignorarBanco && bancoSelecionadoId
 						? { idbancoimagem: bancoSelecionadoId }
 						: {}),

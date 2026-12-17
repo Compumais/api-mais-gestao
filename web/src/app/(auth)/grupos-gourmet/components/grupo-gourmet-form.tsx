@@ -39,6 +39,7 @@ export function GrupoGourmetForm({
 	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { empresa } = useEmpresa();
+	const [idCriado, setIdCriado] = useState<string>();
 	const [arquivoImagem, setArquivoImagem] = useState<File | null>(null);
 	const [removerImagem, setRemoverImagem] = useState(false);
 	const [erroImagem, setErroImagem] = useState<string | null>(null);
@@ -61,7 +62,12 @@ export function GrupoGourmetForm({
 		mutationFn: async (
 			dados: Parameters<typeof gruposGourmetService.criar>[0],
 		) => {
-			const grupo = await gruposGourmetService.criar(dados);
+			const grupo = idCriado
+				? await gruposGourmetService.atualizar(idCriado, {
+						nome: dados.nome,
+						codigo: dados.codigo,
+					})
+				: await gruposGourmetService.criar(dados);
 			if (!arquivoImagem) return grupo;
 			try {
 				return await gruposGourmetService.enviarImagem(grupo.id, arquivoImagem);
@@ -83,7 +89,10 @@ export function GrupoGourmetForm({
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao cadastrar grupo gourmet");
 			const idCriado = (error as Error & { grupoId?: string }).grupoId;
-			if (idCriado) fecharAposSalvar(`/grupos-gourmet/${idCriado}/editar`);
+			if (idCriado) {
+				setIdCriado(idCriado);
+				void queryClient.invalidateQueries({ queryKey: ["grupos-gourmet"] });
+			}
 		},
 	});
 

@@ -589,7 +589,7 @@ export const CSS_MODELO_IMPRESSAO_OS = `
 	}
 `;
 
-export function imprimirHtmlModeloOs(htmlInterno: string, titulo: string) {
+export function imprimirHtmlModeloOs(htmlInterno: string, titulo: string, aoTerminar?: () => void) {
 	// Não usar noopener: com noopener o navegador retorna null e impede document.write,
 	// mesmo com pop-ups liberados.
 	const janela = window.open("", "_blank", "width=900,height=700");
@@ -612,6 +612,7 @@ export function imprimirHtmlModeloOs(htmlInterno: string, titulo: string) {
 	</script>
 </body>
 </html>`);
+	if (aoTerminar) janela.addEventListener("afterprint", aoTerminar, { once: true });
 	janela.document.close();
 	return true;
 }

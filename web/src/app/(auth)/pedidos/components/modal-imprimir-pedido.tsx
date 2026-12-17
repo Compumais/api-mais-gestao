@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Printer } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PreviewModeloImpressaoPedido } from "@/app/(auth)/configuracoes/modelos-impressao-pedido/components/preview-modelo-impressao-pedido";
 import { Button } from "@/components/ui/button";
@@ -47,6 +47,13 @@ export function ModalImprimirPedido({
 	pedido,
 	itens,
 }: ModalImprimirPedidoProps) {
+	const abertoRef = useRef(false);
+	useEffect(() => {
+		abertoRef.current = open;
+		return () => {
+			abertoRef.current = false;
+		};
+	}, [open]);
 	const { data: modelos = [], isLoading } =
 		useModelosImpressaoPedido(idempresa);
 	const [modeloId, setModeloId] = useState<string>("");
@@ -112,6 +119,9 @@ export function ModalImprimirPedido({
 		const ok = imprimirHtmlModeloPedido(
 			html,
 			`Pedido ${pedido.codigo ?? pedido.id}`,
+			() => {
+				if (abertoRef.current) onClose();
+			},
 		);
 		if (!ok) {
 			toast.error("Não foi possível abrir a janela de impressão", {

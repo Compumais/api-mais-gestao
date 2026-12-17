@@ -160,6 +160,18 @@ export function registrarAbaAberta(
 	return proximas;
 }
 
+/** Mantém a página e os filtros da lista, respeitando destinos com seção explícita. */
+export function destinoAposFormulario(abas: AbaAberta[], destino: string) {
+	const [path, query] = destino.split("?");
+	const aberta = abas.find((aba) => aba.id === path);
+	if (!aberta || aberta.href.split("?")[0] !== path) return destino;
+	const parametros = new URLSearchParams(aberta.href.split("?")[1]);
+	for (const [nome, valor] of new URLSearchParams(query)) {
+		if (parametros.get(nome) !== valor) return destino;
+	}
+	return aberta.href;
+}
+
 export function fecharAbaAberta(
 	abas: AbaAberta[],
 	id: string,

@@ -294,7 +294,8 @@ export default function NovaNfsePage() {
 					description: motivoErro || "Emissão NFS-e rejeitada pelo provedor",
 				});
 			}
-			fecharAposSalvar(`/nota-fiscal-servico/${resultado.idnotafiscal}`);
+			if (foiAutorizada || ficouPendente)
+				fecharAposSalvar("/nota-fiscal-servico");
 		},
 		onError: (error: Error) => {
 			const motivo = error.message || "Erro ao emitir NFS-e";
@@ -465,10 +466,7 @@ export default function NovaNfsePage() {
 														sugestao.cNbsPadrao &&
 														!form.getValues("codigoNbs")
 													) {
-														form.setValue(
-															"codigoNbs",
-															sugestao.cNbsPadrao,
-														);
+														form.setValue("codigoNbs", sugestao.cNbsPadrao);
 													}
 													if (
 														sugestao.cIndOpPadrao &&
@@ -642,9 +640,7 @@ export default function NovaNfsePage() {
 												</Field>
 
 												<Field data-invalid={!!errors.codigoNbs}>
-													<FieldLabel>
-														Código NBS (9 dígitos)
-													</FieldLabel>
+													<FieldLabel>Código NBS (9 dígitos)</FieldLabel>
 													<Controller
 														control={form.control}
 														name="codigoNbs"
@@ -699,7 +695,9 @@ export default function NovaNfsePage() {
 
 								<div className="space-y-3 text-sm">
 									<div className="flex justify-between">
-										<span className="text-muted-foreground">Subtotal Serviços:</span>
+										<span className="text-muted-foreground">
+											Subtotal Serviços:
+										</span>
 										<span className="font-medium">
 											R$ {Number(valorServicos).toFixed(2)}
 										</span>
@@ -768,7 +766,9 @@ export default function NovaNfsePage() {
 											(producao && !form.watch("confirmarProducao"))
 										}
 									>
-										{emitirMutation.isPending ? "Transmitindo NFS-e..." : "Emitir NFS-e"}
+										{emitirMutation.isPending
+											? "Transmitindo NFS-e..."
+											: "Emitir NFS-e"}
 									</Button>
 									<Button
 										type="button"
