@@ -19,6 +19,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { EditorCamposPersonalizadosOs } from "@/components/modelo-impressao/editor-campos-personalizados-os";
 import { PaletaBlocosImpressao } from "@/components/modelo-impressao/paleta-blocos-impressao";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -139,7 +140,9 @@ function BlocoSortable({
 				<span className="block">
 					{LABELS_BLOCO_MODELO_IMPRESSAO_PEDIDO[bloco.tipo]}
 				</span>
-				<span className="block text-xs text-muted-foreground">{rotuloColuna}</span>
+				<span className="block text-xs text-muted-foreground">
+					{rotuloColuna}
+				</span>
 			</button>
 			<Button
 				type="button"
@@ -298,9 +301,7 @@ export function EditorModeloImpressaoPedido({
 											onSelect={() => setBlocoSelecionadoId(bloco.id)}
 											onRemove={() => {
 												if (somenteLeitura) return;
-												onLayoutChange(
-													layout.filter((b) => b.id !== bloco.id),
-												);
+												onLayoutChange(layout.filter((b) => b.id !== bloco.id));
 												if (blocoSelecionadoId === bloco.id) {
 													setBlocoSelecionadoId(null);
 												}
@@ -374,6 +375,45 @@ export function EditorModeloImpressaoPedido({
 								)}
 							</div>
 						)}
+						{blocoSelecionado.tipo === "personalizado" && (
+							<EditorCamposPersonalizadosOs
+								tituloSecao={blocoSelecionado.props?.tituloSecao ?? ""}
+								campos={blocoSelecionado.props?.camposPersonalizados ?? []}
+								onTituloSecaoChange={(tituloSecao) =>
+									atualizarBloco(blocoSelecionado.id, {
+										props: {
+											...blocoSelecionado.props,
+											tituloSecao,
+										},
+									})
+								}
+								onCamposChange={(camposPersonalizados) =>
+									atualizarBloco(blocoSelecionado.id, {
+										props: {
+											...blocoSelecionado.props,
+											camposPersonalizados,
+										},
+									})
+								}
+							/>
+						)}
+						{blocoSelecionado.tipo === "itens" && (
+							<label className="flex gap-2 items-center text-sm">
+								<input
+									type="checkbox"
+									checked={blocoSelecionado.props?.mostrarUnidade !== false}
+									onChange={(e) =>
+										atualizarBloco(blocoSelecionado.id, {
+											props: {
+												...blocoSelecionado.props,
+												mostrarUnidade: e.target.checked,
+											},
+										})
+									}
+								/>
+								Unidade de medida
+							</label>
+						)}
 						{blocoSelecionado.tipo === "textoLivre" && (
 							<div className="space-y-1">
 								<Label>Texto</Label>
@@ -399,9 +439,9 @@ export function EditorModeloImpressaoPedido({
 										className="flex items-center gap-2 text-sm"
 									>
 										<Checkbox
-											checked={(
-												blocoSelecionado.props?.campos ?? []
-											).includes(campo.value)}
+											checked={(blocoSelecionado.props?.campos ?? []).includes(
+												campo.value,
+											)}
 											onCheckedChange={() =>
 												toggleCampo(
 													campo.value,

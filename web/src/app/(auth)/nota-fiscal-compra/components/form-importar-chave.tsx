@@ -5,7 +5,6 @@ import { IconKey, IconSearch, IconUpload } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -18,6 +17,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type ImportarChaveNfFormData,
 	importarChaveNfSchema,
@@ -75,7 +75,7 @@ function mensagemIndicaErroDistribuicaoDfe(mensagem: string): boolean {
 }
 
 export function FormImportarChaveNotaFiscalCompra() {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 	const inputXmlRef = useRef<HTMLInputElement>(null);
@@ -115,7 +115,7 @@ export function FormImportarChaveNotaFiscalCompra() {
 			toast.success("Rascunho criado a partir da chave NF-e.");
 			queryClient.invalidateQueries({ queryKey: ["notas-fiscais-compra"] });
 			queryClient.invalidateQueries({ queryKey: ["rascunhos-importacao-nf"] });
-			router.push(`/nota-fiscal-compra/rascunho/${data.idRascunho}`);
+			fecharAposSalvar(`/nota-fiscal-compra/rascunho/${data.idRascunho}`);
 		},
 		onError: (error: unknown) => {
 			const detalhe = extrairErroImportarChave(error);
@@ -319,7 +319,7 @@ export function FormImportarChaveNotaFiscalCompra() {
 				<Button
 					type="button"
 					variant="outline"
-					onClick={() => router.push("/nota-fiscal-compra")}
+					onClick={() => fecharAposCancelar("/nota-fiscal-compra")}
 				>
 					Cancelar
 				</Button>

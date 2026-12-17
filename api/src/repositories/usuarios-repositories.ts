@@ -89,7 +89,7 @@ export async function listarUsuariosGlobal({
 			.select()
 			.from(schema.usuarios)
 			.where(whereClause)
-			.orderBy(desc(schema.usuarios.criadoem))
+			.orderBy(desc(schema.usuarios.criadoem), desc(schema.usuarios.id))
 			.limit(limit)
 			.offset(offset),
 		db

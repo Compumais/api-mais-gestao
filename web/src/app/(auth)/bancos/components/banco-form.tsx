@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -15,6 +14,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useProximoCodigo } from "@/hooks/use-proximo-codigo";
 import {
 	type AtualizarBancoFormData,
@@ -31,7 +31,7 @@ type BancoFormProps = {
 };
 
 export function BancoForm(props: BancoFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 
@@ -81,7 +81,7 @@ export function BancoForm(props: BancoFormProps) {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["bancos"] });
 			toast.success("Banco cadastrado com sucesso!");
-			router.push("/bancos");
+			fecharAposSalvar("/bancos");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao cadastrar banco");
@@ -99,7 +99,7 @@ export function BancoForm(props: BancoFormProps) {
 			onSuccess: () => {
 				queryClient.invalidateQueries({ queryKey: ["bancos"] });
 				toast.success("Banco atualizado com sucesso!");
-				router.push("/bancos");
+				fecharAposSalvar("/bancos");
 			},
 			onError: (error: Error) => {
 				toast.error(error.message || "Erro ao atualizar banco");
@@ -164,7 +164,7 @@ export function BancoForm(props: BancoFormProps) {
 				</div>
 
 				<div className="flex justify-end gap-2 mt-6">
-					<Button type="button" variant="outline" onClick={() => router.back()}>
+					<Button type="button" variant="outline" onClick={() => fecharAposCancelar()}>
 						Cancelar
 					</Button>
 					<Button type="submit" disabled={isPendingCriar || isPendingAtualizar}>

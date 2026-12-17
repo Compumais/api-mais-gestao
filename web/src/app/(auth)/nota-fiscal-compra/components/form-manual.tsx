@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -25,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { hojeBrasiliaIsoDate } from "@/lib/date";
 import {
 	type NotaFiscalManualFormData,
@@ -51,7 +51,7 @@ const itemVazio = {
 };
 
 export function FormManualNotaFiscalCompra() {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 
@@ -153,7 +153,7 @@ export function FormManualNotaFiscalCompra() {
 		onSuccess: () => {
 			toast.success("Nota fiscal de compra criada com sucesso");
 			queryClient.invalidateQueries({ queryKey: ["notas-fiscais-compra"] });
-			router.push("/nota-fiscal-compra");
+			fecharAposSalvar("/nota-fiscal-compra");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao criar nota fiscal");
@@ -377,7 +377,7 @@ export function FormManualNotaFiscalCompra() {
 				<Button
 					type="button"
 					variant="outline"
-					onClick={() => router.push("/nota-fiscal-compra")}
+					onClick={() => fecharAposCancelar("/nota-fiscal-compra")}
 				>
 					Cancelar
 				</Button>

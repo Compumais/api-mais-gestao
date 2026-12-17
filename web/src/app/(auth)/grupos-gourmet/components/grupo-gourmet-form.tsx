@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -15,6 +14,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type GrupoGourmetFormData,
 	grupoGourmetFormSchema,
@@ -36,7 +36,7 @@ export function GrupoGourmetForm({
 	referenciaImagemInicial,
 }: GrupoGourmetFormProps) {
 	const isEdicao = modo === "editar";
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { empresa } = useEmpresa();
 	const [arquivoImagem, setArquivoImagem] = useState<File | null>(null);
@@ -78,12 +78,12 @@ export function GrupoGourmetForm({
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["grupos-gourmet"] });
 			toast.success("Grupo gourmet cadastrado");
-			router.push("/grupos-gourmet");
+			fecharAposSalvar("/grupos-gourmet");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao cadastrar grupo gourmet");
 			const idCriado = (error as Error & { grupoId?: string }).grupoId;
-			if (idCriado) router.push(`/grupos-gourmet/${idCriado}/editar`);
+			if (idCriado) fecharAposSalvar(`/grupos-gourmet/${idCriado}/editar`);
 		},
 	});
 
@@ -103,7 +103,7 @@ export function GrupoGourmetForm({
 			queryClient.invalidateQueries({ queryKey: ["grupos-gourmet"] });
 			queryClient.invalidateQueries({ queryKey: ["grupo-gourmet", grupoId] });
 			toast.success("Grupo gourmet atualizado");
-			router.push("/grupos-gourmet");
+			fecharAposSalvar("/grupos-gourmet");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao atualizar grupo gourmet");
@@ -174,7 +174,7 @@ export function GrupoGourmetForm({
 				<Button
 					type="button"
 					variant="outline"
-					onClick={() => router.push("/grupos-gourmet")}
+					onClick={() => fecharAposCancelar("/grupos-gourmet")}
 				>
 					Cancelar
 				</Button>

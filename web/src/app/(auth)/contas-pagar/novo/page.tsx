@@ -1,11 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { PageContainer } from "@/app/(auth)/components/page-container";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { FinanceiroForm } from "../../contas-receber/components/financeiro-form";
 
 export default function NovoContaPagarPage() {
-	const router = useRouter();
+	const { fecharAposSalvar } = useFecharAbaFormulario();
 
 	return (
 		<PageContainer>
@@ -16,7 +16,7 @@ export default function NovoContaPagarPage() {
 				<FinanceiroForm
 					modo="criar"
 					tipo="P"
-					onSuccess={() => router.push("/contas-pagar")}
+					onSuccess={() => fecharAposSalvar("/contas-pagar")}
 				/>
 			</div>
 		</PageContainer>

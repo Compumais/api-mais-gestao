@@ -58,8 +58,10 @@ import {
 	pedidoPodeFaturarNfe,
 } from "@/constants/dav-status";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useTituloAba } from "@/hooks/use-titulo-aba";
 import { salvarNovoPedidoDavSchema } from "@/schemas/dav.schema";
+import type { EnderecoEntregaDav } from "@/services/dav.service";
 import {
 	type AtualizarPedidoData,
 	davService,
@@ -70,6 +72,7 @@ import { entidadesService } from "@/services/entidades.service";
 import { produtosService } from "@/services/produtos.service";
 import { distribuirDescontosEmissaoNfe } from "@/util/distribuir-descontos-emissao-nfe";
 import { PageContainer } from "../../components/page-container";
+import { copiarEntrega, EnderecoEntrega } from "./endereco-entrega";
 import { ModalImprimirPedido } from "./modal-imprimir-pedido";
 import { ModalItemPedido } from "./modal-item-pedido";
 
@@ -101,10 +104,12 @@ type PedidoEditorProps = {
 export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 	const modoCriacao = !pedidoId;
 	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const searchParams = useSearchParams();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 
+	const [entrega, setEntrega] = useState<EnderecoEntregaDav>({});
 	const [idcliente, setIdcliente] = useState("");
 	const [idtipodocumento, setIdtipodocumento] = useState("");
 	const [idcondicaopagto, setIdcondicaopagto] = useState("");
@@ -158,6 +163,24 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 
 	useEffect(() => {
 		if (!pedido) return;
+		const {
+			cepentrega,
+			enderecoentrega,
+			numeroenderecoentrega,
+			complementoentrega,
+			bairroentrega,
+			idcidadeentrega,
+			idestadoentrega,
+		} = pedido;
+		setEntrega({
+			cepentrega,
+			enderecoentrega,
+			numeroenderecoentrega,
+			complementoentrega,
+			bairroentrega,
+			idcidadeentrega,
+			idestadoentrega,
+		});
 		setIdcliente(pedido.idcliente ?? "");
 		setIdtipodocumento(pedido.idtipodocumentofinanceiro ?? "");
 		setIdcondicaopagto(pedido.idcondicaopagamento ?? "");
@@ -329,6 +352,7 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 		const cliente = entidadesLista?.find((item) => item.id === idcliente);
 		return {
 			...pedido,
+			...entrega,
 			idcliente: idcliente || pedido.idcliente,
 			nomecliente:
 				cliente?.razaosocial?.trim() ||
@@ -346,6 +370,7 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 		pedido,
 		entidadesLista,
 		idcliente,
+		entrega,
 		observacao,
 		descontoNumero,
 		totalPedido,
@@ -355,17 +380,24 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 		() =>
 			itens.map((item) => ({
 				...item,
+				unidademedida:
+					item.unidademedida?.trim() ||
+					(item.idproduto
+						? mapaSaldosProdutos.get(item.idproduto)?.unidademedida
+						: null) ||
+					null,
 				nomeproduto:
 					item.nomeproduto ??
 					(item.idproduto ? mapaProdutos.get(item.idproduto) : undefined) ??
 					item.codigoproduto,
 			})),
-		[itens, mapaProdutos],
+		[itens, mapaProdutos, mapaSaldosProdutos],
 	);
 
 	function montarPayloadCabecalho(): AtualizarPedidoData {
 		const cliente = entidadesLista?.find((item) => item.id === idcliente);
 		return {
+			...entrega,
 			idcliente: idcliente || undefined,
 			nomecliente:
 				cliente?.razaosocial?.trim() || cliente?.nome?.trim() || undefined,
@@ -471,7 +503,7 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 			});
 			if (resultado.pedido) {
 				toast.success(opcoes?.concluir ? "Pedido concluído" : "Pedido salvo");
-				router.push(
+				fecharAposSalvar(
 					opcoes?.concluir
 						? `/pedidos/${resultado.pedido.id}?imprimir=1`
 						: `/pedidos/${resultado.pedido.id}`,
@@ -773,11 +805,15 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 			<div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 md:p-6">
 				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 					<div className="space-y-1.5">
-						<Button variant="ghost" size="sm" asChild className="-ml-2 w-fit">
-							<Link href={hrefListaPedidos}>
-								<ArrowLeft className="h-4 w-4" aria-hidden="true" />
-								{origemPos ? "Pedidos da maquininha" : "Pedidos"}
-							</Link>
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							className="-ml-2 w-fit"
+							onClick={() => fecharAposCancelar(hrefListaPedidos)}
+						>
+							<ArrowLeft className="h-4 w-4" aria-hidden="true" />
+							{origemPos ? "Pedidos da maquininha" : "Pedidos"}
 						</Button>
 						<div className="flex flex-wrap items-center gap-2">
 							<h1 className="text-2xl font-semibold tracking-tight">
@@ -911,7 +947,12 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 											entidade.cnpjcpf,
 									}))}
 									value={idcliente}
-									onChange={setIdcliente}
+									onChange={(id) => {
+										setIdcliente(id);
+										setEntrega(
+											copiarEntrega(entidadesLista?.find((e) => e.id === id)),
+										);
+									}}
 									placeholder="Selecione o cliente"
 									searchPlaceholder="Buscar cliente por nome, razão social ou CPF/CNPJ..."
 									emptyMessage="Nenhum cliente encontrado."
@@ -920,6 +961,13 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 							</Field>
 						</div>
 
+						<EnderecoEntrega
+							key={idcliente}
+							valor={entrega}
+							alterar={setEntrega}
+							cliente={entidadesLista?.find((e) => e.id === idcliente)}
+							bloqueado={pedidoFaturado || pedidoCancelado}
+						/>
 						<div className="mt-4">
 							<CamposIntegracaoNfVenda
 								variante="pedido"

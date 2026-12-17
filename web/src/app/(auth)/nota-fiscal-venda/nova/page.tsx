@@ -12,7 +12,6 @@ import {
 	Send,
 	Trash2,
 } from "lucide-react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -71,6 +70,7 @@ import {
 	NFE_STATUS,
 } from "@/constants/nfe-status";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useNfeConfiguracao } from "@/hooks/use-nfe-configuracao";
 import { getSessionToken } from "@/lib/auth-token";
 import { hojeBrasiliaIsoDate } from "@/lib/date";
@@ -224,6 +224,7 @@ function montarPayloadIntegracaoEmissao(
 
 export default function NovaEmissaoNfePage() {
 	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const searchParams = useSearchParams();
 	const reemitirId = searchParams.get("reemitir");
 	const clonarId = searchParams.get("clonar");
@@ -1986,7 +1987,7 @@ export default function NovaEmissaoNfePage() {
 							resultado.xMotivo ?? "Verifique os dados e tente novamente.",
 					},
 				);
-				router.push(`/nota-fiscal-venda/${resultado.idnotafiscal}`);
+				fecharAposSalvar(`/nota-fiscal-venda/${resultado.idnotafiscal}`);
 				return;
 			}
 
@@ -2090,7 +2091,7 @@ export default function NovaEmissaoNfePage() {
 					queryKey: ["rascunhos-emissao-nfe", empresa?.id],
 				});
 				toast.success("Rascunho descartado");
-				router.push("/nota-fiscal-venda");
+				fecharAposCancelar("/nota-fiscal-venda");
 			},
 			onError: (erro: Error) => {
 				toast.error("Erro ao descartar rascunho", {
@@ -2373,18 +2374,22 @@ export default function NovaEmissaoNfePage() {
 			{/* ── Cabeçalho da página ─────────────────────────────────────────── */}
 			<div className="border-b bg-background px-4 sm:px-6 lg:px-8 py-4">
 				<div className="max-w-7xl mx-auto flex items-center gap-3">
-					<Button variant="ghost" size="icon" asChild>
-						<Link
-							href={
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						aria-label="Voltar"
+						onClick={() =>
+							fecharAposCancelar(
 								pedidoId
 									? `/pedidos/${pedidoId}`
 									: isLotePedidos
 										? "/pedidos"
-										: "/nota-fiscal-venda"
-							}
-						>
-							<ArrowLeft className="h-5 w-5" />
-						</Link>
+										: "/nota-fiscal-venda",
+							)
+						}
+					>
+						<ArrowLeft className="h-5 w-5" />
 					</Button>
 					<div className="flex-1 min-w-0">
 						<h1 className="text-lg font-semibold leading-tight">
@@ -3963,8 +3968,12 @@ export default function NovaEmissaoNfePage() {
 								{isDescartandoRascunho ? "Descartando..." : "Descartar"}
 							</Button>
 						) : null}
-						<Button variant="outline" asChild>
-							<Link href="/nota-fiscal-venda">Cancelar</Link>
+						<Button
+							type="button"
+							variant="outline"
+							onClick={() => fecharAposCancelar("/nota-fiscal-venda")}
+						>
+							Cancelar
 						</Button>
 						<Button
 							type="button"
@@ -4061,7 +4070,7 @@ export default function NovaEmissaoNfePage() {
 					emailInicial={emailClientePosEmissao}
 					onConcluir={() => {
 						setModalEmailAberto(false);
-						router.push(`/nota-fiscal-venda/${notaEmitidaId}`);
+						fecharAposSalvar(`/nota-fiscal-venda/${notaEmitidaId}`);
 					}}
 				/>
 			)}

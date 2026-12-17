@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -17,16 +16,17 @@ import {
 } from "@/constants/nfe-status";
 import { useAuth } from "@/hooks/use-auth";
 import { useCaixaPdv } from "@/hooks/use-caixa-pdv";
-import { useEmpresa } from "@/hooks/use-empresa";
-import { useNfceAmbientePdv } from "@/hooks/use-nfce-ambiente-pdv";
-import { useTituloAba } from "@/hooks/use-titulo-aba";
 import { useVendaSemEstoque } from "@/hooks/use-configuracao-pdv";
+import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
+import { useNfceAmbientePdv } from "@/hooks/use-nfce-ambiente-pdv";
 import { useSaldosEstoque } from "@/hooks/use-saldos-estoque";
-import { produtoBloqueadoPorEstoque } from "@/lib/estoque-venda";
+import { useTituloAba } from "@/hooks/use-titulo-aba";
 import {
 	avaliarResultadoBaixaEstoque,
 	obterMotivoFalhaNfceResultado,
 } from "@/lib/avaliar-resultado-baixa-estoque";
+import { produtoBloqueadoPorEstoque } from "@/lib/estoque-venda";
 import {
 	buildContaMesaItemFromProduto,
 	buildCupomNfceInfo,
@@ -40,6 +40,7 @@ import { type Produto, produtosService } from "@/services/produtos.service";
 
 export function EditarNfcePdv() {
 	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const searchParams = useSearchParams();
 	const editarNfceId = searchParams.get("editarNfce");
 	const { isAuthenticated, isLoading: authLoading } = useAuth();
@@ -292,8 +293,11 @@ export function EditarNfcePdv() {
 					<Button type="button" variant="outline" onClick={() => recarregarEdicao()}>
 						Tentar novamente
 					</Button>
-					<Button type="button" asChild>
-						<Link href="/nfce">Voltar para NFC-e</Link>
+					<Button
+						type="button"
+						onClick={() => fecharAposCancelar("/nfce")}
+					>
+						Voltar para NFC-e
 					</Button>
 				</div>
 			</div>
@@ -309,8 +313,12 @@ export function EditarNfcePdv() {
 						Ajuste itens e pagamentos antes de reemitir o cupom
 					</p>
 				</div>
-				<Button type="button" variant="outline" asChild>
-					<Link href="/nfce">Voltar</Link>
+				<Button
+					type="button"
+					variant="outline"
+					onClick={() => fecharAposCancelar("/nfce")}
+				>
+					Voltar
 				</Button>
 			</div>
 
@@ -393,7 +401,7 @@ export function EditarNfcePdv() {
 				titulo="Reemitir NFC-e"
 				pagamentoInicial={pagamentoInicial}
 				onConfirmarVenda={handleConfirmarVenda}
-				onVendaConcluida={() => router.push("/nfce")}
+				onVendaConcluida={() => fecharAposSalvar("/nfce")}
 				isPending={atualizarNfceMutation.isPending}
 			/>
 

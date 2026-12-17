@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -19,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useProximoCodigo } from "@/hooks/use-proximo-codigo";
 import {
 	calcularDataPrevistaLocacao,
@@ -56,7 +56,7 @@ type Props = {
 
 export function LocacaoForm({ modo, locacao }: Props) {
 	const { empresa } = useEmpresa();
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const ultimoCep = useRef<string | null>(null);
 	const [mapaAberto, setMapaAberto] = useState(false);
@@ -214,7 +214,7 @@ export function LocacaoForm({ modo, locacao }: Props) {
 			toast.success(modo === "criar" ? "Locação aberta" : "Locação atualizada");
 			queryClient.invalidateQueries({ queryKey: ["locacoes"] });
 			queryClient.invalidateQueries({ queryKey: ["equipamentos"] });
-			router.push(`/locacoes/${registro.id}`);
+			fecharAposSalvar(`/locacoes/${registro.id}`);
 		},
 		onError: (erro: Error) => toast.error(erro.message || "Falha ao salvar"),
 	});
@@ -517,7 +517,7 @@ export function LocacaoForm({ modo, locacao }: Props) {
 				<Button
 					type="button"
 					variant="outline"
-					onClick={() => router.push("/locacoes")}
+					onClick={() => fecharAposCancelar("/locacoes")}
 				>
 					Voltar
 				</Button>

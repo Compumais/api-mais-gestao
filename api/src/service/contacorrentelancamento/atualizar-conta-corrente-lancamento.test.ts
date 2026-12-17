@@ -78,6 +78,7 @@ describe("atualizarContaCorrenteLancamentoService", () => {
 		expect(
 			contaCorrenteLancamentoRepository.atualizarContaCorrenteLancamento,
 		).toHaveBeenCalledWith({
+			idempresa: "empresa-123",
 			id: "lancamento-123",
 			dados: {
 				historico: "Depósito Atualizado",
@@ -134,7 +135,7 @@ describe("atualizarContaCorrenteLancamentoService", () => {
 		).mockResolvedValue(true);
 		vi.mocked(
 			contaCorrenteLancamentoRepository.atualizarContaCorrenteLancamento,
-		).mockResolvedValue(undefined);
+		).mockResolvedValue(null);
 
 		const resultado = await atualizarContaCorrenteLancamentoService({
 			id: "lancamento-inexistente",
@@ -187,6 +188,7 @@ describe("atualizarContaCorrenteLancamentoService", () => {
 		expect(
 			contaCorrenteLancamentoRepository.atualizarContaCorrenteLancamento,
 		).toHaveBeenCalledWith({
+			idempresa: "empresa-123",
 			id: "lancamento-123",
 			dados: {
 				historico: "Apenas Histórico Atualizado",

@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { type Resolver, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -30,6 +29,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useProximoCodigo } from "@/hooks/use-proximo-codigo";
 import { useRascunhoAbaForm } from "@/hooks/use-rascunho-aba-form";
 import {
@@ -192,7 +192,7 @@ function buildProdutoPayload(
 }
 
 export function ProdutoForm(props: ProdutoFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 
@@ -452,7 +452,7 @@ export function ProdutoForm(props: ProdutoFormProps) {
 					? "Variação cadastrada com sucesso!"
 					: "Produto cadastrado com sucesso!",
 			);
-			router.push(
+			fecharAposSalvar(
 				ehVariacao && props.idprodutopai
 					? `/produtos/${props.idprodutopai}/editar`
 					: "/produtos",
@@ -461,7 +461,7 @@ export function ProdutoForm(props: ProdutoFormProps) {
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao cadastrar produto");
 			const produtoId = (error as Error & { produtoId?: string }).produtoId;
-			if (produtoId) router.push(`/produtos/${produtoId}/editar`);
+			if (produtoId) fecharAposSalvar(`/produtos/${produtoId}/editar`);
 		},
 	});
 
@@ -495,7 +495,7 @@ export function ProdutoForm(props: ProdutoFormProps) {
 						? "Variação atualizada com sucesso!"
 						: "Produto atualizado com sucesso!",
 				);
-				router.push(
+				fecharAposSalvar(
 					ehVariacao && props.idprodutopai
 						? `/produtos/${props.idprodutopai}/editar`
 						: "/produtos",
@@ -1125,7 +1125,7 @@ export function ProdutoForm(props: ProdutoFormProps) {
 				<Button
 					type="button"
 					variant="outline"
-					onClick={() => router.push("/produtos")}
+					onClick={() => fecharAposCancelar("/produtos")}
 				>
 					Cancelar
 				</Button>

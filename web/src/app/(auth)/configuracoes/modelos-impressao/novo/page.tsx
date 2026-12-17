@@ -1,20 +1,19 @@
 "use client";
 
 import { ArrowLeft, Save } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PageContainer } from "@/app/(auth)/components/page-container";
 import { Button } from "@/components/ui/button";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useCriarModeloImpressaoOs } from "@/hooks/use-modelo-impressao-os";
 import type { LayoutModeloImpressaoOs } from "@/schemas/modelo-impressao-os.schema";
 import { EditorModeloImpressaoOs } from "../components/editor-modelo-impressao-os";
 
 export default function NovoModeloImpressaoOsPage() {
 	const { localStorageEmpresa: empresa } = useEmpresa();
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const [nome, setNome] = useState("");
 	const [descricao, setDescricao] = useState("");
 	const [primario, setPrimario] = useState(false);
@@ -44,7 +43,7 @@ export default function NovoModeloImpressaoOsPage() {
 				primario,
 			});
 			toast.success("Modelo criado");
-			router.push(`/configuracoes/modelos-impressao/${criado.id}`);
+			fecharAposSalvar(`/configuracoes/modelos-impressao/${criado.id}`);
 		} catch (erro) {
 			toast.error("Erro ao salvar modelo", {
 				description:
@@ -58,10 +57,16 @@ export default function NovoModeloImpressaoOsPage() {
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6 px-4">
 				<div className="flex items-center justify-between gap-3">
 					<div className="flex items-center gap-3">
-						<Button variant="ghost" size="icon" asChild>
-							<Link href="/configuracoes?tab=modelos-impressao">
-								<ArrowLeft className="h-4 w-4" />
-							</Link>
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon"
+							aria-label="Voltar"
+							onClick={() =>
+								fecharAposCancelar("/configuracoes?tab=modelos-impressao")
+							}
+						>
+							<ArrowLeft className="h-4 w-4" />
 						</Button>
 						<div>
 							<h1 className="text-2xl font-bold">Novo modelo de impressão</h1>

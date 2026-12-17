@@ -386,8 +386,9 @@ async function buscarUltimosSaldos(ids: string[]): Promise<number> {
 					eq(schema.contacorrentelancamento.idcontacorrente, idcontacorrente),
 				)
 				.orderBy(
-					sql`${schema.contacorrentelancamento.currenttimemillis} DESC NULLS LAST,
-                        ${schema.contacorrentelancamento.datahora} DESC NULLS LAST`,
+					sql`${schema.contacorrentelancamento.datahora} DESC NULLS LAST,
+                        ${schema.contacorrentelancamento.currenttimemillis} DESC NULLS LAST,
+                        ${schema.contacorrentelancamento.id} DESC`,
 				)
 				.limit(1);
 
@@ -423,7 +424,7 @@ async function buscarExtratoContasPeriodo(
 			WHERE ccl.idcontacorrente = cc.id
 				AND ccl.datahora IS NOT NULL
 				AND ccl.datahora <= ${dataFimStr}::date
-			ORDER BY ccl.datahora DESC, ccl.currenttimemillis DESC NULLS LAST
+			ORDER BY ccl.datahora DESC NULLS LAST, ccl.currenttimemillis DESC NULLS LAST, ccl.id DESC
 			LIMIT 1
 		) ult ON true
 		WHERE cc.idempresa = ${idempresa}

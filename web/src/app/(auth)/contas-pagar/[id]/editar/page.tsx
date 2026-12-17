@@ -1,11 +1,12 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { PageContainer } from "@/app/(auth)/components/page-container";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { FinanceiroForm } from "../../../contas-receber/components/financeiro-form";
 
 export default function EditarContaPagarPage() {
-	const router = useRouter();
+	const { fecharAposSalvar } = useFecharAbaFormulario();
 	const params = useParams();
 	const id = params?.id as string;
 
@@ -19,7 +20,7 @@ export default function EditarContaPagarPage() {
 					modo="editar"
 					financeiroId={id}
 					tipo="P"
-					onSuccess={() => router.push("/contas-pagar")}
+					onSuccess={() => fecharAposSalvar("/contas-pagar")}
 				/>
 			</div>
 		</PageContainer>

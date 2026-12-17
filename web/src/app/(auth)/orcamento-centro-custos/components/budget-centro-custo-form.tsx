@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
@@ -24,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { MESES_BUDGET } from "@/constants/budget-constants";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type CriarBudgetCentroCustoFormData,
 	criarBudgetCentroCustoSchema,
@@ -36,7 +36,7 @@ import {
 import { planoContasService } from "@/services/plano-contas.service";
 
 export function BudgetCentroCustoForm() {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 
@@ -127,7 +127,7 @@ export function BudgetCentroCustoForm() {
 				queryKey: ["budgets-centro-custo"],
 			});
 			toast.success("Orçamento cadastrado!");
-			router.push("/orcamento-centro-custos");
+			fecharAposSalvar("/orcamento-centro-custos");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao cadastrar orçamento");
@@ -243,7 +243,7 @@ export function BudgetCentroCustoForm() {
 				</Field>
 
 				<div className="flex justify-end gap-2 mt-6">
-					<Button type="button" variant="outline" onClick={() => router.back()}>
+					<Button type="button" variant="outline" onClick={() => fecharAposCancelar()}>
 						Cancelar
 					</Button>
 					<Button type="submit" disabled={criarMutation.isPending}>

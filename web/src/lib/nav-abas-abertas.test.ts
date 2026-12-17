@@ -67,6 +67,41 @@ describe("nav-abas-abertas", () => {
 			});
 	});
 
+	it("ao fechar aba ativa com destino explícito navega para o destino informado", () => {
+		const abas = [
+			{ id: "/dashboard", href: "/dashboard", title: "Dashboard" },
+			{ id: "/bancos/novo", href: "/bancos/novo", title: "Novo Banco" },
+		];
+		expect(
+			fecharAbaAberta(abas, "/bancos/novo", "/bancos/novo", "/bancos"),
+		).toEqual({
+			abas: [{ id: "/dashboard", href: "/dashboard", title: "Dashboard" }],
+			navegarPara: "/bancos",
+		});
+	});
+
+	it("ao fechar aba inativa com destino explícito não altera a navegação atual", () => {
+		const abas = [
+			{ id: "/dashboard", href: "/dashboard", title: "Dashboard" },
+			{ id: "/bancos/novo", href: "/bancos/novo", title: "Novo Banco" },
+		];
+		expect(
+			fecharAbaAberta(abas, "/bancos/novo", "/dashboard", "/bancos"),
+		).toEqual({
+			abas: [{ id: "/dashboard", href: "/dashboard", title: "Dashboard" }],
+			navegarPara: null,
+		});
+	});
+
+	it("mantém redirecionamento quando aba ativa não está na lista mas há destino explícito", () => {
+		expect(
+			fecharAbaAberta([], "/bancos/novo", "/bancos/novo", "/bancos"),
+		).toEqual({
+			abas: [],
+			navegarPara: "/bancos",
+		});
+	});
+
 	it("resolve título pelo item de nav mais específico", () => {
 		const titulo = resolverTituloAba("/produtos/relatorios/estoque", "", [
 			{ url: "/produtos", title: "Produtos" },

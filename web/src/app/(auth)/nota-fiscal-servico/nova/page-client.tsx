@@ -11,7 +11,7 @@ import {
 	Sparkles,
 	User,
 } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -31,6 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NFE_STATUS } from "@/constants/nfe-status";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { emissaoNfseSchema } from "@/schemas/nfse-emissao.schema";
 import { empresaFiscalService } from "@/services/empresa-fiscal.service";
 import { nfseConfiguracaoService } from "@/services/nfse-configuracao.service";
@@ -117,7 +118,7 @@ function mapearOsParaFormulario(
 export default function NovaNfsePage() {
 	const formId = useId();
 	const fid = (nome: string) => `${formId}-${nome}`;
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const searchParams = useSearchParams();
 	const origemId = searchParams.get("origem")?.trim() || null;
 	const ordemServicoId = searchParams.get("ordemServico")?.trim() || null;
@@ -293,7 +294,7 @@ export default function NovaNfsePage() {
 					description: motivoErro || "Emissão NFS-e rejeitada pelo provedor",
 				});
 			}
-			router.push(`/nota-fiscal-servico/${resultado.idnotafiscal}`);
+			fecharAposSalvar(`/nota-fiscal-servico/${resultado.idnotafiscal}`);
 		},
 		onError: (error: Error) => {
 			const motivo = error.message || "Erro ao emitir NFS-e";
@@ -773,7 +774,7 @@ export default function NovaNfsePage() {
 										type="button"
 										variant="outline"
 										className="w-full"
-										onClick={() => router.back()}
+										onClick={() => fecharAposCancelar("/nota-fiscal-servico")}
 									>
 										Cancelar
 									</Button>

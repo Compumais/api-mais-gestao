@@ -3,8 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useEffect } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -21,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { TableCell } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useTituloAba } from "@/hooks/use-titulo-aba";
 import {
 	type NotaFiscalCompraEdicaoFormData,
@@ -39,7 +39,7 @@ const STATUS_CONFIRMADA = 1;
 
 export default function EditarNotaFiscalCompraPage() {
 	const params = useParams<{ id: string }>();
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 	const id = params.id;
@@ -163,7 +163,7 @@ export default function EditarNotaFiscalCompraPage() {
 			}
 			queryClient.invalidateQueries({ queryKey: ["notas-fiscais-compra"] });
 			queryClient.invalidateQueries({ queryKey: ["nota-fiscal-compra", id] });
-			router.push("/nota-fiscal-compra");
+			fecharAposSalvar("/nota-fiscal-compra");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao atualizar nota fiscal");
@@ -203,8 +203,12 @@ export default function EditarNotaFiscalCompraPage() {
 					<p className="text-destructive">
 						Esta nota está cancelada e não pode ser editada.
 					</p>
-					<Button asChild variant="outline">
-						<Link href="/nota-fiscal-compra">Voltar</Link>
+					<Button
+						type="button"
+						variant="outline"
+						onClick={() => fecharAposCancelar("/nota-fiscal-compra")}
+					>
+						Voltar
 					</Button>
 				</div>
 			</PageContainer>
@@ -219,10 +223,14 @@ export default function EditarNotaFiscalCompraPage() {
 		<PageContainer>
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
 				<div className="flex flex-wrap items-center gap-3 px-4">
-					<Button variant="ghost" size="icon" asChild>
-						<Link href="/nota-fiscal-compra" aria-label="Voltar">
-							<IconArrowLeft className="size-5" />
-						</Link>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						aria-label="Voltar"
+						onClick={() => fecharAposCancelar("/nota-fiscal-compra")}
+					>
+						<IconArrowLeft className="size-5" />
 					</Button>
 					<div className="min-w-0 flex-1">
 						<h1 className="text-2xl font-bold">Editar NF de compra</h1>
@@ -379,8 +387,12 @@ export default function EditarNotaFiscalCompraPage() {
 					</section>
 
 					<div className="flex justify-end gap-2 pb-6">
-						<Button type="button" variant="outline" asChild>
-							<Link href="/nota-fiscal-compra">Cancelar</Link>
+						<Button
+							type="button"
+							variant="outline"
+							onClick={() => fecharAposCancelar("/nota-fiscal-compra")}
+						>
+							Cancelar
 						</Button>
 						<Button type="submit" disabled={isPending}>
 							{isPending ? "Salvando..." : "Salvar alterações"}

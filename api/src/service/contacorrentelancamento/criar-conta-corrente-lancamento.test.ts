@@ -50,12 +50,6 @@ describe("criarContaCorrenteLancamentoService", () => {
 		historico: "Depósito",
 	};
 
-	const ultimoLancamentoMock: ContaCorrenteLancamento = {
-		...lancamentoMock,
-		id: "lancamento-anterior-123",
-		saldoatual: "5000.00",
-	};
-
 	beforeEach(() => {
 		vi.clearAllMocks();
 	});
@@ -67,9 +61,6 @@ describe("criarContaCorrenteLancamentoService", () => {
 		vi.mocked(
 			contaCorrenteRepository.verificarContaCorrentePertenceEmpresa,
 		).mockResolvedValue(true);
-		vi.mocked(
-			contaCorrenteLancamentoRepository.buscarUltimoLancamentoContaCorrente,
-		).mockResolvedValue(ultimoLancamentoMock);
 		vi.mocked(
 			contaCorrenteLancamentoRepository.criarContaCorrenteLancamento,
 		).mockResolvedValue(lancamentoMock);
@@ -248,16 +239,13 @@ describe("criarContaCorrenteLancamentoService", () => {
 		).not.toHaveBeenCalled();
 	});
 
-	it("deve calcular saldo corretamente para crédito", async () => {
+	it("deve retornar saldo calculado pelo repositório para crédito", async () => {
 		vi.mocked(
 			entidadeRepository.verificarUsuarioPertenceEmpresa,
 		).mockResolvedValue(true);
 		vi.mocked(
 			contaCorrenteRepository.verificarContaCorrentePertenceEmpresa,
 		).mockResolvedValue(true);
-		vi.mocked(
-			contaCorrenteLancamentoRepository.buscarUltimoLancamentoContaCorrente,
-		).mockResolvedValue(ultimoLancamentoMock);
 		vi.mocked(
 			contaCorrenteLancamentoRepository.criarContaCorrenteLancamento,
 		).mockResolvedValue({
@@ -293,26 +281,26 @@ describe("criarContaCorrenteLancamentoService", () => {
 		);
 
 		expect(resultado.success).toBe(true);
-		expect(
-			contaCorrenteLancamentoRepository.criarContaCorrenteLancamento,
-		).toHaveBeenCalledWith(
+		expect(auditoriaService.criarAuditoriaService).toHaveBeenCalledWith(
 			expect.objectContaining({
-				saldoanterior: "5000",
-				saldoatual: "6000",
+				metadados: expect.objectContaining({
+					saldoatual: resultado.body?.saldoatual,
+				}),
 			}),
 		);
+		expect(resultado.body).toMatchObject({
+			saldoanterior: "5000.00",
+			saldoatual: "6000.00",
+		});
 	});
 
-	it("deve calcular saldo corretamente para débito", async () => {
+	it("deve retornar saldo calculado pelo repositório para débito", async () => {
 		vi.mocked(
 			entidadeRepository.verificarUsuarioPertenceEmpresa,
 		).mockResolvedValue(true);
 		vi.mocked(
 			contaCorrenteRepository.verificarContaCorrentePertenceEmpresa,
 		).mockResolvedValue(true);
-		vi.mocked(
-			contaCorrenteLancamentoRepository.buscarUltimoLancamentoContaCorrente,
-		).mockResolvedValue(ultimoLancamentoMock);
 		vi.mocked(
 			contaCorrenteLancamentoRepository.criarContaCorrenteLancamento,
 		).mockResolvedValue({
@@ -349,14 +337,17 @@ describe("criarContaCorrenteLancamentoService", () => {
 		);
 
 		expect(resultado.success).toBe(true);
-		expect(
-			contaCorrenteLancamentoRepository.criarContaCorrenteLancamento,
-		).toHaveBeenCalledWith(
+		expect(auditoriaService.criarAuditoriaService).toHaveBeenCalledWith(
 			expect.objectContaining({
-				saldoanterior: "5000",
-				saldoatual: "4000",
+				metadados: expect.objectContaining({
+					saldoatual: resultado.body?.saldoatual,
+				}),
 			}),
 		);
+		expect(resultado.body).toMatchObject({
+			saldoanterior: "5000.00",
+			saldoatual: "4000.00",
+		});
 	});
 
 	it("deve usar saldo zero quando não há lançamento anterior", async () => {
@@ -366,9 +357,6 @@ describe("criarContaCorrenteLancamentoService", () => {
 		vi.mocked(
 			contaCorrenteRepository.verificarContaCorrentePertenceEmpresa,
 		).mockResolvedValue(true);
-		vi.mocked(
-			contaCorrenteLancamentoRepository.buscarUltimoLancamentoContaCorrente,
-		).mockResolvedValue(undefined);
 		vi.mocked(
 			contaCorrenteLancamentoRepository.criarContaCorrenteLancamento,
 		).mockResolvedValue({
@@ -402,13 +390,17 @@ describe("criarContaCorrenteLancamentoService", () => {
 		);
 
 		expect(resultado.success).toBe(true);
-		expect(
-			contaCorrenteLancamentoRepository.criarContaCorrenteLancamento,
-		).toHaveBeenCalledWith(
+		expect(auditoriaService.criarAuditoriaService).toHaveBeenCalledWith(
 			expect.objectContaining({
-				saldoanterior: "0",
+				metadados: expect.objectContaining({
+					saldoatual: resultado.body?.saldoatual,
+				}),
 			}),
 		);
+		expect(resultado.body).toMatchObject({
+			saldoanterior: "0",
+			saldoatual: "1000.00",
+		});
 	});
 
 	it("deve fazer rollback quando auditoria falha", async () => {
@@ -418,9 +410,6 @@ describe("criarContaCorrenteLancamentoService", () => {
 		vi.mocked(
 			contaCorrenteRepository.verificarContaCorrentePertenceEmpresa,
 		).mockResolvedValue(true);
-		vi.mocked(
-			contaCorrenteLancamentoRepository.buscarUltimoLancamentoContaCorrente,
-		).mockResolvedValue(ultimoLancamentoMock);
 		vi.mocked(
 			contaCorrenteLancamentoRepository.criarContaCorrenteLancamento,
 		).mockResolvedValue(lancamentoMock);
@@ -449,7 +438,7 @@ describe("criarContaCorrenteLancamentoService", () => {
 		}
 		expect(
 			contaCorrenteLancamentoRepository.excluirContaCorrenteLancamento,
-		).toHaveBeenCalledWith({ id: "lancamento-123" });
+		).toHaveBeenCalledWith({ idempresa: "empresa-123", id: "lancamento-123" });
 	});
 
 	it("deve retornar erro quando criação retorna null", async () => {
@@ -459,9 +448,6 @@ describe("criarContaCorrenteLancamentoService", () => {
 		vi.mocked(
 			contaCorrenteRepository.verificarContaCorrentePertenceEmpresa,
 		).mockResolvedValue(true);
-		vi.mocked(
-			contaCorrenteLancamentoRepository.buscarUltimoLancamentoContaCorrente,
-		).mockResolvedValue(ultimoLancamentoMock);
 		vi.mocked(
 			contaCorrenteLancamentoRepository.criarContaCorrenteLancamento,
 		).mockResolvedValue(undefined);

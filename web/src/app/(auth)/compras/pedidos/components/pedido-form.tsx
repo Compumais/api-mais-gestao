@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -38,6 +37,7 @@ import {
 	labelProdutoCotacao,
 } from "@/constants/compras-constants";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type PedidoCompraFormData,
 	type PedidoCompraItemFormData,
@@ -55,7 +55,7 @@ function totalItem(item: PedidoCompraItemFormData) {
 }
 
 export function PedidoCompraForm() {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 	const [modalAberto, setModalAberto] = useState(false);
@@ -170,7 +170,7 @@ export function PedidoCompraForm() {
 					? "Pedido criado e vinculado à cotação"
 					: "Pedido de compra criado",
 			);
-			router.push(`/compras/pedidos/${pedido.id}`);
+			fecharAposSalvar(`/compras/pedidos/${pedido.id}`);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao salvar pedido");
@@ -349,7 +349,7 @@ export function PedidoCompraForm() {
 							<Button
 								type="button"
 								variant="outline"
-								onClick={() => router.back()}
+								onClick={() => fecharAposCancelar()}
 							>
 								Cancelar
 							</Button>

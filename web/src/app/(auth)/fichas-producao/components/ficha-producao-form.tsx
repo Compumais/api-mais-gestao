@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -19,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type FichaProducaoFormData,
 	fichaProducaoFormSchema,
@@ -42,7 +42,7 @@ function labelProduto(p: {
 }
 
 export function FichaProducaoForm(props: FichaProducaoFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 	const modo = props.modo ?? "criar";
@@ -139,7 +139,7 @@ export function FichaProducaoForm(props: FichaProducaoFormProps) {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["fichas-producao"] });
 			toast.success("Ficha de produção criada com sucesso");
-			router.push("/fichas-producao");
+			fecharAposSalvar("/fichas-producao");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao criar ficha de produção");
@@ -165,7 +165,7 @@ export function FichaProducaoForm(props: FichaProducaoFormProps) {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["fichas-producao"] });
 			toast.success("Ficha de produção atualizada");
-			router.push("/fichas-producao");
+			fecharAposSalvar("/fichas-producao");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao atualizar ficha");
@@ -363,7 +363,7 @@ export function FichaProducaoForm(props: FichaProducaoFormProps) {
 				<Button
 					type="button"
 					variant="outline"
-					onClick={() => router.push("/fichas-producao")}
+					onClick={() => fecharAposCancelar("/fichas-producao")}
 				>
 					Cancelar
 				</Button>

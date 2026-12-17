@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -26,6 +25,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { formatarQuantidade, labelProdutoCotacao } from "@/constants/compras-constants";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type CotacaoCompraFormData,
 	cotacaoCompraFormSchema,
@@ -43,7 +43,7 @@ type CotacaoFormProps = {
 };
 
 export function CotacaoCompraForm(props: CotacaoFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 	const isEdicao = (props.modo ?? "criar") === "editar";
@@ -147,7 +147,7 @@ export function CotacaoCompraForm(props: CotacaoFormProps) {
 			toast.success(
 				isEdicao ? "Cotação atualizada" : "Cotação cadastrada com sucesso",
 			);
-			router.push(`/compras/cotacoes/${cotacao.id}`);
+			fecharAposSalvar(`/compras/cotacoes/${cotacao.id}`);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao salvar cotação");
@@ -262,7 +262,11 @@ export function CotacaoCompraForm(props: CotacaoFormProps) {
 					</Table>
 
 					<div className="mt-6 flex justify-end gap-2">
-						<Button type="button" variant="outline" onClick={() => router.back()}>
+						<Button
+						type="button"
+						variant="outline"
+						onClick={() => fecharAposCancelar()}
+					>
 							Cancelar
 						</Button>
 						<Button type="submit" disabled={isPending}>

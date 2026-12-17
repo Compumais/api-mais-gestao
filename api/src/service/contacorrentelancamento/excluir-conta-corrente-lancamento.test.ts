@@ -88,7 +88,7 @@ describe("excluirContaCorrenteLancamentoService", () => {
 		);
 		expect(
 			contaCorrenteLancamentoRepository.excluirContaCorrenteLancamento,
-		).toHaveBeenCalledWith({ id: "lancamento-123" });
+		).toHaveBeenCalledWith({ idempresa: "empresa-123", id: "lancamento-123" });
 	});
 
 	it("deve retornar erro 403 quando usuário não pertence à empresa", async () => {

@@ -164,9 +164,16 @@ export function fecharAbaAberta(
 	abas: AbaAberta[],
 	id: string,
 	ativaId: string | null,
+	navegarParaSeAtiva?: string,
 ): { abas: AbaAberta[]; navegarPara: string | null } {
 	const indice = abas.findIndex((aba) => aba.id === id);
-	if (indice < 0) return { abas, navegarPara: null };
+	if (indice < 0) {
+		return {
+			abas,
+			navegarPara:
+				id === ativaId && navegarParaSeAtiva ? navegarParaSeAtiva : null,
+		};
+	}
 
 	const proximas = abas.filter((aba) => aba.id !== id);
 	if (id !== ativaId) {
@@ -176,6 +183,7 @@ export function fecharAbaAberta(
 	const vizinha = proximas[indice - 1] ?? proximas[indice] ?? null;
 	return {
 		abas: proximas,
-		navegarPara: vizinha?.href ?? fallbackRotaAposFecharAba(id),
+		navegarPara:
+			navegarParaSeAtiva ?? vizinha?.href ?? fallbackRotaAposFecharAba(id),
 	};
 }

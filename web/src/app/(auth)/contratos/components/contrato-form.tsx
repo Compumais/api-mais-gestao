@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useMemo, useRef } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -20,16 +19,17 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useProximoCodigo } from "@/hooks/use-proximo-codigo";
 import {
 	type ContratoFormData,
 	contratoFormSchema,
 } from "@/schemas/contrato.schema";
+import { contasCorrentesService } from "@/services/contas-correntes.service";
 import {
 	type Contrato,
 	contratoService,
 } from "@/services/contrato.service";
-import { contasCorrentesService } from "@/services/contas-correntes.service";
 import { entidadesService } from "@/services/entidades.service";
 import { tipoContratoService } from "@/services/tipo-contrato.service";
 import { tipoDocumentoFinanceiroService } from "@/services/tipo-documento-financeiro.service";
@@ -48,7 +48,7 @@ type Props = {
 
 export function ContratoForm({ modo, contrato }: Props) {
 	const { empresa } = useEmpresa();
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const ultimoValorSugerido = useRef<number | null>(
 		contrato?.idtipocontrato ? Number(contrato.valor) : null,
@@ -209,7 +209,7 @@ export function ContratoForm({ modo, contrato }: Props) {
 				modo === "criar" ? "Contrato criado" : "Contrato atualizado",
 			);
 			queryClient.invalidateQueries({ queryKey: ["contratos"] });
-			router.push("/contratos");
+			fecharAposSalvar("/contratos");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Falha ao salvar contrato");
@@ -415,7 +415,7 @@ export function ContratoForm({ modo, contrato }: Props) {
 				</>
 			)}
 			<div className="md:col-span-2 flex gap-2 justify-end">
-				<Button type="button" variant="outline" onClick={() => router.back()}>
+				<Button type="button" variant="outline" onClick={() => fecharAposCancelar()}>
 					Cancelar
 				</Button>
 				<Button type="submit" disabled={mutation.isPending}>

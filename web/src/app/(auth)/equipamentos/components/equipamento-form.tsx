@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -18,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useProximoCodigo } from "@/hooks/use-proximo-codigo";
 import {
 	type EquipamentoFormData,
@@ -35,7 +35,7 @@ type Props = {
 
 export function EquipamentoForm({ modo, equipamento }: Props) {
 	const { empresa } = useEmpresa();
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const alocado = equipamento?.situacao === "alocado";
 
@@ -89,7 +89,7 @@ export function EquipamentoForm({ modo, equipamento }: Props) {
 				modo === "criar" ? "Equipamento criado" : "Equipamento atualizado",
 			);
 			queryClient.invalidateQueries({ queryKey: ["equipamentos"] });
-			router.push("/equipamentos");
+			fecharAposSalvar("/equipamentos");
 		},
 		onError: (erro: Error) => toast.error(erro.message || "Falha ao salvar"),
 	});
@@ -207,7 +207,7 @@ export function EquipamentoForm({ modo, equipamento }: Props) {
 				<Button
 					type="button"
 					variant="outline"
-					onClick={() => router.push("/equipamentos")}
+					onClick={() => fecharAposCancelar("/equipamentos")}
 				>
 					Voltar
 				</Button>

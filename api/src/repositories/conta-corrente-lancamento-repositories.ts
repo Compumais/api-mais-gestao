@@ -17,6 +17,7 @@ import type { ChaveLancamentoExistente } from "@/util/chave-lancamento-conta-cor
 import { montarChaveLancamentoExistente } from "@/util/chave-lancamento-conta-corrente.js";
 import * as schema from "../../drizzle/schema.js";
 import { db } from "./connection.js";
+import { alterarComSaldo, inserirComSaldo } from "./saldos-conta-corrente.js";
 
 export const ORDENAR_CONTA_CORRENTE_LANCAMENTOS_CAMPOS = [
 	"datahora",
@@ -31,7 +32,9 @@ export const ORDENAR_CONTA_CORRENTE_LANCAMENTOS_CAMPOS = [
 export type OrdenarContaCorrenteLancamentosCampo =
 	(typeof ORDENAR_CONTA_CORRENTE_LANCAMENTOS_CAMPOS)[number];
 
-const sqlEntidadeMovimentacao = sql<string | null>`COALESCE(${schema.entidade.nome}, ${schema.entidade.razaosocial}, ${schema.financeiro.emitente})`;
+const sqlEntidadeMovimentacao = sql<
+	string | null
+>`COALESCE(${schema.entidade.nome}, ${schema.entidade.razaosocial}, ${schema.financeiro.emitente})`;
 
 const COLUNAS_ORDENACAO: Record<
 	OrdenarContaCorrenteLancamentosCampo,
@@ -75,13 +78,9 @@ export type LancamentoExistentePorChave = {
 
 export async function criarContaCorrenteLancamento(
 	dados: NovaContaCorrenteLancamento,
+	idempresa: string,
 ) {
-	const [contaCorrenteLancamento] = await db
-		.insert(schema.contacorrentelancamento)
-		.values(dados)
-		.returning();
-
-	return contaCorrenteLancamento;
+	return db.transaction((tx) => inserirComSaldo(tx, dados, idempresa));
 }
 
 export async function buscarLancamentoContaPorDocumento(
@@ -186,7 +185,8 @@ export async function buscarUltimoLancamentoContaCorrente({
 		.where(eq(schema.contacorrentelancamento.idcontacorrente, idcontacorrente))
 		.orderBy(
 			desc(schema.contacorrentelancamento.datahora),
-			desc(schema.contacorrentelancamento.currenttimemillis),
+			sql`${schema.contacorrentelancamento.currenttimemillis} DESC NULLS LAST`,
+			desc(schema.contacorrentelancamento.id),
 		)
 		.limit(1);
 
@@ -200,7 +200,8 @@ export async function listarContaCorrenteLancamentoPorEvento(evento: number) {
 		.where(eq(schema.contacorrentelancamento.evento, evento))
 		.orderBy(
 			asc(schema.contacorrentelancamento.datahora),
-			asc(schema.contacorrentelancamento.currenttimemillis),
+			sql`${schema.contacorrentelancamento.currenttimemillis} ASC NULLS FIRST`,
+			asc(schema.contacorrentelancamento.id),
 		);
 }
 
@@ -303,7 +304,10 @@ export async function listarLancamentoContaCorrentePorEmpresa({
 
 	if (dataInicio?.trim()) {
 		where.push(
-			gte(schema.contacorrentelancamento.datahora, dataInicio.trim().slice(0, 10)),
+			gte(
+				schema.contacorrentelancamento.datahora,
+				dataInicio.trim().slice(0, 10),
+			),
 		);
 	}
 
@@ -414,7 +418,15 @@ export async function listarLancamentoContaCorrentePorEmpresa({
 			.where(filtro)
 			.orderBy(
 				ordenacaoPrimaria,
-				desc(schema.contacorrentelancamento.currenttimemillis),
+				...(ordenarPor === "datahora" && ordem === "asc"
+					? [
+							sql`${schema.contacorrentelancamento.currenttimemillis} ASC NULLS FIRST`,
+							asc(schema.contacorrentelancamento.id),
+						]
+					: [
+							sql`${schema.contacorrentelancamento.currenttimemillis} DESC NULLS LAST`,
+							desc(schema.contacorrentelancamento.id),
+						]),
 			)
 			.limit(limit)
 			.offset(offset),
@@ -426,11 +438,14 @@ export async function listarLancamentoContaCorrentePorEmpresa({
 	};
 }
 
-export async function excluirContaCorrenteLancamento({ id }: { id: string }) {
-	await db
-		.delete(schema.contacorrentelancamento)
-		.where(eq(schema.contacorrentelancamento.id, id))
-		.returning();
+export async function excluirContaCorrenteLancamento({
+	id,
+	idempresa,
+}: {
+	id: string;
+	idempresa: string;
+}) {
+	await db.transaction((tx) => alterarComSaldo(tx, id, idempresa));
 }
 
 export async function buscarLancamentoContaCorrentePorId({
@@ -448,18 +463,14 @@ export async function buscarLancamentoContaCorrentePorId({
 
 export async function atualizarContaCorrenteLancamento({
 	id,
+	idempresa,
 	dados,
 }: {
 	id: string;
+	idempresa: string;
 	dados: Partial<NovaContaCorrenteLancamento>;
 }) {
-	const [lancamento] = await db
-		.update(schema.contacorrentelancamento)
-		.set(dados)
-		.where(eq(schema.contacorrentelancamento.id, id))
-		.returning();
-
-	return lancamento;
+	return db.transaction((tx) => alterarComSaldo(tx, id, idempresa, dados));
 }
 
 export async function listarDocumentosExistentesPorConta({

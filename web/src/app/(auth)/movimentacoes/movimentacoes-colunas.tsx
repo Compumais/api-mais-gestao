@@ -133,9 +133,7 @@ function criarHeaderColuna(
 	const filtroAtivo = valorFiltro.trim() !== "";
 	const ordenacaoCampo = COLUNA_PARA_ORDENAR_MOVIMENTACAO[def.id] ?? def.id;
 	const ordenacao: OrdenacaoColunaTabela =
-		opcoes.ordenarPor === ordenacaoCampo && opcoes.ordem
-			? opcoes.ordem
-			: false;
+		opcoes.ordenarPor === ordenacaoCampo && opcoes.ordem ? opcoes.ordem : false;
 
 	return (
 		<CabecalhoColunaTabela
@@ -256,7 +254,12 @@ export function criarColunasMovimentacoes(
 					meta,
 					cell: ({ row }) => (
 						<div className="text-right font-semibold">
-							{formatCurrency(row.original.saldoatual)}
+							{row.original.saldoatual?.trim() &&
+							Number.isFinite(Number(row.original.saldoatual)) ? (
+								formatCurrency(row.original.saldoatual)
+							) : (
+								<span title="Saldo indisponível">—</span>
+							)}
 						</div>
 					),
 				});

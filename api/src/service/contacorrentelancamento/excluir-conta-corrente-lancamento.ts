@@ -61,7 +61,7 @@ export async function excluirContaCorrenteLancamentoService({
 		return httpErroInterno();
 	}
 
-	await excluirContaCorrenteLancamento({ id });
+	await excluirContaCorrenteLancamento({ id, idempresa });
 
 	return httpSemConteudo();
 }

@@ -27,6 +27,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useConsultaCnpjEntidade } from "@/hooks/use-consulta-cnpj-entidade";
 import { useEmpresa } from "@/hooks/use-empresa";
 import { EMPRESAS_USUARIO_QUERY_KEY } from "@/hooks/use-empresas-usuario";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useEntitlements } from "@/hooks/use-plano";
 import { maskCep, maskCpfCnpj, maskPhone } from "@/lib/masks";
 import {
@@ -42,6 +43,7 @@ export default function NovaEmpresaPage() {
 	const { user, refetchUser } = useAuth();
 	const { createCompany, selecionarEmpresa, listarEmpresas } = useEmpresa();
 	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { limites } = useEntitlements();
 	const { consultar: consultarCnpj, isPending: buscandoCnpj } =
@@ -222,7 +224,7 @@ export default function NovaEmpresaPage() {
 
 			await new Promise((resolve) => setTimeout(resolve, 100));
 			await refetchUser();
-			router.push("/dashboard");
+			fecharAposSalvar("/dashboard");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao criar empresa");
@@ -562,7 +564,7 @@ export default function NovaEmpresaPage() {
 								<Button
 									type="button"
 									variant="outline"
-									onClick={() => router.back()}
+									onClick={() => fecharAposCancelar()}
 									disabled={isPending}
 								>
 									Cancelar

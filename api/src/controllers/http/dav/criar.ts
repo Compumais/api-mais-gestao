@@ -3,10 +3,12 @@ import { v4 as uuidv4 } from "uuid";
 import z from "zod";
 import { criarDavService } from "@/service/dav/criar-dav.js";
 import { httpErroInterno, httpNaoAutorizado } from "@/util/http-util.js";
+import { enderecoEntrega } from "./endereco-entrega.js";
 
 const criarDavBodySchema = z.looseObject({
+	...enderecoEntrega,
 	idempresa: z.string(),
-	codigo: z.number().int().optional()
+	codigo: z.number().int().optional(),
 });
 
 export async function criarDav(request: FastifyRequest, reply: FastifyReply) {

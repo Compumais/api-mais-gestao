@@ -4,7 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { IconSettings } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, type Resolver, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -34,6 +33,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { ADMINISTRADORAS_CARTAO } from "@/constants/administradoras-cartao";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useTituloAba } from "@/hooks/use-titulo-aba";
 import { extractDateOnly } from "@/lib/date";
 import {
@@ -81,7 +81,7 @@ export function FinanceiroForm({
 	valoresIniciais,
 	onSuccess,
 }: FinanceiroFormProps) {
-	const router = useRouter();
+	const { fecharAposCancelar } = useFecharAbaFormulario();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 	const queryClient = useQueryClient();
 	const formRef = useRef<HTMLFormElement>(null);
@@ -1143,7 +1143,11 @@ export function FinanceiroForm({
 				</div>
 
 				<div className="flex justify-end gap-2 mt-6">
-					<Button variant="outline" type="button" onClick={() => router.back()}>
+					<Button
+						variant="outline"
+						type="button"
+						onClick={() => fecharAposCancelar()}
+					>
 						Cancelar
 					</Button>
 					<Button

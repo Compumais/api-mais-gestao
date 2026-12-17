@@ -113,8 +113,9 @@ async function buscarUltimosSaldos(ids: string[]) {
 					eq(schema.contacorrentelancamento.idcontacorrente, idcontacorrente),
 				)
 				.orderBy(
-					sql`${schema.contacorrentelancamento.currenttimemillis} DESC NULLS LAST,
-                        ${schema.contacorrentelancamento.datahora} DESC NULLS LAST`,
+					sql`${schema.contacorrentelancamento.datahora} DESC NULLS LAST,
+                        ${schema.contacorrentelancamento.currenttimemillis} DESC NULLS LAST,
+                        ${schema.contacorrentelancamento.id} DESC`,
 				)
 				.limit(1);
 

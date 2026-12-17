@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -12,6 +11,7 @@ import { FieldGroup } from "@/components/ui/field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ABAS_NATUREZA_CFOP } from "@/constants/cfop-natureza";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type CfopFormData,
 	cfopFormDefaultValues,
@@ -34,7 +34,7 @@ type NaturezaFormProps = {
 };
 
 export function NaturezaForm(props: NaturezaFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 
@@ -111,7 +111,7 @@ export function NaturezaForm(props: NaturezaFormProps) {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["cfops"] });
 			toast.success("Natureza cadastrada com sucesso!");
-			router.push(ROTA_LISTAGEM);
+			fecharAposSalvar(ROTA_LISTAGEM);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao cadastrar natureza");
@@ -136,7 +136,7 @@ export function NaturezaForm(props: NaturezaFormProps) {
 					});
 				}
 				toast.success("Natureza atualizada com sucesso!");
-				router.push(ROTA_LISTAGEM);
+				fecharAposSalvar(ROTA_LISTAGEM);
 			},
 			onError: (error: Error) => {
 				toast.error(error.message || "Erro ao atualizar natureza");
@@ -213,7 +213,7 @@ export function NaturezaForm(props: NaturezaFormProps) {
 				</Tabs>
 
 				<div className="mt-6 flex justify-end gap-2">
-					<Button type="button" variant="outline" onClick={() => router.back()}>
+					<Button type="button" variant="outline" onClick={() => fecharAposCancelar()}>
 						Cancelar
 					</Button>
 					<Button type="submit" disabled={isPendingCriar || isPendingAtualizar}>

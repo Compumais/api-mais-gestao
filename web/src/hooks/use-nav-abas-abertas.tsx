@@ -12,12 +12,17 @@ import {
 	resolverTituloAba,
 } from "@/lib/nav-abas-abertas";
 
+export type FecharAbaOpcoes = {
+	navegarPara?: string;
+	replace?: boolean;
+};
+
 type NavAbasAbertasContextValue = {
 	abas: AbaAberta[];
 	ativaId: string;
 	hidratado: boolean;
 	ativarAba: (href: string) => void;
-	fecharAba: (id: string) => void;
+	fecharAba: (id: string, opcoes?: FecharAbaOpcoes) => void;
 	atualizarTituloAba: (id: string, title: string) => void;
 	lerRascunho: <T>(id: string) => T | undefined;
 	salvarRascunho: (id: string, dados: unknown) => void;
@@ -137,9 +142,14 @@ export function NavAbasAbertasProvider({
 	}, []);
 
 	const fecharAba = React.useCallback(
-		(id: string) => {
+		(id: string, opcoes?: FecharAbaOpcoes) => {
 			rascunhosRef.current.delete(id);
-			const resultado = fecharAbaAberta(abasRef.current, id, pathname);
+			const resultado = fecharAbaAberta(
+				abasRef.current,
+				id,
+				pathname,
+				opcoes?.navegarPara,
+			);
 			if (id === pathname) {
 				fechandoIdRef.current = id;
 			}
@@ -153,7 +163,11 @@ export function NavAbasAbertasProvider({
 				const destinoPath = destino.split("?")[0] ?? destino;
 				if (destinoPath !== pathname || search !== (destino.split("?")[1] ?? "")) {
 					React.startTransition(() => {
-						router.push(destino);
+						if (opcoes?.replace) {
+							router.replace(destino);
+						} else {
+							router.push(destino);
+						}
 					});
 				}
 			}

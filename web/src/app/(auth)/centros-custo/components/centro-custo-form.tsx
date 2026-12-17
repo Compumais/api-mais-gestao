@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -27,6 +26,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { TIPO_GESTAO_CENTRO_CUSTO } from "@/constants/centro-custo-constants";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type AtualizarCentroCustoFormData,
 	atualizarCentroCustoSchema,
@@ -49,7 +49,7 @@ export function CentroCustoForm({
 	centroCustoId,
 	idcentrocustopai,
 }: CentroCustoFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 	const isEdicao = modo === "editar";
@@ -133,7 +133,7 @@ export function CentroCustoForm({
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["centros-custo"] });
 			toast.success("Centro de custo criado com sucesso!");
-			router.push("/centros-custo");
+			fecharAposSalvar("/centros-custo");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao criar centro de custo");
@@ -146,7 +146,7 @@ export function CentroCustoForm({
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["centros-custo"] });
 			toast.success("Centro de custo atualizado!");
-			router.push("/centros-custo");
+			fecharAposSalvar("/centros-custo");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao atualizar centro de custo");
@@ -300,7 +300,7 @@ export function CentroCustoForm({
 				</Field>
 
 				<div className="flex justify-end gap-2 mt-6">
-					<Button type="button" variant="outline" onClick={() => router.back()}>
+					<Button type="button" variant="outline" onClick={() => fecharAposCancelar()}>
 						Cancelar
 					</Button>
 					<Button
