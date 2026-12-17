@@ -10,6 +10,7 @@ import { buscarControlePlanoContas } from "./buscar-controle-plano-contas.js";
 import { buscarDadosDashboard } from "./buscar-dados.js";
 import { buscarDre } from "./buscar-dre.js";
 import { buscarDreAvancado } from "./buscar-dre-avancado.js";
+import { buscarEstoqueDashboard } from "./buscar-estoque.js";
 import { buscarEvolucaoMensal } from "./buscar-evolucao-mensal.js";
 import { buscarExecutivo } from "./buscar-executivo.js";
 import { buscarFinanceiroResumo } from "./buscar-financeiro-resumo.js";
@@ -100,6 +101,10 @@ export async function dashboardRotas(app: FastifyInstance) {
 
 	app.get("/dashboard/comparativo", {
 		handler: buscarComparativo,
+	});
+
+	app.get("/dashboard/estoque", {
+		handler: buscarEstoqueDashboard,
 	});
 
 	/* Analytics — base (simplificado) */

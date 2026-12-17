@@ -19,6 +19,7 @@ export type PeriodoPreset =
 export type DashboardTab =
 	| "visao-geral"
 	| "vendas"
+	| "estoque"
 	| "clientes"
 	| "financeiro"
 	| "fluxo-caixa"
@@ -33,6 +34,7 @@ export type DashboardTab =
 export const DASHBOARD_TABS_BASICAS: DashboardTab[] = [
 	"visao-geral",
 	"vendas",
+	"estoque",
 	"financeiro",
 	"dre",
 	"comparativo",
@@ -51,6 +53,7 @@ export const DASHBOARD_TABS_COMPLETAS: DashboardTab[] = [
 export const DASHBOARD_TAB_LABELS: Record<DashboardTab, string> = {
 	"visao-geral": "Visão Geral",
 	vendas: "Vendas",
+	estoque: "Estoque",
 	clientes: "Clientes",
 	financeiro: "Financeiro",
 	"fluxo-caixa": "Fluxo de Caixa",
@@ -174,7 +177,9 @@ export function intervaloExibido(params: DashboardPeriodoParams) {
 			return `${formatDateOnlyDisplay(mes.inicio)} – ${formatDateOnlyDisplay(hoje)}`;
 		}
 		case "mes_anterior": {
-			const mesAnt = inicioFimMesDe(adicionarDiasIso(`${hoje.slice(0, 7)}-01`, -1));
+			const mesAnt = inicioFimMesDe(
+				adicionarDiasIso(`${hoje.slice(0, 7)}-01`, -1),
+			);
 			return `${formatDateOnlyDisplay(mesAnt.inicio)} – ${formatDateOnlyDisplay(mesAnt.fim)}`;
 		}
 		case "ano_atual":
