@@ -146,16 +146,94 @@ export function ModalBaixaFinanceiro({
 		[linhas],
 	);
 
-	const restanteParaSaldo = arredondar(saldoAberto - somaLinhas);
+	const valorJuros = parseMoedaInput(juros);
+	const valorMulta = parseMoedaInput(multa);
+	const valorDesconto = parseMoedaInput(desconto);
+	const valorAQuitar = arredondar(
+		Math.max(0, saldoAberto + valorJuros + valorMulta - valorDesconto),
+	);
+	const restanteParaQuitar = arredondar(valorAQuitar - somaLinhas);
+	const totalQuitado = Math.abs(restanteParaQuitar) <= 0.009;
+
+	useEffect(() => {
+		if (!open) return;
+		const meioPadrao = meiosPagamento[0]?.id ?? "";
+		const contaPadrao = contas[0]?.id ?? "";
+		if (!meioPadrao && !contaPadrao) return;
+		setLinhas((prev) => {
+			if (prev.every((linha) => linha.metodo && linha.conta)) return prev;
+			return prev.map((linha) => ({
+				...linha,
+				metodo: linha.metodo || meioPadrao,
+				conta: linha.conta || contaPadrao,
+			}));
+		});
+	}, [open, meiosPagamento, contas]);
+
+	const atualizarEncargo = (
+		campo: "juros" | "multa" | "desconto",
+		valorTexto: string,
+	) => {
+		const proximo = {
+			juros: campo === "juros" ? valorTexto : juros,
+			multa: campo === "multa" ? valorTexto : multa,
+			desconto: campo === "desconto" ? valorTexto : desconto,
+		};
+		const alvoAnterior = arredondar(
+			Math.max(
+				0,
+				saldoAberto +
+					parseMoedaInput(juros) +
+					parseMoedaInput(multa) -
+					parseMoedaInput(desconto),
+			),
+		);
+		const alvoNovo = arredondar(
+			Math.max(
+				0,
+				saldoAberto +
+					parseMoedaInput(proximo.juros) +
+					parseMoedaInput(proximo.multa) -
+					parseMoedaInput(proximo.desconto),
+			),
+		);
+		if (campo === "juros") setJuros(valorTexto);
+		if (campo === "multa") setMulta(valorTexto);
+		if (campo === "desconto") setDesconto(valorTexto);
+		setLinhas((prev) => {
+			if (prev.length !== 1) return prev;
+			const valorAtual = parseMoedaInput(prev[0]?.valor ?? "");
+			if (Math.abs(valorAtual - alvoAnterior) > 0.02) return prev;
+			return prev.map((linha, index) =>
+				index === 0 ? { ...linha, valor: alvoNovo.toFixed(2) } : linha,
+			);
+		});
+	};
 
 	const adicionarLinha = () => {
-		const contaPadrao = contas[0]?.id ?? "";
+		const contaPadrao = contas[0]?.id ?? linhas.at(-1)?.conta ?? "";
 		const meioPadrao = meiosPagamento[0]?.id ?? "";
-		const restante = Math.max(0, restanteParaSaldo);
-		setLinhas((prev) => [
-			...prev,
-			novaLinha(restante > 0 ? restante.toFixed(2) : "", contaPadrao, meioPadrao),
-		]);
+		setLinhas((prev) => {
+			if (restanteParaQuitar > 0.009) {
+				return [
+					...prev,
+					novaLinha(restanteParaQuitar.toFixed(2), contaPadrao, meioPadrao),
+				];
+			}
+			const indiceUltima = prev.length - 1;
+			const ultima = prev[indiceUltima];
+			const valorUltima = parseMoedaInput(ultima?.valor ?? "");
+			if (!ultima || valorUltima <= 0.009) {
+				return [...prev, novaLinha("", contaPadrao, meioPadrao)];
+			}
+			const metade = arredondar(Math.floor((valorUltima * 100) / 2) / 100);
+			const resto = arredondar(valorUltima - metade);
+			return [
+				...prev.slice(0, indiceUltima),
+				{ ...ultima, valor: metade.toFixed(2) },
+				novaLinha(resto.toFixed(2), contaPadrao, meioPadrao),
+			];
+		});
 	};
 
 	const podeConfirmar = Boolean(
@@ -165,7 +243,7 @@ export function ModalBaixaFinanceiro({
 			(modoLote
 				? meioLote && contaLote
 				: somaLinhas > 0 &&
-					somaLinhas <= saldoAberto + 0.009 &&
+					somaLinhas <= valorAQuitar + 0.009 &&
 					linhas.every(
 						(l) => l.metodo && l.conta && parseMoedaInput(l.valor) > 0,
 					)),
@@ -212,13 +290,13 @@ export function ModalBaixaFinanceiro({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
 				<DialogHeader>
 					<DialogTitle>Dar baixa</DialogTitle>
 					<DialogDescription>
 						{modoLote
-							? `Quitação total de ${titulos.length} títulos (mesmo meio e conta). Saldo total: ${formatarMoeda(saldoAberto)}.`
-							: `Use um ou mais meios de pagamento. O valor da baixa é a soma das linhas. Saldo: ${formatarMoeda(saldoAberto)}.`}
+							? `Quitação total de ${titulos.length} títulos no mesmo meio e conta. Saldo total: ${formatarMoeda(saldoAberto)}. Para dividir em várias formas, dê baixa em um título por vez.`
+							: `Divida o recebimento em quantas formas precisar até quitar ${formatarMoeda(valorAQuitar)}.`}
 					</DialogDescription>
 				</DialogHeader>
 
@@ -303,14 +381,18 @@ export function ModalBaixaFinanceiro({
 						</>
 					) : (
 						<>
-							<div className="grid grid-cols-2 gap-3">
-								<div className="grid gap-2">
-									<Label>Valor da baixa (soma)</Label>
-									<Input value={formatarMoeda(somaLinhas)} disabled />
-								</div>
+							<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
 								<div className="grid gap-2">
 									<Label>Saldo em aberto</Label>
 									<Input value={formatarMoeda(saldoAberto)} disabled />
+								</div>
+								<div className="grid gap-2">
+									<Label>Valor a quitar</Label>
+									<Input value={formatarMoeda(valorAQuitar)} disabled />
+								</div>
+								<div className="grid gap-2">
+									<Label>Soma das formas</Label>
+									<Input value={formatarMoeda(somaLinhas)} disabled />
 								</div>
 							</div>
 							<div className="grid grid-cols-3 gap-3">
@@ -319,7 +401,7 @@ export function ModalBaixaFinanceiro({
 									<Input
 										id="juros-baixa"
 										value={juros}
-										onChange={(e) => setJuros(e.target.value)}
+										onChange={(e) => atualizarEncargo("juros", e.target.value)}
 										disabled={isPending}
 									/>
 								</div>
@@ -328,7 +410,7 @@ export function ModalBaixaFinanceiro({
 									<Input
 										id="multa-baixa"
 										value={multa}
-										onChange={(e) => setMulta(e.target.value)}
+										onChange={(e) => atualizarEncargo("multa", e.target.value)}
 										disabled={isPending}
 									/>
 								</div>
@@ -337,18 +419,20 @@ export function ModalBaixaFinanceiro({
 									<Input
 										id="desconto-baixa"
 										value={desconto}
-										onChange={(e) => setDesconto(e.target.value)}
+										onChange={(e) =>
+											atualizarEncargo("desconto", e.target.value)
+										}
 										disabled={isPending}
 									/>
 								</div>
 							</div>
 
 							<div className="space-y-3">
-								<div className="flex items-center justify-between gap-2">
+								<div className="flex flex-wrap items-center justify-between gap-2">
 									<div>
-										<Label>Meios de pagamento</Label>
+										<Label>Formas de pagamento</Label>
 										<p className="text-xs text-muted-foreground">
-											Ex.: R$ 50 PIX + R$ 50 cartão no mesmo lançamento.
+											Ex.: PIX R$ 20,00 + dinheiro R$ 20,00 + cartão R$ 60,00.
 										</p>
 									</div>
 									<Button
@@ -359,13 +443,13 @@ export function ModalBaixaFinanceiro({
 										onClick={adicionarLinha}
 									>
 										<IconPlus className="size-4 mr-1" />
-										Adicionar meio
+										Adicionar forma
 									</Button>
 								</div>
 								{linhas.map((linha, index) => (
 									<div
 										key={linha.id}
-										className="grid grid-cols-[1fr_1fr_100px_auto] gap-2 items-end rounded-md border p-2"
+										className="grid grid-cols-1 gap-2 items-end rounded-md border p-2 sm:grid-cols-[1fr_1fr_8rem_auto]"
 									>
 										<div className="grid gap-1">
 											<Label className="text-xs">Meio {index + 1}</Label>
@@ -448,16 +532,23 @@ export function ModalBaixaFinanceiro({
 										</Button>
 									</div>
 								))}
-								{restanteParaSaldo < -0.009 && (
+								{restanteParaQuitar < -0.009 && (
 									<p className="text-xs text-destructive">
-										Soma dos meios ({formatarMoeda(somaLinhas)}) excede o saldo
-										({formatarMoeda(saldoAberto)}).
+										Soma das formas ({formatarMoeda(somaLinhas)}) passa do valor
+										a quitar ({formatarMoeda(valorAQuitar)}).
 									</p>
 								)}
-								{restanteParaSaldo > 0.009 && (
+								{restanteParaQuitar > 0.009 && (
 									<p className="text-xs text-muted-foreground">
-										Restante do saldo: {formatarMoeda(restanteParaSaldo)} (baixa
-										parcial).
+										Falta quitar {formatarMoeda(restanteParaQuitar)}. Adicione
+										outra forma ou aumente os valores. A confirmação com valor
+										menor gera baixa parcial.
+									</p>
+								)}
+								{totalQuitado && (
+									<p className="text-xs text-emerald-700">
+										Total quitado em {linhas.length}{" "}
+										{linhas.length === 1 ? "forma" : "formas"} de pagamento.
 									</p>
 								)}
 							</div>
