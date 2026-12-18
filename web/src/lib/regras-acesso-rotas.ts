@@ -28,14 +28,26 @@ export const REGRAS_ACESSO_ROTAS: Array<{
 		prefixo: "/ordens-servico",
 		acesso: {
 			feature: "ordem_servico",
-			perfis: ["proprietario", "admin", "financeiro", "contabilidade", "usuario"],
+			perfis: [
+				"proprietario",
+				"admin",
+				"financeiro",
+				"contabilidade",
+				"usuario",
+			],
 		},
 	},
 	{
 		prefixo: "/tipos-problema",
 		acesso: {
 			feature: "ordem_servico",
-			perfis: ["proprietario", "admin", "financeiro", "contabilidade", "usuario"],
+			perfis: [
+				"proprietario",
+				"admin",
+				"financeiro",
+				"contabilidade",
+				"usuario",
+			],
 		},
 	},
 	{
@@ -63,7 +75,13 @@ export const REGRAS_ACESSO_ROTAS: Array<{
 		prefixo: "/pedidos",
 		acesso: {
 			feature: "notas_fiscais",
-			perfis: ["proprietario", "admin", "financeiro", "contabilidade", "usuario"],
+			perfis: [
+				"proprietario",
+				"admin",
+				"financeiro",
+				"contabilidade",
+				"usuario",
+			],
 		},
 	},
 	{
@@ -100,6 +118,12 @@ export const REGRAS_ACESSO_ROTAS: Array<{
 	},
 	{
 		prefixo: "/editor-sql",
+		acesso: {
+			perfis: ["proprietario", "admin"],
+		},
+	},
+	{
+		prefixo: "/scripts-manutencao",
 		acesso: {
 			perfis: ["proprietario", "admin"],
 		},

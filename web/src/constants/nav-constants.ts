@@ -15,6 +15,7 @@ import {
 	IconScale,
 	IconSettings,
 	IconShoppingCart,
+	IconTool,
 	IconToolsKitchen2,
 	IconUsers,
 } from "@tabler/icons-react";
@@ -823,6 +824,22 @@ export const DATA = {
 			acesso: {
 				perfis: [...PERFIS_ADMIN],
 			},
+		},
+		{
+			title: "Scripts de Manutenção",
+			icon: IconTool,
+			acesso: {
+				perfis: [...PERFIS_ADMIN],
+			},
+			items: [
+				{
+					title: "Recalcular saldo",
+					url: "/scripts-manutencao/recalcular-saldo",
+					acesso: {
+						perfis: [...PERFIS_ADMIN],
+					},
+				},
+			],
 		},
 		{
 			title: "Editor SQL",
