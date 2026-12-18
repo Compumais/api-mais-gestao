@@ -141,3 +141,107 @@ export async function alterarComSaldo(
 	);
 	return obter(tx, id);
 }
+
+export type RecalculoSaldoDesdeInicio = {
+	linhas: number;
+	linhasIgnoradas: number;
+	linhasAlteradas: number;
+	saldoInicial: string;
+	saldoFinal: string | null;
+};
+
+function numeroSql(valor: unknown): number {
+	const numero = Number(valor);
+	return Number.isFinite(numero) ? numero : 0;
+}
+
+function linhasExecucao(resultado: unknown): Record<string, unknown>[] {
+	if (Array.isArray(resultado)) return resultado as Record<string, unknown>[];
+	if (
+		resultado &&
+		typeof resultado === "object" &&
+		"rows" in resultado &&
+		Array.isArray((resultado as { rows?: unknown }).rows)
+	) {
+		return (resultado as { rows: Record<string, unknown>[] }).rows;
+	}
+	return [];
+}
+
+// Reescreve o extrato inteiro a partir da movimentação mais antiga.
+// Linha sem tipo C/E/D/S ou sem valor não derruba o saldo das demais: entra como zero.
+export async function recalcularSaldoDesdeInicio(
+	tx: Tx,
+	conta: string,
+): Promise<RecalculoSaldoDesdeInicio> {
+	await bloquearConta(tx, conta);
+	const resultado = await tx.execute(sql`
+		WITH primeiro AS (
+			SELECT saldoanterior
+			FROM contacorrentelancamento
+			WHERE idcontacorrente = ${conta}
+			ORDER BY datahora ASC NULLS LAST, currenttimemillis ASC NULLS FIRST, id ASC
+			LIMIT 1
+		),
+		valores AS (
+			SELECT
+				id,
+				datahora,
+				currenttimemillis,
+				CASE
+					WHEN UPPER(BTRIM(tipo::text)) IN ('C', 'E') THEN COALESCE(valor, 0)
+					WHEN UPPER(BTRIM(tipo::text)) IN ('D', 'S') THEN -COALESCE(valor, 0)
+					ELSE 0
+				END AS movimento,
+				(
+					UPPER(BTRIM(COALESCE(tipo::text, ''))) NOT IN ('C', 'E', 'D', 'S')
+					OR valor IS NULL
+				) AS ignorada
+			FROM contacorrentelancamento
+			WHERE idcontacorrente = ${conta}
+		),
+		acumulados AS (
+			SELECT
+				*,
+				COALESCE((SELECT saldoanterior FROM primeiro), 0)
+					+ SUM(movimento) OVER (
+						ORDER BY datahora ASC NULLS LAST,
+							currenttimemillis ASC NULLS FIRST,
+							id ASC
+						ROWS UNBOUNDED PRECEDING
+					) AS saldo
+			FROM valores
+		),
+		gravados AS (
+			UPDATE contacorrentelancamento l
+			SET saldoanterior = a.saldo - a.movimento,
+				saldoatual = a.saldo
+			FROM acumulados a
+			WHERE l.id = a.id
+				AND (l.saldoanterior, l.saldoatual)
+					IS DISTINCT FROM (a.saldo - a.movimento, a.saldo)
+			RETURNING l.id
+		)
+		SELECT
+			(SELECT COUNT(*) FROM valores)::int AS linhas,
+			(SELECT COUNT(*) FROM valores WHERE ignorada)::int AS linhas_ignoradas,
+			(SELECT COUNT(*) FROM gravados)::int AS linhas_alteradas,
+			COALESCE((SELECT saldoanterior FROM primeiro), 0)::text AS saldo_inicial,
+			(
+				SELECT a.saldo
+				FROM acumulados a
+				ORDER BY a.datahora DESC NULLS FIRST,
+					a.currenttimemillis DESC NULLS LAST,
+					a.id DESC
+				LIMIT 1
+			)::text AS saldo_final
+	`);
+	const linha = linhasExecucao(resultado)[0] ?? {};
+	return {
+		linhas: numeroSql(linha.linhas),
+		linhasIgnoradas: numeroSql(linha.linhas_ignoradas),
+		linhasAlteradas: numeroSql(linha.linhas_alteradas),
+		saldoInicial: String(linha.saldo_inicial ?? "0"),
+		saldoFinal: linha.saldo_final == null ? null : String(linha.saldo_final),
+	};
+}

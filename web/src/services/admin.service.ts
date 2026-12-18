@@ -64,6 +64,27 @@ export interface AdminEntitlement {
 	features: string[];
 }
 
+export interface AdminContaCorrente {
+	id: string;
+	descricao: string | null;
+	agencia: string | null;
+	numeroconta: string | null;
+	codigo: number | null;
+	linhas: number;
+	saldoatual: string | null;
+}
+
+export interface RecalculoSaldoContaCorrente {
+	idcontacorrente: string;
+	descricao: string | null;
+	idempresa: string;
+	linhas: number;
+	linhasIgnoradas: number;
+	linhasAlteradas: number;
+	saldoInicial: string;
+	saldoFinal: string | null;
+}
+
 export interface AdminEmpresa {
 	id: string;
 	nome: string;
@@ -324,6 +345,20 @@ export const adminService = {
 	async ativarEmpresa(id: string) {
 		const { data } = await api.patch<AdminEmpresa>(
 			`/admin/empresas/${id}/ativar`,
+		);
+		return data;
+	},
+
+	async listarContasCorrentes(idempresa: string) {
+		const { data } = await api.get<{
+			contas: AdminContaCorrente[];
+		}>(`/admin/empresas/${idempresa}/contas-correntes`);
+		return data;
+	},
+
+	async recalcularSaldoContaCorrente(idcontacorrente: string) {
+		const { data } = await api.post<RecalculoSaldoContaCorrente>(
+			`/admin/contas-correntes/${idcontacorrente}/recalcular-saldo`,
 		);
 		return data;
 	},

@@ -1,10 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { getTableColumns } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { Client, Pool } from "pg";
 import { expect, it } from "vitest";
 import { contacorrentelancamento } from "../../drizzle/schema.js";
-import { alterarComSaldo, inserirComSaldo } from "./saldos-conta-corrente.js";
+import {
+	alterarComSaldo,
+	inserirComSaldo,
+	recalcularSaldoDesdeInicio,
+} from "./saldos-conta-corrente.js";
 
 // Banco de testes explícito. Cada execução cria um esquema isolado.
 it.runIf(process.env.TEST_SALDOS_URL)(
@@ -74,6 +78,55 @@ it.runIf(process.env.TEST_SALDOS_URL)(
 		} finally {
 			await pool.query("drop schema if exists " + schema + " cascade");
 			await pool.end();
+		}
+	},
+);
+
+it.runIf(process.env.TEST_SALDOS_URL)(
+	"recalcula o extrato importado a partir da primeira linha",
+	async () => {
+		const schema = `teste_${randomUUID().replaceAll("-", "")}`;
+		const cliente = new Client({
+			connectionString: process.env.TEST_SALDOS_URL,
+		});
+		await cliente.connect();
+		const banco = drizzle(cliente);
+		try {
+			await cliente.query(`create schema ${schema}`);
+			await cliente.query(`set search_path to ${schema}`);
+			await cliente.query(
+				"create table contacorrente(id text primary key,idempresa text);insert into contacorrente values ('a','empresa')",
+			);
+			const colunas = Object.values(
+				getTableColumns(contacorrentelancamento),
+			).map((c) => `${c.name} ${c.getSQLType()}`);
+			await cliente.query(
+				`create table contacorrentelancamento(${colunas.join(",")},primary key(id))`,
+			);
+			await cliente.query(
+				`insert into contacorrentelancamento(id,idcontacorrente,datahora,tipo,valor,saldoanterior,saldoatual) values
+				('primeira','a','2026-01-01','E',10,100,0),
+				('ruim','a','2026-01-02','X',null,0,0),
+				('credito','a','2026-01-03','c',2.50,0,0)`,
+			);
+			const resultado = await banco.transaction((tx) =>
+				recalcularSaldoDesdeInicio(tx, "a"),
+			);
+			expect(resultado.linhas).toBe(3);
+			expect(resultado.linhasIgnoradas).toBe(1);
+			expect(Number(resultado.saldoInicial)).toBe(100);
+			expect(Number(resultado.saldoFinal)).toBe(112.5);
+			const saldos = (
+				await cliente.query(
+					"select id, saldoatual from contacorrentelancamento order by datahora, id",
+				)
+			).rows;
+			expect(saldos.map((linha) => Number(linha.saldoatual))).toEqual([
+				110, 110, 112.5,
+			]);
+		} finally {
+			await cliente.query(`drop schema if exists ${schema} cascade`);
+			await cliente.end();
 		}
 	},
 );

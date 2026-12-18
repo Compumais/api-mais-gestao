@@ -17,6 +17,7 @@ export const SUPER_ALLOWED_ROUTES = [
 	"/super/informativos",
 	"/super/cms",
 	"/super/configuracoes",
+	"/super/saldos",
 ] as const;
 
 export const GARCOM_ALLOWED_ROUTES = [
@@ -71,7 +72,9 @@ export function isContabilidade(
 export function rotaQuandoUsuarioSemEmpresa(
 	user: { perfil?: string | string[] } | null | undefined,
 ): string {
-	return isContabilidade(user) ? ROTA_SEM_EMPRESAS_CONTABILIDADE : "/empresas/nova";
+	return isContabilidade(user)
+		? ROTA_SEM_EMPRESAS_CONTABILIDADE
+		: "/empresas/nova";
 }
 
 export function formatarPerfilLabel(
