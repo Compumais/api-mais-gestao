@@ -24,7 +24,9 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { useDashboardComparativoFlexivel } from "@/hooks/dashboard/use-dashboard-queries";
+import { obterGradeEstatica } from "@/lib/obter-grade-listagem";
 import { formatCurrency, formatPercent } from "@/lib/dashboard-periodo";
 import { cn } from "@/lib/utils";
 import type { ComparativoFlexivelModo } from "@/services/dashboard.service";
@@ -66,11 +68,35 @@ export function ComparativoSection() {
 
 			<VisualErrorBoundary>
 				<Card>
-					<CardHeader>
-						<CardTitle>Comparativo executivo</CardTitle>
-						<CardDescription>
-							Indicadores do período atual versus o período de comparação
-						</CardDescription>
+					<CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+						<div className="space-y-1.5">
+							<CardTitle>Comparativo executivo</CardTitle>
+							<CardDescription>
+								Indicadores do período atual versus o período de comparação
+							</CardDescription>
+						</div>
+						{data ? (
+							<BotaoExportarGrade
+								nomeArquivo="dashboard-comparativo"
+								desabilitado={linhas.length === 0}
+								obterGrade={() =>
+									obterGradeEstatica(
+										[
+											"Indicador",
+											"Período atual",
+											"Período anterior",
+											"Variação",
+										],
+										linhas.map((item) => [
+											item.label,
+											formatCurrency(item.periodoA),
+											formatCurrency(item.periodoB),
+											formatPercent(item.variacaoPct),
+										]),
+									)
+								}
+							/>
+						) : null}
 					</CardHeader>
 					<CardContent>
 						{isLoading || !data ? (

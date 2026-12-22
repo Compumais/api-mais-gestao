@@ -3,9 +3,9 @@
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { useChaveGoogleMaps } from "@/hooks/use-chave-google-maps";
 import {
 	type EnderecoSugestao,
-	isGooglePlacesDisponivel,
 	useGooglePlacesAutocomplete,
 } from "@/hooks/use-google-places";
 import { cn } from "@/lib/utils";
@@ -35,8 +35,8 @@ export function AddressAutocompleteInput({
 	...ariaProps
 }: AddressAutocompleteInputProps) {
 	const [termo, setTermo] = useState(value);
-	const habilitado =
-		isGooglePlacesDisponivel() && Boolean(cepConsultado || value.trim());
+	const { disponivel } = useChaveGoogleMaps();
+	const habilitado = disponivel && Boolean(cepConsultado || value.trim());
 
 	const { sugestoes, carregando, pronto, buscarSugestoes, selecionarSugestao } =
 		useGooglePlacesAutocomplete({

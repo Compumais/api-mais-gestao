@@ -3,6 +3,7 @@ import type { Empresa } from "@/model/empresa-model.js";
 import type { NfceConfiguracao } from "@/model/nfce-emissao-model.js";
 import type { EmpresaFiscal } from "@/model/nfe-emissao-model.js";
 import type { ConfigSpedNfe } from "@/util/montar-config-sped-nfe.js";
+import { NFCE_CONFIG_PADRAO } from "@/util/nfce-config-padrao.js";
 
 export function montarConfigJsonSpedNfce({
 	empresa,
@@ -34,7 +35,7 @@ export function montarConfigJsonSpedNfce({
 		razaosocial: empresaFiscal.razaosocial ?? empresa.nome,
 		cnpj: empresa.cnpj.replace(/\D/g, ""),
 		siglaUF: estado.idestado,
-		schemes: nfceConfiguracao.schema ?? "PL_010_V1.30",
+		schemes: NFCE_CONFIG_PADRAO.schema,
 		versao: nfceConfiguracao.versaoleiaute ?? "4.00",
 		tokenIBPT: "",
 		CSC: CSC ?? "",

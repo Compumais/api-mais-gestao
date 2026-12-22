@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -29,7 +28,7 @@ import {
 } from "@/components/ui/select";
 import { useConsultaCnpjEntidade } from "@/hooks/use-consulta-cnpj-entidade";
 import { useEmpresa } from "@/hooks/use-empresa";
-import { isGooglePlacesDisponivel } from "@/hooks/use-google-places";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useRascunhoAbaForm } from "@/hooks/use-rascunho-aba-form";
 import { maskCep, maskCpfCnpj, maskPhone } from "@/lib/masks";
 import {
@@ -78,7 +77,7 @@ export function EntidadeForm({
 	entidadeId,
 	valoresIniciais,
 }: EntidadeFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 	const isEdicao = modo === "editar";
@@ -451,7 +450,7 @@ export function EntidadeForm({
 			invalidarListagens();
 			limparRascunho();
 			toast.success(config.mensagens.criadoSucesso);
-			router.push(config.rotaListagem);
+			fecharAposSalvar(config.rotaListagem);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || config.mensagens.erroCriar);
@@ -475,7 +474,7 @@ export function EntidadeForm({
 			}
 			limparRascunho();
 			toast.success(config.mensagens.atualizadoSucesso);
-			router.push(config.rotaListagem);
+			fecharAposSalvar(config.rotaListagem);
 		},
 			onError: (error: Error) => {
 				toast.error(error.message || config.mensagens.erroAtualizar);
@@ -962,48 +961,36 @@ export function EntidadeForm({
 
 						<Field data-invalid={!!errors.endereco}>
 							<FieldLabel htmlFor="endereco">Endereço</FieldLabel>
-							{isGooglePlacesDisponivel() ? (
-								<AddressAutocompleteInput
-									id="endereco"
-									value={endereco ?? ""}
-									onChange={(valor) =>
-										setValue("endereco", valor, { shouldValidate: true })
+							<AddressAutocompleteInput
+								id="endereco"
+								value={endereco ?? ""}
+								onChange={(valor) =>
+									setValue("endereco", valor, { shouldValidate: true })
+								}
+								onEnderecoSelecionado={(enderecoSelecionado) => {
+									if (enderecoSelecionado.bairro) {
+										setValue("bairro", enderecoSelecionado.bairro, {
+											shouldValidate: true,
+										});
 									}
-									onEnderecoSelecionado={(enderecoSelecionado) => {
-										if (enderecoSelecionado.bairro) {
-											setValue("bairro", enderecoSelecionado.bairro, {
-												shouldValidate: true,
-											});
-										}
-										if (enderecoSelecionado.idestado) {
-											setValue("idestado", enderecoSelecionado.idestado, {
-												shouldValidate: true,
-											});
-										}
-										if (enderecoSelecionado.cep) {
-											setValue("cep", maskCep(enderecoSelecionado.cep), {
-												shouldValidate: true,
-											});
-										}
-									}}
-									idestado={idestado}
-									cepConsultado={cepConsultado}
-									aria-invalid={!!errors.endereco}
-									aria-describedby={
-										errors.endereco ? "endereco-error" : undefined
+									if (enderecoSelecionado.idestado) {
+										setValue("idestado", enderecoSelecionado.idestado, {
+											shouldValidate: true,
+										});
 									}
-								/>
-							) : (
-								<Input
-									id="endereco"
-									placeholder="Rua, Avenida, etc."
-									aria-invalid={!!errors.endereco}
-									aria-describedby={
-										errors.endereco ? "endereco-error" : undefined
+									if (enderecoSelecionado.cep) {
+										setValue("cep", maskCep(enderecoSelecionado.cep), {
+											shouldValidate: true,
+										});
 									}
-									{...register("endereco")}
-								/>
-							)}
+								}}
+								idestado={idestado}
+								cepConsultado={cepConsultado}
+								aria-invalid={!!errors.endereco}
+								aria-describedby={
+									errors.endereco ? "endereco-error" : undefined
+								}
+							/>
 							<FieldError errors={errors.endereco ? [errors.endereco] : []} />
 						</Field>
 
@@ -1148,7 +1135,7 @@ export function EntidadeForm({
 				</div>
 
 				<div className="flex justify-end gap-2 mt-6">
-					<Button type="button" variant="outline" onClick={() => router.back()}>
+					<Button type="button" variant="outline" onClick={() => fecharAposCancelar()}>
 						Cancelar
 					</Button>
 					<Button type="submit" disabled={isPendingCriar || isPendingAtualizar}>

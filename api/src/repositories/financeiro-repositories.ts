@@ -285,6 +285,8 @@ export async function listarFinanceiro({
 		return {
 			financeiros: [],
 			total: 0,
+			somaValor: 0,
+			somaSaldo: 0,
 		};
 	}
 
@@ -468,7 +470,11 @@ export async function listarFinanceiro({
 
 	const [totalCount, financeiros] = await Promise.all([
 		db
-			.select({ value: count() })
+			.select({
+				value: count(),
+				somaValor: sql<string>`coalesce(sum(${schema.financeiro.valor}), 0)`,
+				somaSaldo: sql<string>`coalesce(sum(${schema.financeiro.saldo}), 0)`,
+			})
 			.from(schema.financeiro)
 			.leftJoin(schema.tipodocumentofinanceiro, joinTipoDocumento)
 			.leftJoin(schema.entidade, joinEntidade)
@@ -504,5 +510,7 @@ export async function listarFinanceiro({
 	return {
 		financeiros,
 		total: totalCount[0]?.value ?? 0,
+		somaValor: Number(totalCount[0]?.somaValor ?? 0),
+		somaSaldo: Number(totalCount[0]?.somaSaldo ?? 0),
 	};
 }

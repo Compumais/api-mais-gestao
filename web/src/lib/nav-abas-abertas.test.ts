@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	destinoAposFormulario,
 	fecharAbaAberta,
 	lerAbasAbertas,
 	montarHrefAba,
@@ -60,11 +61,47 @@ describe("nav-abas-abertas", () => {
 		const abas = [
 			{ id: "/centros-custo/novo", href: "/centros-custo/novo", title: "Novo" },
 		];
-		expect(fecharAbaAberta(abas, "/centros-custo/novo", "/centros-custo/novo"))
-			.toMatchObject({
-				abas: [],
-				navegarPara: "/centros-custo",
-			});
+		expect(
+			fecharAbaAberta(abas, "/centros-custo/novo", "/centros-custo/novo"),
+		).toMatchObject({
+			abas: [],
+			navegarPara: "/centros-custo",
+		});
+	});
+
+	it("ao fechar aba ativa com destino explícito navega para o destino informado", () => {
+		const abas = [
+			{ id: "/dashboard", href: "/dashboard", title: "Dashboard" },
+			{ id: "/bancos/novo", href: "/bancos/novo", title: "Novo Banco" },
+		];
+		expect(
+			fecharAbaAberta(abas, "/bancos/novo", "/bancos/novo", "/bancos"),
+		).toEqual({
+			abas: [{ id: "/dashboard", href: "/dashboard", title: "Dashboard" }],
+			navegarPara: "/bancos",
+		});
+	});
+
+	it("ao fechar aba inativa com destino explícito não altera a navegação atual", () => {
+		const abas = [
+			{ id: "/dashboard", href: "/dashboard", title: "Dashboard" },
+			{ id: "/bancos/novo", href: "/bancos/novo", title: "Novo Banco" },
+		];
+		expect(
+			fecharAbaAberta(abas, "/bancos/novo", "/dashboard", "/bancos"),
+		).toEqual({
+			abas: [{ id: "/dashboard", href: "/dashboard", title: "Dashboard" }],
+			navegarPara: null,
+		});
+	});
+
+	it("mantém redirecionamento quando aba ativa não está na lista mas há destino explícito", () => {
+		expect(
+			fecharAbaAberta([], "/bancos/novo", "/bancos/novo", "/bancos"),
+		).toEqual({
+			abas: [],
+			navegarPara: "/bancos",
+		});
 	});
 
 	it("resolve título pelo item de nav mais específico", () => {
@@ -109,5 +146,49 @@ describe("nav-abas-abertas", () => {
 		expect(lerAbasAbertas('[{"id":"/a","href":"/a","title":"A"},1]')).toEqual([
 			{ id: "/a", href: "/a", title: "A" },
 		]);
+	});
+});
+
+describe("Retorno após salvar formulários", () => {
+	it("preserva página e filtros da aba de listagem e remove o detalhe salvo", () => {
+		const abas = registrarAbaAberta(
+			registrarAbaAberta([], "/pedidos", "origem=POS&page=4", "Pedidos"),
+			"/pedidos/123",
+			"",
+			"Editar",
+		);
+		const destino = destinoAposFormulario(abas, "/pedidos?origem=POS");
+		const resultado = fecharAbaAberta(
+			abas,
+			"/pedidos/123",
+			"/pedidos/123",
+			destino,
+		);
+		expect(resultado.navegarPara).toBe("/pedidos?origem=POS&page=4");
+		expect(lerAbasAbertas(JSON.stringify(resultado.abas))).toEqual(
+			abas.slice(0, 1),
+		);
+	});
+	it("respeita a seção solicitada ao voltar das configurações", () => {
+		const abas = registrarAbaAberta(
+			[],
+			"/configuracoes",
+			"tab=nfe",
+			"Configurações",
+		);
+		expect(
+			destinoAposFormulario(abas, "/configuracoes?tab=modelos-impressao"),
+		).toBe("/configuracoes?tab=modelos-impressao");
+		expect(destinoAposFormulario(abas, "/ordens-servico")).toBe(
+			"/ordens-servico",
+		);
+	});
+	it("ignora href incompatível restaurado do armazenamento", () => {
+		expect(
+			destinoAposFormulario(
+				[{ id: "/produtos", href: "/outra", title: "Produtos" }],
+				"/produtos",
+			),
+		).toBe("/produtos");
 	});
 });

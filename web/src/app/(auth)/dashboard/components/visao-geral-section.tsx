@@ -9,7 +9,9 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { KpiCard } from "@/components/dashboard/kpi-card";
+import { obterGradeEstatica } from "@/lib/obter-grade-listagem";
 import { VisualErrorBoundary } from "@/components/error-boundary/visual-error-boundary";
 import {
 	Card,
@@ -259,8 +261,21 @@ export function VisaoGeralSection() {
 			<div className="grid gap-4 lg:grid-cols-3">
 				<VisualErrorBoundary>
 					<Card>
-						<CardHeader>
+						<CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
 							<CardTitle>Top produtos</CardTitle>
+							<BotaoExportarGrade
+								nomeArquivo="dashboard-top-produtos"
+								desabilitado={data.topProdutos.length === 0}
+								obterGrade={() =>
+									obterGradeEstatica(
+										["Produto", "Total"],
+										data.topProdutos.map((item) => [
+											item.nome,
+											formatCurrency(item.total),
+										]),
+									)
+								}
+							/>
 						</CardHeader>
 						<CardContent>
 							<Table>
@@ -287,8 +302,21 @@ export function VisaoGeralSection() {
 
 				<VisualErrorBoundary>
 					<Card>
-						<CardHeader>
+						<CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
 							<CardTitle>Top clientes</CardTitle>
+							<BotaoExportarGrade
+								nomeArquivo="dashboard-top-clientes-visao-geral"
+								desabilitado={data.topClientes.length === 0}
+								obterGrade={() =>
+									obterGradeEstatica(
+										["Cliente", "Total"],
+										data.topClientes.map((item) => [
+											item.nome,
+											formatCurrency(item.total),
+										]),
+									)
+								}
+							/>
 						</CardHeader>
 						<CardContent>
 							<Table>

@@ -109,7 +109,7 @@ $xmlIbs = MontarIbsCbsItemNfe::injetarNoXml($xmlBase, ['crt' => 3], [[
 		'gCredPres' => ['cCredPres' => '01', 'pCredPresIbs' => 2, 'pCredPresCbs' => 1],
 		'gTribRegular' => ['cstReg' => '000', 'cClassTribReg' => '000001', 'pAliqEfetRegIbsUf' => 10, 'pAliqEfetRegIbsMun' => 5, 'pAliqEfetRegCbs' => 8],
 	],
-]], ['schemes' => 'PL_010_V1.30']);
+]], ['schemes' => 'PL_010i']);
 
 $assertEq(true, str_contains($xmlIbs, '<gRed>'), 'IBS/CBS gRed presente');
 $assertEq(true, str_contains($xmlIbs, '<gDif>'), 'IBS/CBS gDif presente');

@@ -13,51 +13,75 @@ export const REGRAS_ACESSO_ROTAS: Array<{
 	acesso: AcessoNavegacao;
 }> = [
 	{
+		prefixo: "/empresas/nova",
+		acesso: {
+			perfis: ["proprietario", "admin", "financeiro", "usuario"],
+		},
+	},
+	{
 		prefixo: "/produtos/relatorios",
 		acesso: {
-			perfis: ["proprietario", "admin", "financeiro"],
+			perfis: ["proprietario", "admin", "financeiro", "contabilidade"],
 		},
 	},
 	{
 		prefixo: "/ordens-servico",
 		acesso: {
 			feature: "ordem_servico",
-			perfis: ["proprietario", "admin", "financeiro", "usuario"],
+			perfis: [
+				"proprietario",
+				"admin",
+				"financeiro",
+				"contabilidade",
+				"usuario",
+			],
 		},
 	},
 	{
 		prefixo: "/tipos-problema",
 		acesso: {
 			feature: "ordem_servico",
-			perfis: ["proprietario", "admin", "financeiro", "usuario"],
+			perfis: [
+				"proprietario",
+				"admin",
+				"financeiro",
+				"contabilidade",
+				"usuario",
+			],
 		},
 	},
 	{
 		prefixo: "/nota-fiscal-servico",
 		acesso: {
 			modulo: "nfse",
-			perfis: ["proprietario", "admin", "financeiro"],
+			perfis: ["proprietario", "admin", "financeiro", "contabilidade"],
 		},
 	},
 	{
 		prefixo: "/nota-fiscal-venda",
 		acesso: {
 			feature: "notas_fiscais",
-			perfis: ["proprietario", "admin", "financeiro"],
+			perfis: ["proprietario", "admin", "financeiro", "contabilidade"],
 		},
 	},
 	{
 		prefixo: "/nfce",
 		acesso: {
 			feature: "notas_fiscais",
-			perfis: ["proprietario", "admin", "financeiro"],
+			perfis: ["proprietario", "admin", "financeiro", "contabilidade"],
 		},
 	},
 	{
 		prefixo: "/pedidos",
 		acesso: {
 			feature: "notas_fiscais",
-			perfis: ["proprietario", "admin", "financeiro", "usuario"],
+			perfis: [
+				"proprietario",
+				"admin",
+				"financeiro",
+				"contabilidade",
+				"usuario",
+			],
 		},
 	},
 	{
@@ -99,6 +123,12 @@ export const REGRAS_ACESSO_ROTAS: Array<{
 		},
 	},
 	{
+		prefixo: "/scripts-manutencao",
+		acesso: {
+			perfis: ["proprietario", "admin"],
+		},
+	},
+	{
 		prefixo: "/meus-planos",
 		acesso: {
 			perfis: ["proprietario"],
@@ -119,61 +149,61 @@ export const REGRAS_ACESSO_ROTAS: Array<{
 	{
 		prefixo: "/plano-contas",
 		acesso: {
-			perfis: ["proprietario", "admin", "financeiro"],
+			perfis: ["proprietario", "admin", "financeiro", "contabilidade"],
 		},
 	},
 	{
 		prefixo: "/codigo-reduzidos",
 		acesso: {
-			perfis: ["proprietario", "admin", "financeiro"],
+			perfis: ["proprietario", "admin", "financeiro", "contabilidade"],
 		},
 	},
 	{
 		prefixo: "/tipos-cobranca",
 		acesso: {
-			perfis: ["proprietario", "admin", "financeiro"],
+			perfis: ["proprietario", "admin", "financeiro", "contabilidade"],
 		},
 	},
 	{
 		prefixo: "/grupos-contrato",
 		acesso: {
 			modulo: "contratos",
-			perfis: ["proprietario", "admin", "financeiro"],
+			perfis: ["proprietario", "admin", "financeiro", "contabilidade"],
 		},
 	},
 	{
 		prefixo: "/tipos-contrato",
 		acesso: {
 			modulo: "contratos",
-			perfis: ["proprietario", "admin", "financeiro"],
+			perfis: ["proprietario", "admin", "financeiro", "contabilidade"],
 		},
 	},
 	{
 		prefixo: "/contratos",
 		acesso: {
 			modulo: "contratos",
-			perfis: ["proprietario", "admin", "financeiro"],
+			perfis: ["proprietario", "admin", "financeiro", "contabilidade"],
 		},
 	},
 	{
 		prefixo: "/contabilidade/efd-contribuicoes",
 		acesso: {
 			feature: "sped_efd",
-			perfis: ["proprietario", "admin", "financeiro"],
+			perfis: ["proprietario", "admin", "financeiro", "contabilidade"],
 		},
 	},
 	{
 		prefixo: "/contabilidade/efd",
 		acesso: {
 			feature: "sped_efd",
-			perfis: ["proprietario", "admin", "financeiro"],
+			perfis: ["proprietario", "admin", "financeiro", "contabilidade"],
 		},
 	},
 	{
 		prefixo: "/contabilidade/apuracao-efd",
 		acesso: {
 			feature: "sped_efd",
-			perfis: ["proprietario", "admin", "financeiro"],
+			perfis: ["proprietario", "admin", "financeiro", "contabilidade"],
 		},
 	},
 ];

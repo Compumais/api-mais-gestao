@@ -14,8 +14,11 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { useContaContabil } from "@/hooks/use-conta-contabil";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { obterGradeListagem } from "@/lib/obter-grade-listagem";
+import { contaContabilService } from "@/services/conta-contabil.service";
 import { PageContainer } from "../components/page-container";
 
 export default function ContaContabilPage() {
@@ -97,6 +100,41 @@ export default function ContaContabilPage() {
 						</div>
 					) : (
 						<>
+							<div className="mb-3 flex justify-end">
+								<BotaoExportarGrade
+									nomeArquivo="contas-contabeis"
+									desabilitado={!localStorageEmpresa?.id}
+									obterGrade={(escopo) =>
+										obterGradeListagem(
+											escopo,
+											[
+												"Código Reduzido",
+												"Descrição",
+												"Natureza",
+												"Tipo",
+												"Nível",
+											],
+											data?.data ?? [],
+											(conta) => [
+												conta.codigoreduzido ?? "-",
+												conta.descricao,
+												naturezaLabel(conta.natureza),
+												tipoLabel(conta.tipocontacontabil),
+												conta.nivelconta ?? "-",
+											],
+											localStorageEmpresa?.id
+												? (paginaBusca, limiteBusca) =>
+														contaContabilService.listar({
+															idempresa: localStorageEmpresa.id,
+															descricao: descricao || undefined,
+															page: paginaBusca,
+															limit: limiteBusca,
+														})
+												: undefined,
+										)
+									}
+								/>
+							</div>
 							<Table>
 								<TableHeader>
 									<TableRow>

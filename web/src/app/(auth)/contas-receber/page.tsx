@@ -22,6 +22,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import {
 	type DadosConfirmacaoBaixa,
 	ModalBaixaFinanceiro,
@@ -67,6 +68,11 @@ import {
 } from "@/components/ui/table";
 import { useEmpresa } from "@/hooks/use-empresa";
 import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
+import {
 	TABELA_CONTAS_RECEBER,
 	useColunasTabelaPersistidas,
 } from "@/hooks/use-preferencias-ui-usuario";
@@ -90,6 +96,7 @@ import {
 	podeDarBaixa,
 	visibilidadePadraoColunasFinanceiro,
 } from "../components/financeiro-lista-colunas";
+import { FinanceiroListaTotais } from "../components/financeiro-lista-totais";
 import { PageContainer } from "../components/page-container";
 
 const QUERY_KEY_CONTAS_RECEBER = ["financeiro", "contas-receber"] as const;
@@ -550,6 +557,28 @@ export default function ContasAReceberPage() {
 	const mostrarSkeleton = isLoading || isLoadingPreferencias;
 	const comFiltros = filtrosColunaAtivos(filtrosColuna) || !!ordenarPor || !!buscaAplicada;
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!empresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const resposta = await financeiroService.listar({
+				idempresa: empresa.id,
+				tipo: "R",
+				page,
+				limit,
+				...montarParamsFiltroFinanceiro(filtrosColuna),
+				...(buscaAplicada ? { q: buscaAplicada } : {}),
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+			});
+			return {
+				registros: resposta.data,
+				totalPages: resposta.paginacao.totalPages,
+			};
+		});
+	}, [empresa, filtrosColuna, buscaAplicada, ordenarPor, ordem]);
+
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
 			const isInputFocused =
@@ -601,6 +630,15 @@ export default function ContasAReceberPage() {
 								Dar baixa ({idsSelecionados.length})
 							</Button>
 						)}
+						<BotaoExportarGrade
+							nomeArquivo="contas-receber"
+							desabilitado={!empresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
 						<Button
 							disabled={!empresa}
 							onClick={() => router.push("/contas-receber/novo")}
@@ -737,6 +775,14 @@ export default function ContasAReceberPage() {
 									)}
 								</TableBody>
 							</Table>
+							<FinanceiroListaTotais
+								variante="receber"
+								totalRegistros={data?.paginacao.total ?? 0}
+								idsSelecionados={idsSelecionados}
+								registrosPagina={data?.data ?? []}
+								somaValor={data?.totais?.valor ?? 0}
+								somaSaldo={data?.totais?.saldo ?? 0}
+							/>
 							{data && data.paginacao.total > 0 && (
 								<div className="flex flex-col gap-4 border-t px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
 									<div className="flex items-center gap-2">

@@ -15,7 +15,16 @@ import {
 	useReactTable,
 } from "@tanstack/react-table";
 import { useCallback, useId, useMemo, useState } from "react";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
+import {
+	AlertDialog,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -44,14 +53,29 @@ import {
 } from "@/components/ui/table";
 import {
 	useContaCorrenteLancamentos,
+	useContextoExclusaoMovimentacao,
 	useDeletarContaCorrenteLancamento,
 } from "@/hooks/use-conta-corrente-lancamento";
+import { useEmpresa } from "@/hooks/use-empresa";
 import {
 	TABELA_MOVIMENTACOES,
 	useColunasTabelaPersistidas,
 } from "@/hooks/use-preferencias-ui-usuario";
-import { extrairPeriodoFiltro, serializarPeriodoFiltro } from "@/lib/date";
-import type { ContaCorrenteLancamento } from "@/services/conta-corrente-lancamento.service";
+import {
+	extrairPeriodoFiltro,
+	formatDateOnlyDisplay,
+	serializarPeriodoFiltro,
+} from "@/lib/date";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
+import type {
+	ContaCorrenteLancamento,
+	ContextoExclusaoMovimentacao,
+} from "@/services/conta-corrente-lancamento.service";
+import { contaCorrenteLancamentoService } from "@/services/conta-corrente-lancamento.service";
 import {
 	COLUNA_PARA_CAMPO_FILTRO_MOVIMENTACAO,
 	type ConfigFiltroColunaMovimentacao,
@@ -104,10 +128,28 @@ function filtrosBarraAtivos(filtros: FiltrosBarraMovimentacoes) {
 	return Object.values(filtros).some((valor) => valor.trim() !== "");
 }
 
+function formatCurrencyExport(valor: string | null | undefined) {
+	const num = Number(valor);
+	if (!Number.isFinite(num)) return "";
+	return new Intl.NumberFormat("pt-BR", {
+		style: "currency",
+		currency: "BRL",
+	}).format(num);
+}
+
+function ehEntradaExport(tipo: string | null | undefined) {
+	return tipo === "C" || tipo === "E";
+}
+
+function ehSaidaExport(tipo: string | null | undefined) {
+	return tipo === "D" || tipo === "S";
+}
+
 export function MovimentacoesTable({
 	idcontacorrente,
 	onEdit,
 }: MovimentacoesTableProps) {
+	const { localStorageEmpresa } = useEmpresa();
 	const idPorPagina = useId();
 	const idBuscaPessoa = useId();
 	const idDataInicio = useId();
@@ -260,72 +302,151 @@ export function MovimentacoesTable({
 		ordem: ordem ?? undefined,
 	});
 
-	const { mutate: deletarLancamento } = useDeletarContaCorrenteLancamento();
+	const exclusao = useDeletarContaCorrenteLancamento();
+	const consultaExclusao = useContextoExclusaoMovimentacao();
+	const [confirmacao, setConfirmacao] = useState<{
+		id: string;
+		contexto: ContextoExclusaoMovimentacao;
+	} | null>(null);
 
+	const { mutateAsync: consultarContexto, isPending: consultando } =
+		consultaExclusao;
 	const handleDelete = useCallback(
-		(id: string) => {
-			if (
-				confirm(
-					"Tem certeza que deseja excluir esta movimentação? Esta ação não pode ser desfeita.",
-				)
-			) {
-				deletarLancamento(id);
-			}
+		async (id: string) => {
+			if (consultando) return;
+			try {
+				const contexto = await consultarContexto(id);
+				setConfirmacao({ id, contexto });
+			} catch {}
 		},
-		[deletarLancamento],
+		[consultarContexto, consultando],
 	);
-
-	const columns = useMemo(
-		() =>
-			criarColunasMovimentacoes({
-				filtros: filtrosColuna,
-				ordenarPor,
-				ordem,
-				onOrdenarColuna,
-				onFiltrarColuna,
-				configFiltroPorColuna,
-				renderAcoes: (lancamento) => (
-					<div className="flex justify-end">
-						<DropdownMenu>
-							<DropdownMenuTrigger asChild>
-								<Button
-									variant="ghost"
-									size="icon"
-									className="h-8 w-8"
-									aria-label="Abrir menu de ações"
-								>
-									<IconDotsVertical className="size-4" />
-								</Button>
-							</DropdownMenuTrigger>
-							<DropdownMenuContent align="end">
-								<DropdownMenuItem onClick={() => onEdit(lancamento)}>
-									<IconPencil className="size-4" />
-									Editar
-								</DropdownMenuItem>
-								<DropdownMenuSeparator />
-								<DropdownMenuItem
-									variant="destructive"
-									onClick={() => handleDelete(lancamento.id)}
-								>
-									<IconTrash className="size-4" />
-									Excluir
-								</DropdownMenuItem>
-							</DropdownMenuContent>
-						</DropdownMenu>
-					</div>
-				),
-			}),
-		[
-			filtrosColuna,
+	const formatarDinheiro = (valor: string | null) =>
+		new Intl.NumberFormat("pt-BR", {
+			style: "currency",
+			currency: "BRL",
+		}).format(Number(valor ?? 0));
+	const columns = useMemo(() => {
+		const base = criarColunasMovimentacoes({
+			filtros: filtrosColuna,
 			ordenarPor,
 			ordem,
 			onOrdenarColuna,
 			onFiltrarColuna,
 			configFiltroPorColuna,
-			onEdit,
-			handleDelete,
-		],
-	);
+			renderAcoes: (lancamento) => (
+				<div className="flex justify-end">
+					<DropdownMenu>
+						<DropdownMenuTrigger asChild>
+							<Button
+								variant="ghost"
+								size="icon"
+								className="h-8 w-8"
+								aria-label="Abrir menu de ações"
+							>
+								<IconDotsVertical className="size-4" />
+							</Button>
+						</DropdownMenuTrigger>
+						<DropdownMenuContent align="end">
+							<DropdownMenuItem onClick={() => onEdit(lancamento)}>
+								<IconPencil className="size-4" />
+								Editar
+							</DropdownMenuItem>
+							<DropdownMenuSeparator />
+							<DropdownMenuItem
+								variant="destructive"
+								disabled={consultando || exclusao.isPending}
+								onClick={() => handleDelete(lancamento.id)}
+							>
+								<IconTrash className="size-4" />
+								Excluir
+							</DropdownMenuItem>
+						</DropdownMenuContent>
+					</DropdownMenu>
+				</div>
+			),
+		});
+		return base.map((coluna) => {
+			if (coluna.id === "entrada") {
+				return {
+					...coluna,
+					accessorFn: (row: ContaCorrenteLancamento) =>
+						ehEntradaExport(row.tipo) ? formatCurrencyExport(row.valor) : "",
+				};
+			}
+			if (coluna.id === "saida") {
+				return {
+					...coluna,
+					accessorFn: (row: ContaCorrenteLancamento) =>
+						ehSaidaExport(row.tipo) ? formatCurrencyExport(row.valor) : "",
+				};
+			}
+			if (coluna.id === "datahora") {
+				return {
+					...coluna,
+					accessorFn: (row: ContaCorrenteLancamento) =>
+						formatDateOnlyDisplay(row.datahora) || "",
+				};
+			}
+			return coluna;
+		});
+	}, [
+		filtrosColuna,
+		ordenarPor,
+		ordem,
+		onOrdenarColuna,
+		onFiltrarColuna,
+		configFiltroPorColuna,
+		onEdit,
+		handleDelete,
+		consultando,
+		exclusao.isPending,
+	]);
+
+	const buscarFiltrados = useCallback(async () => {
+		const resposta = await coletarTodasAsPaginas(async (page, limit) => {
+			const res = await contaCorrenteLancamentoService.listar({
+				idcontacorrente,
+				page,
+				limit,
+				...(filtrosColuna.historico
+					? { historico: filtrosColuna.historico }
+					: {}),
+				...(filtrosColuna.documento
+					? { documento: filtrosColuna.documento }
+					: {}),
+				...(filtrosColuna.planocontasnome
+					? { planocontasnome: filtrosColuna.planocontasnome }
+					: {}),
+				...(pessoaEfetiva ? { clienteFornecedor: pessoaEfetiva } : {}),
+				...(dataInicioEfetiva ? { dataInicio: dataInicioEfetiva } : {}),
+				...(dataFimEfetiva ? { dataFim: dataFimEfetiva } : {}),
+				...(filtrosBarra.valorMin ? { valorMin: filtrosBarra.valorMin } : {}),
+				...(filtrosBarra.valorMax ? { valorMax: filtrosBarra.valorMax } : {}),
+				...(filtrosColuna.sentido === "entrada" ||
+				filtrosColuna.sentido === "saida"
+					? { sentido: filtrosColuna.sentido }
+					: {}),
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+			});
+			return {
+				registros: res.data,
+				totalPages: res.paginacao.totalPages,
+			};
+		});
+		return resposta;
+	}, [
+		idcontacorrente,
+		filtrosColuna,
+		pessoaEfetiva,
+		dataInicioEfetiva,
+		dataFimEfetiva,
+		filtrosBarra.valorMin,
+		filtrosBarra.valorMax,
+		ordenarPor,
+		ordem,
+	]);
 
 	const table = useReactTable({
 		data: data?.data ?? [],
@@ -351,6 +472,96 @@ export function MovimentacoesTable({
 
 	return (
 		<div className="flex flex-col gap-4">
+			<AlertDialog
+				open={!!confirmacao}
+				onOpenChange={(aberto) => {
+					if (!aberto && !exclusao.isPending) setConfirmacao(null);
+				}}
+			>
+				<AlertDialogContent className="max-h-[85vh] overflow-y-auto">
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							{confirmacao?.contexto.operacao === "estornar"
+								? "Estornar baixa"
+								: "Excluir movimentação"}
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							{confirmacao?.contexto.operacao === "estornar"
+								? "A baixa inteira será desfeita, incluindo todas as contas abaixo. O histórico será preservado com movimentações inversas."
+								: "A movimentação será excluída e o saldo da conta será recalculado."}
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					{confirmacao?.contexto.operacao === "estornar" && (
+						<div className="space-y-3 text-sm">
+							<p>
+								<strong>
+									{confirmacao.contexto.titulo.tipo === "P"
+										? "Conta a pagar"
+										: "Conta a receber"}
+								</strong>{" "}
+								—{" "}
+								{confirmacao.contexto.titulo.documento ||
+									confirmacao.contexto.titulo.id}
+							</p>
+							<p>
+								Valor que voltará a ficar em aberto{" "}
+								<strong>
+									{formatarDinheiro(
+										confirmacao.contexto.titulo.valorReabertura,
+									)}
+								</strong>
+							</p>
+							<ul className="space-y-2">
+								{confirmacao.contexto.movimentacoes.map((m) => (
+									<li
+										key={m.id}
+										className="flex justify-between gap-3 border-b pb-2"
+									>
+										<span>
+											{m.conta} ·{" "}
+											{["C", "E"].includes(m.tipo ?? "") ? "Entrada" : "Saída"}
+										</span>
+										<span>{formatarDinheiro(m.valor)}</span>
+									</li>
+								))}
+							</ul>
+							<p>Outras baixas do título serão preservadas.</p>
+						</div>
+					)}
+					<AlertDialogFooter>
+						<Button
+							variant="outline"
+							disabled={exclusao.isPending}
+							onClick={() => setConfirmacao(null)}
+						>
+							Cancelar
+						</Button>
+						<Button
+							variant="destructive"
+							disabled={exclusao.isPending || !confirmacao}
+							onClick={async () => {
+								if (!confirmacao || exclusao.isPending) return;
+								try {
+									await exclusao.mutateAsync({
+										id: confirmacao.id,
+										operacao: confirmacao.contexto.operacao,
+										versao: confirmacao.contexto.versao,
+									});
+									setConfirmacao(null);
+								} catch {
+									setConfirmacao(null);
+								}
+							}}
+						>
+							{exclusao.isPending
+								? "Processando…"
+								: confirmacao?.contexto.operacao === "estornar"
+									? "Estornar baixa"
+									: "Excluir movimentação"}
+						</Button>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 			<div className="rounded-lg border bg-card p-4">
 				<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(200px,1.5fr)_1fr_1fr_1fr_1fr_auto] lg:items-end">
 					<div className="space-y-1.5">
@@ -468,7 +679,16 @@ export function MovimentacoesTable({
 				</div>
 			</div>
 
-			<div className="flex items-center justify-end">
+			<div className="flex items-center justify-end gap-2">
+				<BotaoExportarGrade
+					nomeArquivo="movimentacoes"
+					desabilitado={!localStorageEmpresa}
+					obterGrade={async (escopo) =>
+						escopo === "visualizada"
+							? gradeDaTabela(table, "pagina")
+							: gradeDeRegistros(table, await buscarFiltrados())
+					}
+				/>
 				<DropdownMenu>
 					<DropdownMenuTrigger asChild>
 						<Button variant="outline" size="sm">
@@ -489,9 +709,7 @@ export function MovimentacoesTable({
 								<DropdownMenuCheckboxItem
 									key={column.id}
 									checked={column.getIsVisible()}
-									onCheckedChange={(value) =>
-										column.toggleVisibility(!!value)
-									}
+									onCheckedChange={(value) => column.toggleVisibility(!!value)}
 								>
 									{rotuloColuna(column)}
 								</DropdownMenuCheckboxItem>
@@ -504,111 +722,111 @@ export function MovimentacoesTable({
 				<MovimentacoesTableSkeleton />
 			) : (
 				<div className="overflow-hidden rounded-lg border bg-card">
-				<Table>
-					<TableHeader>
-						{table.getHeaderGroups().map((headerGroup) => (
-							<TableRow key={headerGroup.id}>
-								{headerGroup.headers.map((header) => (
-									<TableHead
-										key={header.id}
-										className={
-											header.id === "entrada" ||
-											header.id === "saida" ||
-											header.id === "saldoatual"
-												? "text-right"
-												: header.id === "acoes"
+					<Table>
+						<TableHeader>
+							{table.getHeaderGroups().map((headerGroup) => (
+								<TableRow key={headerGroup.id}>
+									{headerGroup.headers.map((header) => (
+										<TableHead
+											key={header.id}
+											className={
+												header.id === "entrada" ||
+												header.id === "saida" ||
+												header.id === "saldoatual"
 													? "text-right"
-													: undefined
-										}
-									>
-										{header.isPlaceholder
-											? null
-											: flexRender(
-													header.column.columnDef.header,
-													header.getContext(),
-												)}
-									</TableHead>
-								))}
-							</TableRow>
-						))}
-					</TableHeader>
-					<TableBody>
-						{table.getRowModel().rows.length === 0 ? (
-							<TableRow>
-								<TableCell
-									colSpan={colunasVisiveis.length}
-									className="h-24 text-center"
-								>
-									{comFiltros
-										? "Nenhuma movimentação encontrada para os filtros selecionados."
-										: "Nenhum resultado encontrado."}
-								</TableCell>
-							</TableRow>
-						) : (
-							table.getRowModel().rows.map((row) => (
-								<TableRow key={row.id}>
-									{row.getVisibleCells().map((cell) => (
-										<TableCell key={cell.id}>
-											{flexRender(
-												cell.column.columnDef.cell,
-												cell.getContext(),
-											)}
-										</TableCell>
+													: header.id === "acoes"
+														? "text-right"
+														: undefined
+											}
+										>
+											{header.isPlaceholder
+												? null
+												: flexRender(
+														header.column.columnDef.header,
+														header.getContext(),
+													)}
+										</TableHead>
 									))}
 								</TableRow>
-							))
-						)}
-					</TableBody>
-				</Table>
-				{data && data.paginacao.total > 0 && (
-					<div className="flex flex-col gap-4 border-t px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-						<div className="flex items-center gap-2">
-							<Label htmlFor={idPorPagina} className="text-sm">
-								Itens por página
-							</Label>
-							<Select
-								value={`${pagination.pageSize}`}
-								onValueChange={(value) => {
-									table.setPageSize(Number(value));
-									table.setPageIndex(0);
-								}}
-							>
-								<SelectTrigger id={idPorPagina} className="h-8 w-[72px]">
-									<SelectValue placeholder={pagination.pageSize} />
-								</SelectTrigger>
-								<SelectContent side="top">
-									{[10, 20, 30, 50, 100].map((tamanho) => (
-										<SelectItem key={tamanho} value={`${tamanho}`}>
-											{tamanho}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
+							))}
+						</TableHeader>
+						<TableBody>
+							{table.getRowModel().rows.length === 0 ? (
+								<TableRow>
+									<TableCell
+										colSpan={colunasVisiveis.length}
+										className="h-24 text-center"
+									>
+										{comFiltros
+											? "Nenhuma movimentação encontrada para os filtros selecionados."
+											: "Nenhum resultado encontrado."}
+									</TableCell>
+								</TableRow>
+							) : (
+								table.getRowModel().rows.map((row) => (
+									<TableRow key={row.id}>
+										{row.getVisibleCells().map((cell) => (
+											<TableCell key={cell.id}>
+												{flexRender(
+													cell.column.columnDef.cell,
+													cell.getContext(),
+												)}
+											</TableCell>
+										))}
+									</TableRow>
+								))
+							)}
+						</TableBody>
+					</Table>
+					{data && data.paginacao.total > 0 && (
+						<div className="flex flex-col gap-4 border-t px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+							<div className="flex items-center gap-2">
+								<Label htmlFor={idPorPagina} className="text-sm">
+									Itens por página
+								</Label>
+								<Select
+									value={`${pagination.pageSize}`}
+									onValueChange={(value) => {
+										table.setPageSize(Number(value));
+										table.setPageIndex(0);
+									}}
+								>
+									<SelectTrigger id={idPorPagina} className="h-8 w-[72px]">
+										<SelectValue placeholder={pagination.pageSize} />
+									</SelectTrigger>
+									<SelectContent side="top">
+										{[10, 20, 30, 50, 100].map((tamanho) => (
+											<SelectItem key={tamanho} value={`${tamanho}`}>
+												{tamanho}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</div>
+							<div className="text-sm text-muted-foreground">
+								Página {pagination.pageIndex + 1} de {data.paginacao.totalPages}{" "}
+								({data.paginacao.total} registros)
+							</div>
+							<div className="flex gap-2">
+								<Button
+									variant="outline"
+									size="sm"
+									onClick={() => table.previousPage()}
+									disabled={!table.getCanPreviousPage()}
+								>
+									Anterior
+								</Button>
+								<Button
+									variant="outline"
+									size="sm"
+									onClick={() => table.nextPage()}
+									disabled={!table.getCanNextPage()}
+								>
+									Próxima
+								</Button>
+							</div>
 						</div>
-						<div className="text-sm text-muted-foreground">
-							Página {pagination.pageIndex + 1} de {data.paginacao.totalPages} (
-							{data.paginacao.total} registros)
-						</div>
-						<div className="flex gap-2">
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={() => table.previousPage()}
-								disabled={!table.getCanPreviousPage()}
-							>
-								Anterior
-							</Button>
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={() => table.nextPage()}
-								disabled={!table.getCanNextPage()}
-							>
-								Próxima
-							</Button>
-						</div>
-					</div>
-				)}
+					)}
 				</div>
 			)}
 		</div>

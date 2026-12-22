@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { carregarGoogleMaps, googleMapsDisponivel } from "@/lib/google-maps";
+import { carregarGoogleMaps } from "@/lib/google-maps";
 
 type GoogleMapsWindow = Window & {
 	google?: {
@@ -64,10 +64,6 @@ function carregarGooglePlacesScript() {
 	return carregarGoogleMaps();
 }
 
-export function isGooglePlacesDisponivel(): boolean {
-	return googleMapsDisponivel();
-}
-
 export function useGooglePlacesAutocomplete({
 	habilitado,
 	idestado,
@@ -84,14 +80,23 @@ export function useGooglePlacesAutocomplete({
 	const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	useEffect(() => {
-		if (!habilitado || !isGooglePlacesDisponivel()) {
+		if (!habilitado) {
 			setPronto(false);
 			return;
 		}
 
+		let cancelado = false;
 		carregarGooglePlacesScript()
-			.then(() => setPronto(true))
-			.catch(() => setPronto(false));
+			.then(() => {
+				if (!cancelado) setPronto(true);
+			})
+			.catch(() => {
+				if (!cancelado) setPronto(false);
+			});
+
+		return () => {
+			cancelado = true;
+		};
 	}, [habilitado]);
 
 	const buscarSugestoes = useCallback(

@@ -85,6 +85,32 @@ export type TopTituloEntidade = {
 	quantidade: number;
 };
 
+export type AgrupamentoEstoqueDashboard = "dia" | "mes";
+
+export type PosicaoEstoqueDashboard = {
+	quantidade: number;
+	valor: number;
+	referencia: string;
+};
+
+export type DashboardEstoque = {
+	estoqueMesPassado: PosicaoEstoqueDashboard;
+	estoqueMesAtual: PosicaoEstoqueDashboard;
+	variacaoQuantidadePct: number | null;
+	variacaoValorPct: number | null;
+	entradas: { quantidade: number; valor: number };
+	saidas: { quantidade: number; valor: number };
+	produtosMaisEntraram: {
+		idproduto: string;
+		codigo: string | null;
+		nome: string;
+		quantidade: number;
+		valor: number;
+	}[];
+	agrupamento: AgrupamentoEstoqueDashboard;
+	linhaTempo: { referencia: string; quantidade: number; valor: number }[];
+};
+
 export type VendasAvancadas = {
 	faturamento: number;
 	quantidadeVendas: number;
@@ -110,7 +136,11 @@ export type VendaPorDiaSemanaItem = {
 	quantidade: number;
 };
 
-export type RankingOrdenacao = "faturamento" | "quantidade" | "lucro" | "margem";
+export type RankingOrdenacao =
+	| "faturamento"
+	| "quantidade"
+	| "lucro"
+	| "margem";
 
 export type TopProdutoAvancado = {
 	idproduto: string;
@@ -496,7 +526,10 @@ export const dashboardService = {
 	},
 
 	async buscarTopProdutosAvancado(
-		params?: BuscarPeriodoParams & { ordenacao?: RankingOrdenacao; limit?: number },
+		params?: BuscarPeriodoParams & {
+			ordenacao?: RankingOrdenacao;
+			limit?: number;
+		},
 	) {
 		const { data } = await api.get<TopProdutoAvancado[]>(
 			"/dashboard/top-produtos-avancado",
@@ -527,21 +560,22 @@ export const dashboardService = {
 			horizonteDias?: number;
 		},
 	) {
-		const { data } = await api.get<FluxoCaixaResposta>("/dashboard/fluxo-caixa", {
-			params,
-		});
+		const { data } = await api.get<FluxoCaixaResposta>(
+			"/dashboard/fluxo-caixa",
+			{
+				params,
+			},
+		);
 		return data;
 	},
 
-	async buscarDreAvancado(
-		params?: {
-			idempresa?: string;
-			granularidade?: "ano" | "trimestre" | "mes";
-			ano?: number;
-			mes?: number;
-			trimestre?: number;
-		},
-	) {
+	async buscarDreAvancado(params?: {
+		idempresa?: string;
+		granularidade?: "ano" | "trimestre" | "mes";
+		ano?: number;
+		mes?: number;
+		trimestre?: number;
+	}) {
 		const { data } = await api.get<DreAvancadoResposta>(
 			"/dashboard/dre-avancado",
 			{ params },
@@ -591,6 +625,16 @@ export const dashboardService = {
 		return data;
 	},
 
+	async buscarEstoque(params?: {
+		idempresa?: string;
+		agrupamento?: AgrupamentoEstoqueDashboard;
+	}) {
+		const { data } = await api.get<DashboardEstoque>("/dashboard/estoque", {
+			params,
+		});
+		return data;
+	},
+
 	async listarMetas(params?: { idempresa?: string }) {
 		const { data } = await api.get<MetaDashboard[]>("/dashboard/metas", {
 			params,
@@ -627,7 +671,10 @@ export const dashboardService = {
 			valorMeta?: string | number;
 		},
 	) {
-		const { data } = await api.put<MetaDashboard>(`/dashboard/metas/${id}`, body);
+		const { data } = await api.put<MetaDashboard>(
+			`/dashboard/metas/${id}`,
+			body,
+		);
 		return data;
 	},
 

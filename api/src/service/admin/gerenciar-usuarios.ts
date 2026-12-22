@@ -7,15 +7,21 @@ import {
 	buscarUsuarioPorId,
 	emailJaUtilizado,
 	inativarSessoesUsuario,
+	listarEmpresasVinculadasUsuario,
+	substituirEmpresasVinculadasUsuario,
 } from "@/repositories/usuarios-repositories.js";
 import { alterarSenhaUsuarioService } from "@/service/usuarios/alterar-senha-usuario.js";
 import {
+	httpBadRequest,
 	httpErroInterno,
 	httpNaoEncontrado,
 	httpOk,
 	httpRecursoExistente,
 } from "@/util/http-util.js";
-import { toPerfilArray } from "@/util/usuario-perfil.js";
+import {
+	perfilEhContabilidade,
+	toPerfilArray,
+} from "@/util/usuario-perfil.js";
 import * as schema from "../../../drizzle/schema.js";
 
 export async function atualizarUsuarioAdminService({
@@ -209,4 +215,54 @@ export async function associarUsuarioEmpresaAdminService({
 	});
 
 	return httpOk({ sucesso: true });
+}
+
+export async function listarEmpresasUsuarioAdminService(
+	idusuario: string,
+): Promise<HttpResponse<unknown>> {
+	const usuario = await buscarUsuarioPorId(idusuario);
+	if (!usuario) {
+		return httpNaoEncontrado();
+	}
+
+	const empresas = await listarEmpresasVinculadasUsuario(idusuario);
+	return httpOk({ empresas });
+}
+
+export async function definirEmpresasUsuarioContabilidadeService({
+	idusuario,
+	empresasIds,
+}: {
+	idusuario: string;
+	empresasIds: string[];
+}): Promise<HttpResponse<unknown>> {
+	const usuario = await buscarUsuarioPorId(idusuario);
+	if (!usuario) {
+		return httpNaoEncontrado();
+	}
+
+	if (!perfilEhContabilidade(usuario.perfil)) {
+		return httpBadRequest(
+			"Somente usuários com perfil contabilidade recebem empresas por este vínculo",
+			{ code: "PERFIL_CONTABILIDADE_OBRIGATORIO" },
+		);
+	}
+
+	try {
+		const resultado = await substituirEmpresasVinculadasUsuario(
+			idusuario,
+			empresasIds,
+		);
+		if (resultado === "empresa_invalida") {
+			return httpBadRequest("Uma ou mais empresas informadas não existem", {
+				code: "EMPRESA_INVALIDA",
+			});
+		}
+
+		const empresas = await listarEmpresasVinculadasUsuario(idusuario);
+		return httpOk({ empresas });
+	} catch (error) {
+		console.error("Erro ao definir empresas do usuário contabilidade:", error);
+		return httpErroInterno();
+	}
 }

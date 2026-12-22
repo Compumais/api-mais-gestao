@@ -6,6 +6,7 @@ import { useEmpresa } from "@/hooks/use-empresa";
 import { periodoParaQuery } from "@/lib/dashboard-periodo";
 import { hojeBrasiliaIsoDate } from "@/lib/date";
 import {
+	type AgrupamentoEstoqueDashboard,
 	type ComparativoFlexivelModo,
 	dashboardService,
 	type RankingOrdenacao,
@@ -66,9 +67,19 @@ export function useDashboardVendasPorDiaSemana() {
 export function useDashboardTopProdutosAvancado(ordenacao: RankingOrdenacao) {
 	const { empresaId, params, enabled } = usePeriodoQueryParams();
 	return useQuery({
-		queryKey: ["dashboard", "top-produtos-avancado", empresaId, params, ordenacao],
+		queryKey: [
+			"dashboard",
+			"top-produtos-avancado",
+			empresaId,
+			params,
+			ordenacao,
+		],
 		queryFn: () =>
-			dashboardService.buscarTopProdutosAvancado({ ...params, ordenacao, limit: 10 }),
+			dashboardService.buscarTopProdutosAvancado({
+				...params,
+				ordenacao,
+				limit: 10,
+			}),
 		enabled,
 	});
 }
@@ -232,6 +243,19 @@ export function useExcluirMetaDashboard() {
 				queryKey: ["dashboard", "metas-acompanhamento"],
 			});
 		},
+	});
+}
+
+export function useDashboardEstoque(agrupamento: AgrupamentoEstoqueDashboard) {
+	const { localStorageEmpresa: empresa } = useEmpresa();
+	return useQuery({
+		queryKey: ["dashboard", "estoque", empresa?.id, agrupamento],
+		queryFn: () =>
+			dashboardService.buscarEstoque({
+				idempresa: empresa?.id,
+				agrupamento,
+			}),
+		enabled: !!empresa?.id,
 	});
 }
 

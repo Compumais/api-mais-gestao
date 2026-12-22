@@ -386,8 +386,9 @@ async function buscarUltimosSaldos(ids: string[]): Promise<number> {
 					eq(schema.contacorrentelancamento.idcontacorrente, idcontacorrente),
 				)
 				.orderBy(
-					sql`${schema.contacorrentelancamento.currenttimemillis} DESC NULLS LAST,
-                        ${schema.contacorrentelancamento.datahora} DESC NULLS LAST`,
+					sql`${schema.contacorrentelancamento.datahora} DESC NULLS LAST,
+                        ${schema.contacorrentelancamento.currenttimemillis} DESC NULLS LAST,
+                        ${schema.contacorrentelancamento.id} DESC`,
 				)
 				.limit(1);
 
@@ -423,7 +424,7 @@ async function buscarExtratoContasPeriodo(
 			WHERE ccl.idcontacorrente = cc.id
 				AND ccl.datahora IS NOT NULL
 				AND ccl.datahora <= ${dataFimStr}::date
-			ORDER BY ccl.datahora DESC, ccl.currenttimemillis DESC NULLS LAST
+			ORDER BY ccl.datahora DESC NULLS LAST, ccl.currenttimemillis DESC NULLS LAST, ccl.id DESC
 			LIMIT 1
 		) ult ON true
 		WHERE cc.idempresa = ${idempresa}
@@ -809,10 +810,10 @@ async function agingFinanceiro(
 		SELECT
 			CASE
 				WHEN vencimento IS NULL THEN 'sem_vencimento'
-				WHEN vencimento >= ${hoje}::date THEN 'a_vencer'
-				WHEN ${hoje}::date - vencimento BETWEEN 1 AND 30 THEN '1_30'
-				WHEN ${hoje}::date - vencimento BETWEEN 31 AND 60 THEN '31_60'
-				WHEN ${hoje}::date - vencimento BETWEEN 61 AND 90 THEN '61_90'
+				WHEN vencimento < ${hoje}::date THEN 'vencido'
+				WHEN vencimento - ${hoje}::date BETWEEN 0 AND 30 THEN '1_30'
+				WHEN vencimento - ${hoje}::date BETWEEN 31 AND 60 THEN '31_60'
+				WHEN vencimento - ${hoje}::date BETWEEN 61 AND 90 THEN '61_90'
 				ELSE '90_mais'
 			END as faixa,
 			COUNT(*)::int as quantidade,
@@ -833,7 +834,14 @@ async function agingFinanceiro(
 		]),
 	);
 
-	const faixas = ["a_vencer", "1_30", "31_60", "61_90", "90_mais", "sem_vencimento"];
+	const faixas = [
+		"vencido",
+		"1_30",
+		"31_60",
+		"61_90",
+		"90_mais",
+		"sem_vencimento",
+	];
 	return faixas.map(
 		(faixa) => mapa.get(faixa) ?? { faixa, quantidade: 0, valor: 0 },
 	);

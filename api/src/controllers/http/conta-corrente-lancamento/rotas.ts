@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { verifyJwt } from "../../middleware/verify-jwt.js";
 import { atualizarContaCorrenteLancamento } from "./atualizar.js";
 import { buscarContaCorrenteLancamento } from "./buscar.js";
+import { contextoExclusaoMovimentacao } from "./contexto-exclusao.js";
 import { criarContaCorrenteLancamento } from "./criar.js";
 import * as schema from "./doc-schema/schema.js";
 import { excluirContaCorrenteLancamento } from "./excluir.js";
@@ -30,6 +31,14 @@ export async function contaCorrenteLancamentoRotas(app: FastifyInstance) {
 	app.put("/conta-corrente-lancamentos/:id", {
 		schema: schema.atualizarContaCorrenteLancamentoSchema,
 		handler: atualizarContaCorrenteLancamento,
+	});
+	app.get("/conta-corrente-lancamentos/:id/contexto-exclusao", {
+		schema: {
+			description:
+				"Consulta o título e todas as movimentações afetadas pela exclusão ou estorno",
+			tags: ["Conta Corrente Lançamentos"],
+		},
+		handler: contextoExclusaoMovimentacao,
 	});
 	app.delete("/conta-corrente-lancamentos/:id", {
 		schema: schema.excluirContaCorrenteLancamentoSchema,

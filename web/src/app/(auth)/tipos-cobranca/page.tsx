@@ -17,6 +17,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useCallback, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,11 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	TABELA_TIPOS_COBRANCA,
 	useColunasTabelaPersistidas,
@@ -291,6 +297,30 @@ export default function TiposCobrancaPage() {
 		],
 	);
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!localStorageEmpresa) return [];
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const res = await tipoCobrancaService.listar({
+				idempresa: localStorageEmpresa.id,
+				page,
+				limit,
+				...(filtrosColuna.descricao
+					? { descricao: filtrosColuna.descricao }
+					: {}),
+				...(filtrosColuna.codigo ? { codigo: filtrosColuna.codigo } : {}),
+				...(filtrosColuna.idtipodocumentofinanceiro
+					? {
+							idtipodocumentofinanceiro:
+								filtrosColuna.idtipodocumentofinanceiro,
+						}
+					: {}),
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+			});
+			return { registros: res.data, totalPages: res.paginacao.totalPages };
+		});
+	}, [localStorageEmpresa, filtrosColuna, ordenarPor, ordem]);
+
 	const table = useReactTable({
 		data: data?.data || [],
 		columns,
@@ -350,6 +380,15 @@ export default function TiposCobrancaPage() {
 									))}
 							</DropdownMenuContent>
 						</DropdownMenu>
+						<BotaoExportarGrade
+							nomeArquivo="tipos-cobranca"
+							desabilitado={!localStorageEmpresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
 						<Button
 							onClick={() => router.push(`${ROTA_BASE}/novo`)}
 							className="gap-2"

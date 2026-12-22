@@ -6,13 +6,14 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { PageContainer } from "@/app/(auth)/components/page-container";
 import { Button } from "@/components/ui/button";
+import { useChaveGoogleMaps } from "@/hooks/use-chave-google-maps";
 import { useEmpresa } from "@/hooks/use-empresa";
-import { googleMapsDisponivel } from "@/lib/google-maps";
 import { locacaoService } from "@/services/locacao.service";
 import { MapaGoogle } from "../components/mapa-google";
 
 function MapaLocacoesConteudo() {
 	const { empresa } = useEmpresa();
+	const { disponivel, carregando: carregandoMapa } = useChaveGoogleMaps();
 	const focar = useSearchParams().get("focar");
 	const [selecionado, setSelecionado] = useState<string | null>(focar);
 	const { data, isLoading } = useQuery({
@@ -95,7 +96,9 @@ function MapaLocacoesConteudo() {
 						</div>
 					)}
 				</div>
-				{googleMapsDisponivel() ? (
+				{carregandoMapa ? (
+					<p className="text-sm text-muted-foreground">Carregando mapa...</p>
+				) : disponivel ? (
 					<MapaGoogle
 						className="h-[calc(100vh-220px)] min-h-[420px]"
 						marcadores={marcadores}
@@ -104,7 +107,7 @@ function MapaLocacoesConteudo() {
 					/>
 				) : (
 					<p className="text-sm text-muted-foreground">
-						Configure a chave do Google Maps para exibir o mapa.
+						O administrador ainda não configurou a chave do Google Maps.
 					</p>
 				)}
 			</div>

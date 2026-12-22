@@ -6,6 +6,7 @@ import { verificarUsuarioPertenceEmpresa } from "@/repositories/entidade-reposit
 import { buscarUsuarioPorId } from "@/repositories/usuarios-repositories.js";
 import { alterarSenhaUsuarioService } from "@/service/usuarios/alterar-senha-usuario.js";
 import {
+	httpBadRequest,
 	httpErroInterno,
 	httpNaoAutorizado,
 	httpNaoEncontrado,
@@ -13,6 +14,7 @@ import {
 	httpProibido,
 } from "@/util/http-util.js";
 import {
+	perfilEhContabilidade,
 	perfisPersistidosIguais,
 	toPerfilArray,
 } from "@/util/usuario-perfil.js";
@@ -55,6 +57,16 @@ export async function atualizarUsuarioService({
 	const usuarioExistente = await buscarUsuarioPorId(idUsuarioAtualizar);
 	if (!usuarioExistente) {
 		return httpNaoEncontrado();
+	}
+
+	if (
+		perfilEhContabilidade(usuarioExistente.perfil) ||
+		(perfil !== undefined && perfilEhContabilidade(perfil))
+	) {
+		return httpBadRequest(
+			"Usuários de contabilidade são gerenciados pelo super usuário",
+			{ code: "PERFIL_RESERVADO" },
+		);
 	}
 
 	try {

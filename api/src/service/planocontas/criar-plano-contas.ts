@@ -10,6 +10,7 @@ import {
 	type NovoPlanoContas,
 } from "@/repositories/plano-contas-repositories.js";
 import { httpCriacao, httpProibido } from "@/util/http-util.js";
+import { PERFIS_ESCRITA_PLANO_CONTAS } from "@/util/usuario-perfil.js";
 import { verificarPermissao } from "@/util/verificar-permissao.js";
 import { criarAuditoriaService } from "../auditoria/criar-auditoria.js";
 
@@ -19,8 +20,7 @@ export async function criarPlanoContasService(
 	roles: string | string[],
 ) {
 	const temPermissao = verificarPermissao(roles, [
-		"proprietario",
-		"financeiro",
+		...PERFIS_ESCRITA_PLANO_CONTAS,
 	]);
 
 	if (!temPermissao) {

@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -24,17 +23,18 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { formatarQuantidade, labelProdutoCotacao } from "@/constants/compras-constants";
+import {
+	formatarQuantidade,
+	labelProdutoCotacao,
+} from "@/constants/compras-constants";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type CotacaoCompraFormData,
 	cotacaoCompraFormSchema,
 } from "@/schemas/cotacao-compra.schema";
 import { cotacoesCompraService } from "@/services/cotacoes-compra.service";
-import {
-	type ItemCotacaoLocal,
-	ModalItemCotacao,
-} from "./modal-item-cotacao";
+import { type ItemCotacaoLocal, ModalItemCotacao } from "./modal-item-cotacao";
 
 type CotacaoFormProps = {
 	modo?: "criar" | "editar";
@@ -43,7 +43,7 @@ type CotacaoFormProps = {
 };
 
 export function CotacaoCompraForm(props: CotacaoFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 	const isEdicao = (props.modo ?? "criar") === "editar";
@@ -142,12 +142,12 @@ export function CotacaoCompraForm(props: CotacaoFormProps) {
 				...payload,
 			});
 		},
-		onSuccess: (cotacao) => {
+		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["cotacoes-compra"] });
 			toast.success(
 				isEdicao ? "Cotação atualizada" : "Cotação cadastrada com sucesso",
 			);
-			router.push(`/compras/cotacoes/${cotacao.id}`);
+			fecharAposSalvar("/compras/cotacoes");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao salvar cotação");
@@ -213,7 +213,9 @@ export function CotacaoCompraForm(props: CotacaoFormProps) {
 						<TableBody>
 							{itens.length ? (
 								itens.map((item, index) => (
-									<TableRow key={`${item.idproduto || item.descricao}-${index}`}>
+									<TableRow
+										key={`${item.idproduto || item.descricao}-${index}`}
+									>
 										<TableCell>
 											<button
 												type="button"
@@ -262,7 +264,11 @@ export function CotacaoCompraForm(props: CotacaoFormProps) {
 					</Table>
 
 					<div className="mt-6 flex justify-end gap-2">
-						<Button type="button" variant="outline" onClick={() => router.back()}>
+						<Button
+							type="button"
+							variant="outline"
+							onClick={() => fecharAposCancelar()}
+						>
 							Cancelar
 						</Button>
 						<Button type="submit" disabled={isPending}>

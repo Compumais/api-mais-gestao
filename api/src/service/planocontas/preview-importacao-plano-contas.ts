@@ -10,6 +10,7 @@ import {
 	type FormatoArquivoImportacao,
 	validarArquivoImportacaoPlanoContas,
 } from "@/util/plano-contas-importacao.js";
+import { PERFIS_ESCRITA_PLANO_CONTAS } from "@/util/usuario-perfil.js";
 import { verificarPermissao } from "@/util/verificar-permissao.js";
 
 type PreviewImportacaoPlanoContasParametros = {
@@ -60,8 +61,7 @@ export async function previewImportacaoPlanoContasService({
 	HttpResponse<PreviewImportacaoPlanoContasResposta>
 > {
 	const temPermissao = verificarPermissao(roles, [
-		"proprietario",
-		"financeiro",
+		...PERFIS_ESCRITA_PLANO_CONTAS,
 	]);
 
 	if (!temPermissao) {

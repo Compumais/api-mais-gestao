@@ -8,6 +8,7 @@ import {
 } from "@/repositories/plano-contas-repositories.js";
 import { compararCodigoHierarquico } from "@/util/comparar-codigo-hierarquico.js";
 import { httpNaoEncontrado, httpOk, httpProibido } from "@/util/http-util.js";
+import { PERFIS_ESCRITA_PLANO_CONTAS } from "@/util/usuario-perfil.js";
 import { verificarPermissao } from "@/util/verificar-permissao.js";
 
 type MoverPlanoContasParametros = {
@@ -90,8 +91,7 @@ export async function moverPlanoContasService({
 	idplanocontasdestino,
 }: MoverPlanoContasParametros): Promise<HttpResponse<PlanoContas | null>> {
 	const temPermissao = verificarPermissao(roles, [
-		"proprietario",
-		"financeiro",
+		...PERFIS_ESCRITA_PLANO_CONTAS,
 	]);
 
 	if (!temPermissao) {

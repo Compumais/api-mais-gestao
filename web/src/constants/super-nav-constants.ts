@@ -1,9 +1,11 @@
 import {
 	IconArrowLeft,
 	IconBuilding,
+	IconCalculator,
 	IconChartBar,
 	IconCreditCard,
 	IconInfoCircle,
+	IconMapPin,
 	IconNews,
 	IconPhoto,
 	IconUserPlus,
@@ -51,6 +53,16 @@ export const SUPER_NAV = {
 			title: "CMS",
 			url: "/super/cms",
 			icon: IconNews,
+		},
+		{
+			title: "Configurações",
+			url: "/super/configuracoes",
+			icon: IconMapPin,
+		},
+		{
+			title: "Saldos",
+			url: "/super/saldos",
+			icon: IconCalculator,
 		},
 	],
 	navSecondary: [

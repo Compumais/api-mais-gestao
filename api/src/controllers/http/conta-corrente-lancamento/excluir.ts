@@ -42,7 +42,11 @@ export async function excluirContaCorrenteLancamento(
 			});
 		}
 
+		const { versao } = z
+			.object({ versao: z.string().length(64).optional() })
+			.parse(request.query);
 		const resultado = await excluirContaCorrenteLancamentoService({
+			versao,
 			id,
 			idusuario,
 			idempresa: contaCorrente.idempresa,

@@ -9,6 +9,8 @@ export const LABELS_BLOCO_MODELO_IMPRESSAO_PEDIDO: Record<
 	textoLivre: "Texto livre",
 	dadosPedido: "Dados do pedido",
 	cliente: "Cliente",
+	entrega: "Endereço de entrega",
+	personalizado: "Campos personalizados",
 	observacao: "Observação",
 	itens: "Itens",
 	totais: "Totais",

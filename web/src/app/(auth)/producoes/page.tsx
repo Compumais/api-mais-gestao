@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-table";
 import { useCallback, useId, useMemo, useState } from "react";
 import { PageContainer } from "@/app/(auth)/components/page-container";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,11 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	TABELA_PRODUCOES,
 	useColunasTabelaPersistidas,
@@ -177,6 +183,28 @@ export default function ProducoesPage() {
 		],
 	);
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!localStorageEmpresa) return [];
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const res = await producaoService.listar({
+				idempresa: localStorageEmpresa.id,
+				page,
+				limit,
+				...(filtrosColuna.nome ? { nome: filtrosColuna.nome } : {}),
+				...(filtrosColuna.codigo ? { codigo: filtrosColuna.codigo } : {}),
+				...(filtrosColuna.datahora
+					? { datahora: filtrosColuna.datahora }
+					: {}),
+				...(filtrosColuna.origem !== ""
+					? { origem: Number(filtrosColuna.origem) }
+					: {}),
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+			});
+			return { registros: res.data, totalPages: res.paginacao.totalPages };
+		});
+	}, [localStorageEmpresa, filtrosColuna, ordenarPor, ordem]);
+
 	const table = useReactTable({
 		data: data?.data ?? [],
 		columns,
@@ -206,6 +234,16 @@ export default function ProducoesPage() {
 							Histórico de execuções de ficha de produção (massa e venda).
 						</p>
 					</div>
+					<div className="flex flex-wrap items-center gap-2">
+						<BotaoExportarGrade
+							nomeArquivo="producoes"
+							desabilitado={!localStorageEmpresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
 					<DropdownMenu>
 						<DropdownMenuTrigger asChild>
 							<Button variant="outline" size="sm">
@@ -235,6 +273,7 @@ export default function ProducoesPage() {
 								))}
 						</DropdownMenuContent>
 					</DropdownMenu>
+					</div>
 				</div>
 
 				<div className="mx-4 rounded-lg border bg-card">

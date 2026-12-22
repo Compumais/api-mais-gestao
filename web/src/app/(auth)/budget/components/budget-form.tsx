@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -25,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import { MESES_BUDGET } from "@/constants/budget-constants";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type AtualizarBudgetFormData,
 	atualizarBudgetSchema,
@@ -55,7 +55,7 @@ function extrairMensagemErro(error: Error, mensagemPadrao: string) {
 }
 
 export function BudgetForm(props: BudgetFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 
@@ -116,7 +116,7 @@ export function BudgetForm(props: BudgetFormProps) {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["budgets"] });
 			toast.success("Budget cadastrado com sucesso!");
-			router.push("/budget");
+			fecharAposSalvar("/budget");
 		},
 		onError: (error: Error) => {
 			toast.error(extrairMensagemErro(error, "Erro ao cadastrar budget"));
@@ -140,7 +140,7 @@ export function BudgetForm(props: BudgetFormProps) {
 			onSuccess: () => {
 				queryClient.invalidateQueries({ queryKey: ["budgets"] });
 				toast.success("Budget atualizado com sucesso!");
-				router.push("/budget");
+				fecharAposSalvar("/budget");
 			},
 			onError: (error: Error) => {
 				toast.error(extrairMensagemErro(error, "Erro ao atualizar budget"));
@@ -317,7 +317,7 @@ export function BudgetForm(props: BudgetFormProps) {
 				</div>
 
 				<div className="flex justify-end gap-2 mt-6">
-					<Button type="button" variant="outline" onClick={() => router.back()}>
+					<Button type="button" variant="outline" onClick={() => fecharAposCancelar()}>
 						Cancelar
 					</Button>
 					<Button type="submit" disabled={isPendingCriar || isPendingAtualizar}>

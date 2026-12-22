@@ -3,12 +3,13 @@
 import { LayoutRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import {
 	NavigationPromisesContext,
-	PathParamsContext,
 	PathnameContext,
+	PathParamsContext,
 	SearchParamsContext,
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Activity, useContext, useEffect, useRef, useState } from "react";
+import { useEmpresa } from "@/hooks/use-empresa";
 import { useNavAbasAbertasOpcional } from "@/hooks/use-nav-abas-abertas";
 import {
 	type CachePaginasAbas,
@@ -69,6 +70,14 @@ function FrozenRouterPorAba({
 }
 
 export function NavAbasKeepAlive({ children }: { children: React.ReactNode }) {
+	const { localStorageEmpresa } = useEmpresa();
+	return (
+		<PaginasDaEmpresa key={localStorageEmpresa?.id}>
+			{children}
+		</PaginasDaEmpresa>
+	);
+}
+function PaginasDaEmpresa({ children }: { children: React.ReactNode }) {
 	const pathname = usePathname() ?? "";
 	const search = useSearchParams().toString();
 	const ctx = useNavAbasAbertasOpcional();

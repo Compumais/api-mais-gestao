@@ -21,7 +21,7 @@ async function calcularSaldoTotalEmpresa(idempresa: string): Promise<number> {
 			.where(eq(schema.contacorrentelancamento.idcontacorrente, conta.id))
 			.orderBy(
 				sql`${schema.contacorrentelancamento.datahora} DESC NULLS LAST`,
-				sql`${schema.contacorrentelancamento.currenttimemillis} DESC NULLS LAST`,
+				sql`${schema.contacorrentelancamento.currenttimemillis} DESC NULLS LAST, ${schema.contacorrentelancamento.id} DESC`,
 			)
 			.limit(1);
 

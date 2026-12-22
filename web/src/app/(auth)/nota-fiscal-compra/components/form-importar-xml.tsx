@@ -3,7 +3,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconFileUpload } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -12,6 +11,7 @@ import {
 	FieldGroup,
 } from "@/components/ui/field";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type ImportarXmlNfFormData,
 	importarXmlNfSchema,
@@ -24,7 +24,7 @@ import {
 } from "./campos-financeiros-nf-compra";
 
 export function FormImportarXmlNotaFiscalCompra() {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 	const inputRef = useRef<HTMLInputElement>(null);
@@ -61,7 +61,7 @@ export function FormImportarXmlNotaFiscalCompra() {
 			toast.success("Rascunho criado. Revise os itens antes de finalizar.");
 			queryClient.invalidateQueries({ queryKey: ["notas-fiscais-compra"] });
 			queryClient.invalidateQueries({ queryKey: ["rascunhos-importacao-nf"] });
-			router.push(`/nota-fiscal-compra/rascunho/${data.idRascunho}`);
+			fecharAposSalvar(`/nota-fiscal-compra/rascunho/${data.idRascunho}`);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao importar XML");
@@ -158,7 +158,7 @@ export function FormImportarXmlNotaFiscalCompra() {
 				<Button
 					type="button"
 					variant="outline"
-					onClick={() => router.push("/nota-fiscal-compra")}
+					onClick={() => fecharAposCancelar("/nota-fiscal-compra")}
 				>
 					Cancelar
 				</Button>

@@ -2,16 +2,21 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import z from "zod";
 import { atualizarDavService } from "@/service/dav/atualizar-dav.js";
 import { httpErroInterno, httpNaoAutorizado } from "@/util/http-util.js";
+import { enderecoEntrega } from "./endereco-entrega.js";
 
 const atualizarDavParamsSchema = z.object({
 	id: z.string(),
 });
 
 const atualizarDavBodySchema = z.looseObject({
-	codigo: z.number().int().optional()
+	...enderecoEntrega,
+	codigo: z.number().int().optional(),
 });
 
-export async function atualizarDav(request: FastifyRequest, reply: FastifyReply) {
+export async function atualizarDav(
+	request: FastifyRequest,
+	reply: FastifyReply,
+) {
 	try {
 		if (!request.user) {
 			return reply.status(httpNaoAutorizado().status).send(httpNaoAutorizado());

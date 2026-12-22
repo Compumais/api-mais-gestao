@@ -134,9 +134,37 @@ export const contasCorrentesService = {
 		await api.delete(`/contas-correntes/${id}`);
 	},
 
-	async buscarProximoCodigo(
-		idempresa: string,
-	): Promise<{ codigo: number }> {
+	async listarResumoSaldos(idempresa: string) {
+		const { data } = await api.get<{
+			contas: Array<
+				ContaCorrenteListItem & {
+					linhas: number;
+					saldoatual: string | null;
+				}
+			>;
+		}>("/contas-correntes/resumo-saldos", { params: { idempresa } });
+		return data;
+	},
+
+	async recalcularSaldo(id: string, idempresa: string) {
+		const { data } = await api.post<{
+			idcontacorrente: string;
+			descricao: string | null;
+			idempresa: string;
+			linhas: number;
+			linhasIgnoradas: number;
+			linhasAlteradas: number;
+			saldoInicial: string;
+			saldoFinal: string | null;
+		}>(
+			`/contas-correntes/${id}/recalcular-saldo`,
+			{},
+			{ params: { idempresa } },
+		);
+		return data;
+	},
+
+	async buscarProximoCodigo(idempresa: string): Promise<{ codigo: number }> {
 		const { data } = await api.get<{ codigo: number }>(
 			"/contas-correntes/proximo-codigo",
 			{ params: { idempresa } },

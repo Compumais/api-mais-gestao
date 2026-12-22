@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -24,6 +23,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type CriarLocalEstoqueForm,
 	criarLocalEstoqueSchema,
@@ -44,7 +44,7 @@ export function LocalEstoqueForm({
 	localId,
 	valoresIniciais,
 }: LocalEstoqueFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa } = useEmpresa();
 	const idempresa = localStorageEmpresa?.id ?? "";
@@ -85,7 +85,7 @@ export function LocalEstoqueForm({
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["locais-estoque"] });
 			toast.success("Local de estoque criado com sucesso!");
-			router.push("/locais-estoque");
+			fecharAposSalvar("/locais-estoque");
 		},
 		onError: (err: unknown) => {
 			const errObj = err as { message?: string; response?: { data?: { error?: string; message?: string } } };
@@ -105,7 +105,7 @@ export function LocalEstoqueForm({
 			queryClient.invalidateQueries({ queryKey: ["locais-estoque"] });
 			queryClient.invalidateQueries({ queryKey: ["local-estoque", localId] });
 			toast.success("Local de estoque atualizado com sucesso!");
-			router.push("/locais-estoque");
+			fecharAposSalvar("/locais-estoque");
 		},
 		onError: (err: unknown) => {
 			const errObj = err as { message?: string; response?: { data?: { error?: string; message?: string } } };
@@ -266,7 +266,7 @@ export function LocalEstoqueForm({
 					<Button
 						type="button"
 						variant="outline"
-						onClick={() => router.push("/locais-estoque")}
+						onClick={() => fecharAposCancelar("/locais-estoque")}
 					>
 						Cancelar
 					</Button>

@@ -789,6 +789,21 @@ export const SEARCHABLE_PAGES: SearchablePage[] = [
 		keywords: ["auditoria", "audit", "histórico", "historico", "logs"],
 	},
 	{
+		title: "Recalcular saldo",
+		url: "/scripts-manutencao/recalcular-saldo",
+		category: "Administração e sistema",
+		icon: IconSettings,
+		keywords: [
+			"saldo",
+			"movimentação",
+			"movimentacao",
+			"conta corrente",
+			"manutenção",
+			"manutencao",
+			"recalcular",
+		],
+	},
+	{
 		title: "Ajuda",
 		url: "/ajuda",
 		category: "Administração e sistema",

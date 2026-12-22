@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as connection from "@/repositories/connection.js";
 import * as contaCorrenteRepository from "@/repositories/conta-corrente-repositories.js";
+import { bloquearTituloFinanceiro } from "@/repositories/estorno-movimentacao-repositories.js";
 import * as financeiroRepository from "@/repositories/financeiro-repositories.js";
 import * as inserirLancamentoCaixaModulo from "@/service/conta-corrente/inserir-lancamento-caixa.js";
 import {
@@ -16,6 +17,7 @@ vi.mock("@/repositories/connection.js", () => ({
 }));
 vi.mock("@/repositories/conta-corrente-repositories.js");
 vi.mock("@/repositories/financeiro-repositories.js");
+vi.mock("@/repositories/estorno-movimentacao-repositories.js");
 vi.mock("@/service/conta-corrente/inserir-lancamento-caixa.js");
 
 function mockTransactionSucesso(lancamento: Record<string, unknown>) {
@@ -39,14 +41,23 @@ function mockTransactionSucesso(lancamento: Record<string, unknown>) {
 describe("criarFinanceiroLancamentoService", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		vi.mocked(inserirLancamentoCaixaModulo.inserirLancamentoCaixa).mockResolvedValue();
-		vi.mocked(contaCorrenteRepository.buscarContaCorrenteCaixaPadrao).mockResolvedValue({
+		vi.mocked(bloquearTituloFinanceiro).mockImplementation((_tx, id) =>
+			financeiroRepository.buscarFinanceiroPorId(id),
+		);
+		vi.mocked(
+			inserirLancamentoCaixaModulo.inserirLancamentoCaixa,
+		).mockResolvedValue();
+		vi.mocked(
+			contaCorrenteRepository.buscarContaCorrenteCaixaPadrao,
+		).mockResolvedValue({
 			id: "caixa-1",
 		} as never);
 		vi.mocked(
 			contaCorrenteRepository.verificarContaCorrentePertenceEmpresa,
 		).mockResolvedValue(true);
-		vi.mocked(contaCorrenteRepository.buscarContaCorrentePorId).mockResolvedValue({
+		vi.mocked(
+			contaCorrenteRepository.buscarContaCorrentePorId,
+		).mockResolvedValue({
 			id: "conta-1",
 		} as never);
 	});
@@ -97,7 +108,9 @@ describe("criarFinanceiroLancamentoService", () => {
 
 		expect(resultado.success).toBe(true);
 		expect(connection.db.transaction).toHaveBeenCalled();
-		expect(inserirLancamentoCaixaModulo.inserirLancamentoCaixa).toHaveBeenCalledWith(
+		expect(
+			inserirLancamentoCaixaModulo.inserirLancamentoCaixa,
+		).toHaveBeenCalledWith(
 			expect.anything(),
 			expect.objectContaining({
 				tipo: "C",
@@ -145,7 +158,9 @@ describe("criarFinanceiroLancamentoService", () => {
 		});
 
 		expect(resultado.success).toBe(true);
-		expect(inserirLancamentoCaixaModulo.inserirLancamentoCaixa).toHaveBeenCalledWith(
+		expect(
+			inserirLancamentoCaixaModulo.inserirLancamentoCaixa,
+		).toHaveBeenCalledWith(
 			expect.anything(),
 			expect.objectContaining({
 				datahora: "2026-03-12",
@@ -247,7 +262,9 @@ describe("criarFinanceiroLancamentoService", () => {
 
 		expect(resultado.success).toBe(true);
 		expect(statusGravado).toBe("P");
-		expect(inserirLancamentoCaixaModulo.inserirLancamentoCaixa).toHaveBeenCalledWith(
+		expect(
+			inserirLancamentoCaixaModulo.inserirLancamentoCaixa,
+		).toHaveBeenCalledWith(
 			expect.anything(),
 			expect.objectContaining({
 				tipo: "D",
@@ -298,9 +315,9 @@ describe("criarFinanceiroLancamentoService", () => {
 		});
 
 		expect(resultado.success).toBe(true);
-		expect(inserirLancamentoCaixaModulo.inserirLancamentoCaixa).toHaveBeenCalledTimes(
-			2,
-		);
+		expect(
+			inserirLancamentoCaixaModulo.inserirLancamentoCaixa,
+		).toHaveBeenCalledTimes(2);
 	});
 
 	it("deve recusar baixa maior que o saldo", async () => {

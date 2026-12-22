@@ -1,5 +1,25 @@
 import { api } from "@/lib/axios";
 
+export type ContextoExclusaoMovimentacao = (
+	| { operacao: "excluir"; idmovimento: string }
+	| {
+			operacao: "estornar";
+			idbaixa: string;
+			titulo: {
+				id: string;
+				documento: string | null;
+				tipo: string | null;
+				valorReabertura: string;
+			};
+			movimentacoes: {
+				id: string;
+				idcontacorrente: string;
+				conta: string;
+				valor: string | null;
+				tipo: string | null;
+			}[];
+	  }
+) & { versao: string };
 export interface ContaCorrenteLancamento {
 	id: string;
 	idcontacorrente: string;
@@ -125,8 +145,16 @@ export const contaCorrenteLancamentoService = {
 		return data;
 	},
 
-	async deletar(id: string): Promise<void> {
-		await api.delete(`/conta-corrente-lancamentos/${id}`);
+	async contextoExclusao(id: string): Promise<ContextoExclusaoMovimentacao> {
+		const { data } = await api.get<ContextoExclusaoMovimentacao>(
+			`/conta-corrente-lancamentos/${id}/contexto-exclusao`,
+		);
+		return data;
+	},
+	async deletar(id: string, versao?: string): Promise<void> {
+		await api.delete(`/conta-corrente-lancamentos/${id}`, {
+			params: { versao },
+		});
 	},
 
 	async previewImportacaoOfx(dados: {

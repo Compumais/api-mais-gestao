@@ -5,7 +5,6 @@ import type {
 } from "@/model/conta-corrente-lancamento-model.js";
 import type { HttpResponse } from "@/model/http-model.js";
 import {
-	buscarUltimoLancamentoContaCorrente,
 	criarContaCorrenteLancamento,
 	excluirContaCorrenteLancamento,
 } from "@/repositories/conta-corrente-lancamento-repositories.js";
@@ -52,33 +51,19 @@ export async function criarContaCorrenteLancamentoService(
 		return httpErro();
 	}
 
-	if (!dados.valor || Number(dados.valor) <= 0) {
+	if (
+		!dados.valor ||
+		!Number.isFinite(Number(dados.valor)) ||
+		Number(dados.valor) <= 0
+	) {
 		return httpErro();
 	}
 
-	const ultimoLancamento = await buscarUltimoLancamentoContaCorrente({
-		idcontacorrente: dados.idcontacorrente,
-	});
-
-	const saldoAnterior = ultimoLancamento?.saldoatual
-		? Number(ultimoLancamento.saldoatual)
-		: 0;
-
-	const valorLancamento = Number(dados.valor);
 	const tipoLancamento = dados.tipo || "C";
-
-	const saldoAtual =
-		tipoLancamento === "C"
-			? saldoAnterior + valorLancamento
-			: saldoAnterior - valorLancamento;
-
-	const contaCorrenteLancamento = await criarContaCorrenteLancamento({
-		idusuario: usuarioId,
-		saldoanterior: saldoAnterior.toString(),
-		saldoatual: saldoAtual.toString(),
-		...dados,
-	});
-
+	const contaCorrenteLancamento = await criarContaCorrenteLancamento(
+		{ ...dados, idusuario: usuarioId, tipo: tipoLancamento },
+		idempresa,
+	);
 	if (!contaCorrenteLancamento) {
 		return httpErro();
 	}
@@ -96,14 +81,17 @@ export async function criarContaCorrenteLancamentoService(
 		metadados: {
 			idcontacorrente: dados.idcontacorrente,
 			tipo: tipoLancamento,
-			valor: valorLancamento.toString(),
-			saldoanterior: saldoAnterior.toString(),
-			saldoatual: saldoAtual.toString(),
+			valor: dados.valor,
+			saldoanterior: contaCorrenteLancamento.saldoanterior,
+			saldoatual: contaCorrenteLancamento.saldoatual,
 		},
 	});
 
 	if (!auditoria || !auditoria.success) {
-		await excluirContaCorrenteLancamento({ id: contaCorrenteLancamento.id });
+		await excluirContaCorrenteLancamento({
+			id: contaCorrenteLancamento.id,
+			idempresa,
+		});
 		return httpErroInterno();
 	}
 

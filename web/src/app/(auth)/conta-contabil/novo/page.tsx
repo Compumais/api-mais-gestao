@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { PageContainer } from "@/app/(auth)/components/page-container";
@@ -22,6 +21,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type CriarContaContabilFormData,
 	criarContaContabilSchema,
@@ -29,7 +29,7 @@ import {
 import { contaContabilService } from "@/services/conta-contabil.service";
 
 export default function NovaContaContabilPage() {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa } = useEmpresa();
 
@@ -66,7 +66,7 @@ export default function NovaContaContabilPage() {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["conta-contabil"] });
 			toast.success("Conta contábil criada com sucesso!");
-			router.push("/conta-contabil");
+			fecharAposSalvar("/conta-contabil");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao criar conta contábil");
@@ -248,7 +248,7 @@ export default function NovaContaContabilPage() {
 							<Button
 								type="button"
 								variant="outline"
-								onClick={() => router.back()}
+								onClick={() => fecharAposCancelar()}
 							>
 								Cancelar
 							</Button>

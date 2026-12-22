@@ -15,6 +15,7 @@ import {
 	IconScale,
 	IconSettings,
 	IconShoppingCart,
+	IconTool,
 	IconToolsKitchen2,
 	IconUsers,
 } from "@tabler/icons-react";
@@ -34,11 +35,17 @@ export type NavSubItem = {
 	acesso?: AcessoNavegacao;
 };
 
-const PERFIS_GESTAO = ["proprietario", "admin", "financeiro"] as const;
+const PERFIS_GESTAO = [
+	"proprietario",
+	"admin",
+	"financeiro",
+	"contabilidade",
+] as const;
 const PERFIS_OPERACAO = [
 	"proprietario",
 	"admin",
 	"financeiro",
+	"contabilidade",
 	"usuario",
 ] as const;
 const PERFIS_ADMIN = ["proprietario", "admin"] as const;
@@ -817,6 +824,22 @@ export const DATA = {
 			acesso: {
 				perfis: [...PERFIS_ADMIN],
 			},
+		},
+		{
+			title: "Scripts de Manutenção",
+			icon: IconTool,
+			acesso: {
+				perfis: [...PERFIS_ADMIN],
+			},
+			items: [
+				{
+					title: "Recalcular saldo",
+					url: "/scripts-manutencao/recalcular-saldo",
+					acesso: {
+						perfis: [...PERFIS_ADMIN],
+					},
+				},
+			],
 		},
 		{
 			title: "Editor SQL",

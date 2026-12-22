@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageContainer } from "@/app/(auth)/components/page-container";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import { obterGradeEstatica } from "@/lib/obter-grade-listagem";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -116,6 +118,35 @@ export default function FaturamentoContratosPage() {
 				</div>
 
 				<div className="rounded-lg border bg-card">
+					<div className="flex justify-end border-b px-4 py-2">
+						<BotaoExportarGrade
+							nomeArquivo="faturamento-contratos"
+							desabilitado={isLoading}
+							obterGrade={() =>
+								obterGradeEstatica(
+									[
+										"Contrato",
+										"Fluxo",
+										"Valor",
+										"Vencimento",
+										"Pendências",
+									],
+									itens.map((item) => [
+										item.contrato.descricao,
+										item.fluxoFaturamento,
+										Number(item.valor).toLocaleString("pt-BR", {
+											style: "currency",
+											currency: "BRL",
+										}),
+										item.vencimento || "-",
+										item.elegivel
+											? "OK"
+											: item.pendencias.join(", ") || "Bloqueado",
+									]),
+								)
+							}
+						/>
+					</div>
 					<Table>
 						<TableHeader>
 							<TableRow>

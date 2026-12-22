@@ -1,7 +1,16 @@
 import { api } from "@/lib/axios";
 import type { ResultadoEmissaoNfe } from "@/services/nfe-emissao.service";
 
-export interface PedidoDav {
+export interface EnderecoEntregaDav {
+	cepentrega?: string | null;
+	enderecoentrega?: string | null;
+	numeroenderecoentrega?: string | null;
+	complementoentrega?: string | null;
+	bairroentrega?: string | null;
+	idcidadeentrega?: string | null;
+	idestadoentrega?: string | null;
+}
+export interface PedidoDav extends EnderecoEntregaDav {
 	id: string;
 	idempresa: string;
 	codigo: number | null;
@@ -73,7 +82,7 @@ export interface ListarPedidosParams {
 	origem?: string;
 }
 
-export interface CriarPedidoData {
+export interface CriarPedidoData extends EnderecoEntregaDav {
 	idempresa: string;
 	codigo?: number;
 	idcliente?: string;

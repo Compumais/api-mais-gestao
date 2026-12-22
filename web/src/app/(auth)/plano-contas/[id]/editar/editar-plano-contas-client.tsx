@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -22,6 +21,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useTituloAba } from "@/hooks/use-titulo-aba";
 import {
 	type AtualizarPlanoContasFormData,
@@ -34,7 +34,7 @@ type EditarPlanoContasClientProps = {
 };
 
 export function EditarPlanoContasClient({ id }: EditarPlanoContasClientProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 
 	const { data, isLoading } = useQuery({
@@ -107,7 +107,7 @@ export function EditarPlanoContasClient({ id }: EditarPlanoContasClientProps) {
 		onSuccess: async () => {
 			await queryClient.invalidateQueries({ queryKey: ["plano-contas"] });
 			toast.success("Plano de contas atualizado com sucesso!");
-			router.push("/plano-contas");
+			fecharAposSalvar("/plano-contas");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao atualizar plano de contas");
@@ -130,7 +130,7 @@ export function EditarPlanoContasClient({ id }: EditarPlanoContasClientProps) {
 		return (
 			<div className="flex flex-col items-center justify-center gap-4 py-8">
 				<p className="text-muted-foreground">Plano de contas não encontrado.</p>
-				<Button type="button" variant="outline" onClick={() => router.back()}>
+				<Button type="button" variant="outline" onClick={() => fecharAposCancelar()}>
 					Voltar
 				</Button>
 			</div>
@@ -287,7 +287,7 @@ export function EditarPlanoContasClient({ id }: EditarPlanoContasClientProps) {
 					<Button
 						type="button"
 						variant="outline"
-						onClick={() => router.push("/plano-contas")}
+						onClick={() => fecharAposCancelar("/plano-contas")}
 					>
 						Cancelar
 					</Button>

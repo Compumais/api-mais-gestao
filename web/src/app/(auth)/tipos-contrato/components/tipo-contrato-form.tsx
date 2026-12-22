@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -17,6 +16,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useProximoCodigo } from "@/hooks/use-proximo-codigo";
 import {
 	type TipoContratoFormData,
@@ -41,7 +41,7 @@ function codigoEstaVazio(valor: unknown): boolean {
 }
 
 export function TipoContratoForm(props: TipoContratoFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 
@@ -109,7 +109,7 @@ export function TipoContratoForm(props: TipoContratoFormProps) {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["tipos-contrato"] });
 			toast.success("Tipo de contrato cadastrado com sucesso!");
-			router.push(ROTA_LISTAGEM);
+			fecharAposSalvar(ROTA_LISTAGEM);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao cadastrar tipo de contrato");
@@ -128,7 +128,7 @@ export function TipoContratoForm(props: TipoContratoFormProps) {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["tipos-contrato"] });
 			toast.success("Tipo de contrato atualizado com sucesso!");
-			router.push(ROTA_LISTAGEM);
+			fecharAposSalvar(ROTA_LISTAGEM);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao atualizar tipo de contrato");
@@ -261,7 +261,7 @@ export function TipoContratoForm(props: TipoContratoFormProps) {
 				</div>
 
 				<div className="flex justify-end gap-2 mt-6">
-					<Button type="button" variant="outline" onClick={() => router.back()}>
+					<Button type="button" variant="outline" onClick={() => fecharAposCancelar()}>
 						Cancelar
 					</Button>
 					<Button type="submit" disabled={isPendingCriar || isPendingAtualizar}>

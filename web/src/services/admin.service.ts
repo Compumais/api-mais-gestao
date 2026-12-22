@@ -64,6 +64,27 @@ export interface AdminEntitlement {
 	features: string[];
 }
 
+export interface AdminContaCorrente {
+	id: string;
+	descricao: string | null;
+	agencia: string | null;
+	numeroconta: string | null;
+	codigo: number | null;
+	linhas: number;
+	saldoatual: string | null;
+}
+
+export interface RecalculoSaldoContaCorrente {
+	idcontacorrente: string;
+	descricao: string | null;
+	idempresa: string;
+	linhas: number;
+	linhasIgnoradas: number;
+	linhasAlteradas: number;
+	saldoInicial: string;
+	saldoFinal: string | null;
+}
+
 export interface AdminEmpresa {
 	id: string;
 	nome: string;
@@ -283,6 +304,30 @@ export const adminService = {
 		return data;
 	},
 
+	async listarEmpresasUsuario(id: string) {
+		const { data } = await api.get<{
+			empresas: Array<{
+				id: string;
+				nome: string;
+				cnpj: string;
+				ativo: boolean;
+			}>;
+		}>(`/admin/usuarios/${id}/empresas`);
+		return data;
+	},
+
+	async definirEmpresasUsuario(id: string, empresasIds: string[]) {
+		const { data } = await api.put<{
+			empresas: Array<{
+				id: string;
+				nome: string;
+				cnpj: string;
+				ativo: boolean;
+			}>;
+		}>(`/admin/usuarios/${id}/empresas`, { empresasIds });
+		return data;
+	},
+
 	async listarEmpresas() {
 		const { data } = await api.get<{ empresas: AdminEmpresa[] }>(
 			"/admin/empresas",
@@ -300,6 +345,20 @@ export const adminService = {
 	async ativarEmpresa(id: string) {
 		const { data } = await api.patch<AdminEmpresa>(
 			`/admin/empresas/${id}/ativar`,
+		);
+		return data;
+	},
+
+	async listarContasCorrentes(idempresa: string) {
+		const { data } = await api.get<{
+			contas: AdminContaCorrente[];
+		}>(`/admin/empresas/${idempresa}/contas-correntes`);
+		return data;
+	},
+
+	async recalcularSaldoContaCorrente(idcontacorrente: string) {
+		const { data } = await api.post<RecalculoSaldoContaCorrente>(
+			`/admin/contas-correntes/${idcontacorrente}/recalcular-saldo`,
 		);
 		return data;
 	},

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
 	COLUNAS_BLOCO_MODELO_IMPRESSAO,
+	campoPersonalizadoOsSchema,
 	colunaBlocoModeloImpressaoSchema,
 } from "@/schemas/modelo-impressao-os.schema";
 
@@ -9,6 +10,8 @@ export const TIPOS_BLOCO_MODELO_IMPRESSAO_PEDIDO = [
 	"titulo",
 	"textoLivre",
 	"dadosPedido",
+	"entrega",
+	"personalizado",
 	"cliente",
 	"observacao",
 	"itens",
@@ -31,6 +34,9 @@ export const blocoModeloImpressaoPedidoSchema = z.object({
 		.object({
 			titulo: z.string().max(200).optional(),
 			texto: z.string().max(5000).optional(),
+			mostrarUnidade: z.boolean().optional(),
+			tituloSecao: z.string().max(200).optional(),
+			camposPersonalizados: z.array(campoPersonalizadoOsSchema).optional(),
 			campos: z.array(z.string()).optional(),
 		})
 		.optional(),

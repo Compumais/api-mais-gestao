@@ -19,8 +19,9 @@ import {
 } from "@tanstack/react-table";
 import { Metadata } from "next";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +41,11 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import { type Banco, bancosService } from "@/services/bancos.service";
 import { isBancoPadrao } from "@/util/bancos-padrao";
 import { PageContainer } from "../components/page-container";
@@ -206,6 +212,25 @@ export default function BancosPage() {
 		pageCount: data?.paginacao.totalPages ?? 0,
 	});
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!empresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const resposta = await bancosService.listar({
+				idempresa: empresa.id,
+				page,
+				limit,
+				nome: filtroNome || undefined,
+				codigo: filtroCodigo || undefined,
+			});
+			return {
+				registros: resposta.data,
+				totalPages: resposta.paginacao.totalPages,
+			};
+		});
+	}, [empresa, filtroNome, filtroCodigo]);
+
 	const handleFiltroChange = (value: string) => {
 		setFiltroNome(value);
 		setPagination({ ...pagination, pageIndex: 0 });
@@ -221,10 +246,21 @@ export default function BancosPage() {
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
 				<div className="flex items-center justify-between px-4">
 					<h1 className="text-2xl font-bold">Bancos</h1>
-					<Button onClick={() => router.push("/bancos/novo")} className="gap-2">
-						<IconPlus className="size-4" />
-						Cadastrar Novo Banco
-					</Button>
+					<div className="flex flex-wrap items-center gap-2">
+						<BotaoExportarGrade
+							nomeArquivo="bancos"
+							desabilitado={!empresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
+						<Button onClick={() => router.push("/bancos/novo")} className="gap-2">
+							<IconPlus className="size-4" />
+							Cadastrar Novo Banco
+						</Button>
+					</div>
 				</div>
 				<div className="rounded-lg border bg-card mx-4">
 					{!empresa ? (

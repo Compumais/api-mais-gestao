@@ -5,8 +5,16 @@ export const PERFIS_USUARIO = [
 	"admin",
 	"proprietario",
 	"financeiro",
+	"contabilidade",
 	"garcom",
 	"super",
+] as const;
+
+/** Escrita do plano de contas gerencial: dono, financeiro e contabilidade externa. */
+export const PERFIS_ESCRITA_PLANO_CONTAS = [
+	"proprietario",
+	"financeiro",
+	"contabilidade",
 ] as const;
 
 export type PerfilUsuario = (typeof PERFIS_USUARIO)[number];
@@ -52,4 +60,8 @@ export function resolverPerfilNaCriacao(
 
 export function toPerfilArray(perfil: string | string[]): string[] {
 	return normalizarPerfilArray(perfil);
+}
+
+export function perfilEhContabilidade(perfil: unknown): boolean {
+	return normalizarPerfilArray(perfil).includes("contabilidade");
 }

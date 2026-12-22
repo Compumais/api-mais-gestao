@@ -1,4 +1,4 @@
-import { and, count, eq, inArray } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 import type { NovaContaCorrente } from "@/model/conta-corrente-model.js";
 import * as schema from "../../drizzle/schema.js";
@@ -81,6 +81,72 @@ export async function listarContaCorrentePorEmpresa({
 		contasCorrentes,
 		total: totalCount[0]?.value ?? 0,
 	};
+}
+
+export type ContaCorrenteAdminResumo = {
+	id: string;
+	descricao: string | null;
+	agencia: string | null;
+	numeroconta: string | null;
+	codigo: number | null;
+	linhas: number;
+	saldoatual: string | null;
+};
+
+export async function listarContasCorrenteAdmin(
+	idempresa: string,
+): Promise<ContaCorrenteAdminResumo[]> {
+	const contas = await db
+		.select({
+			id: schema.contacorrente.id,
+			descricao: schema.contacorrente.descricao,
+			agencia: schema.contacorrente.agencia,
+			numeroconta: schema.contacorrente.numeroconta,
+			codigo: schema.contacorrente.codigo,
+		})
+		.from(schema.contacorrente)
+		.where(eq(schema.contacorrente.idempresa, idempresa))
+		.orderBy(ordenacaoCodigoNumericoAsc(schema.contacorrente.codigo));
+
+	if (contas.length === 0) return [];
+
+	const ids = contas.map((conta) => conta.id);
+	const [totais, ultimos] = await Promise.all([
+		db
+			.select({
+				idcontacorrente: schema.contacorrentelancamento.idcontacorrente,
+				linhas: count(),
+			})
+			.from(schema.contacorrentelancamento)
+			.where(inArray(schema.contacorrentelancamento.idcontacorrente, ids))
+			.groupBy(schema.contacorrentelancamento.idcontacorrente),
+		db
+			.selectDistinctOn([schema.contacorrentelancamento.idcontacorrente], {
+				idcontacorrente: schema.contacorrentelancamento.idcontacorrente,
+				saldoatual: schema.contacorrentelancamento.saldoatual,
+			})
+			.from(schema.contacorrentelancamento)
+			.where(inArray(schema.contacorrentelancamento.idcontacorrente, ids))
+			.orderBy(
+				schema.contacorrentelancamento.idcontacorrente,
+				sql`${schema.contacorrentelancamento.datahora} desc nulls first`,
+				sql`${schema.contacorrentelancamento.currenttimemillis} desc nulls last`,
+				desc(schema.contacorrentelancamento.id),
+			),
+	]);
+
+	const linhasPorConta = new Map(
+		totais.map((item) => [item.idcontacorrente, Number(item.linhas)]),
+	);
+	const saldoPorConta = new Map(
+		ultimos.map((item) => [item.idcontacorrente, item.saldoatual]),
+	);
+
+	return contas.map((conta) => ({
+		...conta,
+		linhas: linhasPorConta.get(conta.id) ?? 0,
+		saldoatual: saldoPorConta.get(conta.id) ?? null,
+	}));
 }
 
 export type AtualizaContaCorrenteParametros = {

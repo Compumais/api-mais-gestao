@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -24,6 +23,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useProximoCodigo } from "@/hooks/use-proximo-codigo";
 import {
 	type CondicaoPagamentoFormData,
@@ -42,7 +42,7 @@ type MeioPagamentoFormProps = {
 };
 
 export function MeioPagamentoForm(props: MeioPagamentoFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 
@@ -98,7 +98,7 @@ export function MeioPagamentoForm(props: MeioPagamentoFormProps) {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["meios-pagamento"] });
 			toast.success("Meio de pagamento cadastrado com sucesso!");
-			router.push(ROTA_LISTAGEM);
+			fecharAposSalvar(ROTA_LISTAGEM);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao cadastrar meio de pagamento");
@@ -120,7 +120,7 @@ export function MeioPagamentoForm(props: MeioPagamentoFormProps) {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["meios-pagamento"] });
 			toast.success("Meio de pagamento atualizado com sucesso!");
-			router.push(ROTA_LISTAGEM);
+			fecharAposSalvar(ROTA_LISTAGEM);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao atualizar meio de pagamento");
@@ -264,7 +264,7 @@ export function MeioPagamentoForm(props: MeioPagamentoFormProps) {
 				</div>
 
 				<div className="flex justify-end gap-2 mt-6">
-					<Button type="button" variant="outline" onClick={() => router.back()}>
+					<Button type="button" variant="outline" onClick={() => fecharAposCancelar()}>
 						Cancelar
 					</Button>
 					<Button type="submit" disabled={isPendingCriar || isPendingAtualizar}>

@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useId } from "react";
 import { Controller, type Resolver, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -32,6 +31,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useProximoCodigo } from "@/hooks/use-proximo-codigo";
 import { useRascunhoAbaForm } from "@/hooks/use-rascunho-aba-form";
 import { buildServicoPayload } from "@/schemas/servicos.mapper";
@@ -58,7 +58,7 @@ type ServicoFormProps = {
 export function ServicoForm(props: ServicoFormProps) {
 	const formId = useId();
 	const fid = (nome: string) => `${formId}-${nome}`;
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 	const modo = props.modo ?? "criar";
@@ -134,7 +134,7 @@ export function ServicoForm(props: ServicoFormProps) {
 			queryClient.invalidateQueries({ queryKey: ["servicos"] });
 			limparRascunho();
 			toast.success("Serviço cadastrado com sucesso!");
-			router.push("/servicos");
+			fecharAposSalvar("/servicos");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao cadastrar serviço");
@@ -169,7 +169,7 @@ export function ServicoForm(props: ServicoFormProps) {
 				}
 				limparRascunho();
 				toast.success("Serviço atualizado com sucesso!");
-				router.push("/servicos");
+				fecharAposSalvar("/servicos");
 			},
 			onError: (error: Error) => {
 				toast.error(error.message || "Erro ao atualizar serviço");
@@ -777,7 +777,7 @@ export function ServicoForm(props: ServicoFormProps) {
 				<Button
 					type="button"
 					variant="outline"
-					onClick={() => router.push("/servicos")}
+					onClick={() => fecharAposCancelar("/servicos")}
 				>
 					Cancelar
 				</Button>

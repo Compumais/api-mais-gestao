@@ -1,8 +1,10 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { LayoutGrid, List } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -27,15 +29,23 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+	coletarTodasAsPaginas,
+	montarGrade,
+} from "@/lib/exportar-grade";
 import { formatarPerfilLabel } from "@/lib/perfis";
 import { type AdminUsuario, adminService } from "@/services/admin.service";
 import { DialogEntitlementProprietario } from "../components/dialog-entitlement-proprietario";
+import { SeletorEmpresasContabilidade } from "../components/seletor-empresas-contabilidade";
+import { DialogNovoUsuarioContabilidade } from "./dialog-novo-usuario-contabilidade";
 
 const PERFIS = [
 	"usuario",
 	"admin",
 	"proprietario",
 	"financeiro",
+	"contabilidade",
 	"garcom",
 	"super",
 ];
@@ -47,14 +57,69 @@ function ehProprietario(usuario: AdminUsuario) {
 export default function SuperUsuariosPage() {
 	const queryClient = useQueryClient();
 	const [selecionado, setSelecionado] = useState<AdminUsuario | null>(null);
+	const [perfilLocal, setPerfilLocal] = useState("usuario");
+	const [empresasIds, setEmpresasIds] = useState<string[]>([]);
 	const [usuarioEntitlement, setUsuarioEntitlement] =
 		useState<AdminUsuario | null>(null);
 	const [novaSenha, setNovaSenha] = useState("");
+	const [cadastrandoContabilidade, setCadastrandoContabilidade] =
+		useState(false);
 
-	const { data, isLoading } = useQuery({
-		queryKey: ["admin-usuarios"],
-		queryFn: () => adminService.listarUsuarios({ limit: 100 }),
+	const { data: empresasPlataforma } = useQuery({
+		queryKey: ["admin-empresas"],
+		queryFn: () => adminService.listarEmpresas(),
+		enabled: !!selecionado && perfilLocal === "contabilidade",
 	});
+
+	const { data: empresasVinculadas } = useQuery({
+		queryKey: ["admin-usuario-empresas", selecionado?.id],
+		queryFn: () => adminService.listarEmpresasUsuario(selecionado?.id ?? ""),
+		enabled: !!selecionado && perfilLocal === "contabilidade",
+		refetchOnWindowFocus: false,
+	});
+
+	const idsEmpresasServidor = empresasVinculadas
+		? empresasVinculadas.empresas.map((empresa) => empresa.id).join(",")
+		: null;
+
+	useEffect(() => {
+		if (!selecionado?.id || idsEmpresasServidor === null) return;
+		setEmpresasIds(idsEmpresasServidor ? idsEmpresasServidor.split(",") : []);
+	}, [selecionado?.id, idsEmpresasServidor]);
+
+	const [modo, setModo] = useState("tabela");
+	const [nome, setNome] = useState("");
+	const [email, setEmail] = useState("");
+	const [status, setStatus] = useState("ativos");
+	const [page, setPage] = useState(1);
+	const [limit, setLimit] = useState(20);
+	const [busca, setBusca] = useState({ nome: "", email: "" });
+	useEffect(() => {
+		if (localStorage.getItem("super-usuarios-modo") === "cards")
+			setModo("cards");
+	}, []);
+	useEffect(() => {
+		if (nome.trim() === busca.nome && email.trim() === busca.email) return;
+		const timer = setTimeout(() => {
+			setBusca({ nome: nome.trim(), email: email.trim() });
+			setPage(1);
+		}, 300);
+		return () => clearTimeout(timer);
+	}, [nome, email, busca]);
+	const filtros = {
+		...busca,
+		ativo: status === "todos" ? undefined : status === "ativos",
+		page,
+		limit,
+	};
+	const { data, isLoading, isError, refetch } = useQuery({
+		queryKey: ["admin-usuarios", filtros],
+		queryFn: () => adminService.listarUsuarios(filtros),
+	});
+	const paginas = Math.max(1, Math.ceil((data?.total ?? 0) / limit));
+	useEffect(() => {
+		if (data && page > paginas) setPage(paginas);
+	}, [data, page, paginas]);
 
 	const atualizarMutation = useMutation({
 		mutationFn: ({
@@ -93,6 +158,20 @@ export default function SuperUsuariosPage() {
 		},
 	});
 
+	const empresasMutation = useMutation({
+		mutationFn: ({ id, ids }: { id: string; ids: string[] }) =>
+			adminService.definirEmpresasUsuario(id, ids),
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: ["admin-usuario-empresas", selecionado?.id],
+			});
+			toast.success("Empresas do usuário atualizadas");
+		},
+		onError: (error: Error) => {
+			toast.error(error.message || "Erro ao salvar empresas");
+		},
+	});
+
 	const ativarMutation = useMutation({
 		mutationFn: (id: string) => adminService.ativarUsuario(id),
 		onSuccess: () => {
@@ -101,17 +180,200 @@ export default function SuperUsuariosPage() {
 		},
 	});
 
+	const gradeUsuarios = useCallback(
+		(lista: AdminUsuario[]) =>
+			montarGrade(
+				["Nome", "E-mail", "Perfil", "Status"],
+				lista.map((usuario) => [
+					usuario.nome ?? "",
+					usuario.email ?? "",
+					formatarPerfilLabel(usuario.perfil?.[0]),
+					usuario.ativo === false ? "Inativo" : "Ativo",
+				]),
+			),
+		[],
+	);
+
+	const buscarFiltrados = useCallback(async () => {
+		return coletarTodasAsPaginas(async (pageBusca, limitBusca) => {
+			const resposta = await adminService.listarUsuarios({
+				nome: busca.nome,
+				email: busca.email,
+				ativo: status === "todos" ? undefined : status === "ativos",
+				page: pageBusca,
+				limit: limitBusca,
+			});
+			return {
+				registros: resposta.usuarios,
+				totalPages: Math.max(
+					1,
+					Math.ceil(resposta.total / limitBusca),
+				),
+			};
+		});
+	}, [busca, status]);
+
+	function acoes(usuario: AdminUsuario) {
+		return (
+			<div className="flex flex-wrap justify-end gap-2">
+				<Button
+					size="sm"
+					variant="outline"
+					onClick={() => {
+						setSelecionado(usuario);
+						setPerfilLocal(usuario.perfil?.[0] ?? "usuario");
+						setEmpresasIds([]);
+						setNovaSenha("");
+					}}
+				>
+					Editar
+				</Button>
+				{ehProprietario(usuario) && (
+					<Button
+						size="sm"
+						variant="outline"
+						onClick={() => setUsuarioEntitlement(usuario)}
+					>
+						Plano e módulos
+					</Button>
+				)}
+				{usuario.ativo === false ? (
+					<Button size="sm" onClick={() => ativarMutation.mutate(usuario.id)}>
+						Ativar
+					</Button>
+				) : (
+					<Button
+						size="sm"
+						variant="destructive"
+						onClick={() => inativarMutation.mutate(usuario.id)}
+					>
+						Inativar
+					</Button>
+				)}
+			</div>
+		);
+	}
 	return (
 		<div className="space-y-6">
-			<div>
-				<h1 className="text-2xl font-bold">Usuários da Plataforma</h1>
-				<p className="text-muted-foreground">
-					Gerencie usuários sem exclusão — apenas inativação
-				</p>
+			<div className="flex flex-wrap items-start justify-between gap-3">
+				<div>
+					<h1 className="text-2xl font-bold">Usuários da Plataforma</h1>
+					<p className="text-muted-foreground">
+						Gerencie usuários sem exclusão — apenas inativação. No perfil
+						Contabilidade, escolha as empresas que o usuário pode acessar.
+					</p>
+				</div>
+				<div className="flex flex-wrap items-center gap-2">
+					<BotaoExportarGrade
+						nomeArquivo="usuarios-plataforma"
+						obterGrade={async (escopo) =>
+							escopo === "visualizada"
+								? gradeUsuarios(data?.usuarios ?? [])
+								: gradeUsuarios(await buscarFiltrados())
+						}
+					/>
+					<Button onClick={() => setCadastrandoContabilidade(true)}>
+						Cadastrar contabilidade
+					</Button>
+				</div>
 			</div>
 
-			{isLoading ? (
+			<div className="flex flex-wrap gap-3 items-center">
+				<Input
+					aria-label="Nome"
+					placeholder="Buscar por nome"
+					className="flex-1 min-w-44"
+					value={nome}
+					onChange={(e) => setNome(e.target.value)}
+				/>
+				<Input
+					aria-label="E-mail"
+					placeholder="Buscar por e-mail"
+					className="flex-1 min-w-44"
+					value={email}
+					onChange={(e) => setEmail(e.target.value)}
+				/>
+				<Select
+					value={status}
+					onValueChange={(v) => {
+						setStatus(v);
+						setPage(1);
+					}}
+				>
+					<SelectTrigger aria-label="Status">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="ativos">Ativos</SelectItem>
+						<SelectItem value="inativos">Inativos</SelectItem>
+						<SelectItem value="todos">Todos</SelectItem>
+					</SelectContent>
+				</Select>
+				<Button
+					variant="outline"
+					onClick={() => {
+						setNome("");
+						setEmail("");
+						setBusca({ nome: "", email: "" });
+						setStatus("ativos");
+						setPage(1);
+					}}
+				>
+					Limpar filtros
+				</Button>
+				<ToggleGroup
+					type="single"
+					variant="outline"
+					value={modo}
+					onValueChange={(v) => {
+						if (v) {
+							setModo(v);
+							localStorage.setItem("super-usuarios-modo", v);
+						}
+					}}
+				>
+					<ToggleGroupItem value="tabela" aria-label="Tabela">
+						<List />
+					</ToggleGroupItem>
+					<ToggleGroupItem value="cards" aria-label="Cards">
+						<LayoutGrid />
+					</ToggleGroupItem>
+				</ToggleGroup>
+			</div>
+			{isError ? (
+				<div role="alert">
+					Falha ao carregar usuários.{" "}
+					<Button variant="outline" onClick={() => refetch()}>
+						Tentar novamente
+					</Button>
+				</div>
+			) : isLoading ? (
 				<p>Carregando...</p>
+			) : !data?.usuarios.length ? (
+				<p>Nenhum usuário encontrado.</p>
+			) : modo === "cards" ? (
+				<div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+					{data.usuarios.map((usuario) => (
+						<article
+							key={usuario.id}
+							className="rounded-xl border p-4 flex flex-col gap-3 min-w-0"
+						>
+							<div className="flex justify-between gap-2">
+								<h2 className="font-semibold break-all">{usuario.nome}</h2>
+								<span className="text-sm">
+									{usuario.ativo === false ? "Inativo" : "Ativo"}
+								</span>
+							</div>
+							<p className="break-all text-sm text-muted-foreground">
+								{usuario.email}
+							</p>
+							<p className="text-sm flex-1">
+								{formatarPerfilLabel(usuario.perfil?.[0])}
+							</p>
+							{acoes(usuario)}
+						</article>
+					))}
+				</div>
 			) : (
 				<Table>
 					<TableHeader>
@@ -134,48 +396,62 @@ export default function SuperUsuariosPage() {
 								<TableCell>
 									{usuario.ativo === false ? "Inativo" : "Ativo"}
 								</TableCell>
-								<TableCell className="text-right space-x-2">
-									<Button
-										size="sm"
-										variant="outline"
-										onClick={() => setSelecionado(usuario)}
-									>
-										Editar
-									</Button>
-									{ehProprietario(usuario) && (
-										<Button
-											size="sm"
-											variant="outline"
-											onClick={() => setUsuarioEntitlement(usuario)}
-										>
-											Plano e módulos
-										</Button>
-									)}
-									{usuario.ativo === false ? (
-										<Button
-											size="sm"
-											onClick={() => ativarMutation.mutate(usuario.id)}
-										>
-											Ativar
-										</Button>
-									) : (
-										<Button
-											size="sm"
-											variant="destructive"
-											onClick={() => inativarMutation.mutate(usuario.id)}
-										>
-											Inativar
-										</Button>
-									)}
-								</TableCell>
+								<TableCell>{acoes(usuario)}</TableCell>
 							</TableRow>
 						))}
 					</TableBody>
 				</Table>
 			)}
 
-			<Dialog open={!!selecionado} onOpenChange={() => setSelecionado(null)}>
-				<DialogContent>
+			{data && (
+				<div className="flex flex-wrap items-center justify-end gap-3 text-sm">
+					<span className="mr-auto">Total de usuários: {data.total}</span>
+					<Select
+						value={String(limit)}
+						onValueChange={(v) => {
+							setLimit(Number(v));
+							setPage(1);
+						}}
+					>
+						<SelectTrigger aria-label="Usuários por página">
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							{[10, 20, 50, 100].map((n) => (
+								<SelectItem key={n} value={String(n)}>
+									{n} por página
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+					<Button
+						variant="outline"
+						disabled={page <= 1}
+						onClick={() => setPage(page - 1)}
+					>
+						Anterior
+					</Button>
+					Página {page} de {paginas}
+					<Button
+						variant="outline"
+						disabled={page >= paginas}
+						onClick={() => setPage(page + 1)}
+					>
+						Próxima
+					</Button>
+				</div>
+			)}
+			<Dialog
+				open={!!selecionado}
+				onOpenChange={(aberto) => {
+					if (!aberto) setSelecionado(null);
+				}}
+			>
+				<DialogContent
+					className={
+						perfilLocal === "contabilidade" ? "sm:max-w-lg" : undefined
+					}
+				>
 					<DialogHeader>
 						<DialogTitle>Editar usuário</DialogTitle>
 					</DialogHeader>
@@ -210,13 +486,14 @@ export default function SuperUsuariosPage() {
 							<div className="space-y-2">
 								<Label>Perfil</Label>
 								<Select
-									defaultValue={selecionado.perfil?.[0] ?? "usuario"}
-									onValueChange={(perfil) =>
+									value={perfilLocal}
+									onValueChange={(perfil) => {
+										setPerfilLocal(perfil);
 										atualizarMutation.mutate({
 											id: selecionado.id,
 											dados: { perfil },
-										})
-									}
+										});
+									}}
 								>
 									<SelectTrigger>
 										<SelectValue />
@@ -230,6 +507,28 @@ export default function SuperUsuariosPage() {
 									</SelectContent>
 								</Select>
 							</div>
+							{perfilLocal === "contabilidade" && (
+								<div className="space-y-3">
+									<SeletorEmpresasContabilidade
+										empresas={empresasPlataforma?.empresas ?? []}
+										selecionadas={empresasIds}
+										onChange={setEmpresasIds}
+									/>
+									<Button
+										onClick={() =>
+											empresasMutation.mutate({
+												id: selecionado.id,
+												ids: empresasIds,
+											})
+										}
+										disabled={
+											empresasMutation.isPending || atualizarMutation.isPending
+										}
+									>
+										Salvar empresas
+									</Button>
+								</div>
+							)}
 							<div className="space-y-2">
 								<Label>Nova senha</Label>
 								<Input
@@ -253,6 +552,11 @@ export default function SuperUsuariosPage() {
 					)}
 				</DialogContent>
 			</Dialog>
+
+			<DialogNovoUsuarioContabilidade
+				open={cadastrandoContabilidade}
+				onOpenChange={setCadastrandoContabilidade}
+			/>
 
 			<DialogEntitlementProprietario
 				userId={usuarioEntitlement?.id ?? null}

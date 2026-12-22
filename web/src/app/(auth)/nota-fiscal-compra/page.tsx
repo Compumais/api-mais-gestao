@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { useCallback, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
 import { TableSkeleton } from "@/components/table-skeleton";
 import {
@@ -52,6 +53,11 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	TABELA_NOTA_FISCAL_COMPRA,
 	useColunasTabelaPersistidas,
@@ -270,6 +276,40 @@ export default function NotaFiscalCompraPage() {
 		],
 	);
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!empresa) return [];
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const res = await notaFiscalService.listar({
+				idempresa: empresa.id,
+				tipoorigem: 0,
+				page,
+				limit,
+				...(qAplicado ? { q: qAplicado } : {}),
+				...(filtrosColuna.numero ? { numero: filtrosColuna.numero } : {}),
+				...(filtrosColuna.serie ? { serie: filtrosColuna.serie } : {}),
+				...(filtrosColuna.razaosocial
+					? { razaosocial: filtrosColuna.razaosocial }
+					: {}),
+				...(filtrosColuna.emissao
+					? {
+							dataInicio: filtrosColuna.emissao,
+							dataFim: filtrosColuna.emissao,
+						}
+					: {}),
+				...(filtrosColuna.entradasaida
+					? { entradasaida: filtrosColuna.entradasaida }
+					: {}),
+				...(filtrosColuna.chavenfe ? { chavenfe: filtrosColuna.chavenfe } : {}),
+				...(filtrosColuna.status
+					? { status: Number(filtrosColuna.status) }
+					: {}),
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+			});
+			return { registros: res.data, totalPages: res.paginacao.totalPages };
+		});
+	}, [empresa, qAplicado, filtrosColuna, ordenarPor, ordem]);
+
 	const table = useReactTable({
 		data: data?.data || [],
 		columns,
@@ -295,6 +335,15 @@ export default function NotaFiscalCompraPage() {
 						<Button asChild variant="outline" disabled={!empresa}>
 							<Link href="/nota-fiscal-compra/importar">Importar XML</Link>
 						</Button>
+						<BotaoExportarGrade
+							nomeArquivo="nota-fiscal-compra"
+							desabilitado={!empresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
 						<Button asChild disabled={!empresa}>
 							<Link href="/nota-fiscal-compra/nova">
 								<IconPlus className="size-4" />

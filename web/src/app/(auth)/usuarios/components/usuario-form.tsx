@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import type { Resolver } from "react-hook-form";
 import { useForm } from "react-hook-form";
@@ -25,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useTituloAba } from "@/hooks/use-titulo-aba";
 import {
 	type AtualizarUsuarioFormData,
@@ -52,7 +52,7 @@ type UsuarioFormValues = {
 };
 
 export function UsuarioForm(props: UsuarioFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 	const { user } = useAuth();
@@ -128,7 +128,7 @@ export function UsuarioForm(props: UsuarioFormProps) {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["usuarios"] });
 			toast.success("Usuário criado com sucesso!");
-			router.push("/usuarios");
+			fecharAposSalvar("/usuarios");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao criar usuário");
@@ -146,7 +146,7 @@ export function UsuarioForm(props: UsuarioFormProps) {
 			queryClient.invalidateQueries({ queryKey: ["usuarios"] });
 			queryClient.invalidateQueries({ queryKey: ["usuario", props.usuarioId] });
 			toast.success("Usuário atualizado com sucesso!");
-			router.push("/usuarios");
+			fecharAposSalvar("/usuarios");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao atualizar usuário");
@@ -370,7 +370,7 @@ export function UsuarioForm(props: UsuarioFormProps) {
 				<Button
 					type="button"
 					variant="outline"
-					onClick={() => router.push("/usuarios")}
+					onClick={() => fecharAposCancelar("/usuarios")}
 				>
 					Cancelar
 				</Button>

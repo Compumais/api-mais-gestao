@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Printer } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { PreviewModeloImpressaoPedido } from "@/app/(auth)/configuracoes/modelos-impressao-pedido/components/preview-modelo-impressao-pedido";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import {
 import { useModelosImpressaoPedido } from "@/hooks/use-modelo-impressao-pedido";
 import type { PedidoDav, PedidoDavItem } from "@/services/dav.service";
 import type { Empresa } from "@/services/empresas.service";
+import { localidadesService } from "@/services/localidades.service";
 import { carregarDadosClienteImpressao } from "@/util/carregar-dados-cliente-impressao";
 import {
 	imprimirHtmlModeloPedido,
@@ -46,7 +47,15 @@ export function ModalImprimirPedido({
 	pedido,
 	itens,
 }: ModalImprimirPedidoProps) {
-	const { data: modelos = [], isLoading } = useModelosImpressaoPedido(idempresa);
+	const abertoRef = useRef(false);
+	useEffect(() => {
+		abertoRef.current = open;
+		return () => {
+			abertoRef.current = false;
+		};
+	}, [open]);
+	const { data: modelos = [], isLoading } =
+		useModelosImpressaoPedido(idempresa);
 	const [modeloId, setModeloId] = useState<string>("");
 
 	const { data: cliente } = useQuery({
@@ -75,9 +84,19 @@ export function ModalImprimirPedido({
 		[modelos, modeloId],
 	);
 
+	const uf = pedido.idestadoentrega;
+	const { data: municipios, isFetching: carregandoCidade } = useQuery({
+		queryKey: ["municipios-entrega", uf],
+		queryFn: () => localidadesService.listarMunicipios(uf ?? ""),
+		enabled: !!(open && uf && pedido.idcidadeentrega),
+	});
+	const cidadeEntrega = municipios?.data.find(
+		(m) => m.idcidade === pedido.idcidadeentrega,
+	)?.nome;
 	const dadosPreview = useMemo(
 		() => ({
 			empresa,
+			cidadeEntrega,
 			pedido,
 			itens,
 			cliente: cliente ?? {
@@ -85,7 +104,7 @@ export function ModalImprimirPedido({
 				cnpjcpf: pedido.cnpjcpfcliente,
 			},
 		}),
-		[empresa, pedido, itens, cliente],
+		[empresa, pedido, itens, cliente, cidadeEntrega],
 	);
 
 	function handleImprimir() {
@@ -100,6 +119,9 @@ export function ModalImprimirPedido({
 		const ok = imprimirHtmlModeloPedido(
 			html,
 			`Pedido ${pedido.codigo ?? pedido.id}`,
+			() => {
+				if (abertoRef.current) onClose();
+			},
 		);
 		if (!ok) {
 			toast.error("Não foi possível abrir a janela de impressão", {
@@ -124,8 +146,8 @@ export function ModalImprimirPedido({
 							</p>
 						) : modelos.length === 0 ? (
 							<p className="text-sm text-muted-foreground">
-								Nenhum modelo disponível. Cadastre em Configurações → Modelos
-								de impressão.
+								Nenhum modelo disponível. Cadastre em Configurações → Modelos de
+								impressão.
 							</p>
 						) : (
 							<Select value={modeloId} onValueChange={setModeloId}>
@@ -162,7 +184,7 @@ export function ModalImprimirPedido({
 					<Button
 						type="button"
 						className="gap-2"
-						disabled={!modeloSelecionado}
+						disabled={!modeloSelecionado || carregandoCidade}
 						onClick={handleImprimir}
 					>
 						<Printer className="h-4 w-4" />

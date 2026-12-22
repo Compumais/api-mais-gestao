@@ -20,6 +20,7 @@ import { useCallback, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageContainer } from "@/app/(auth)/components/page-container";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,6 +48,11 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	TABELA_FICHAS_PRODUCAO,
 	useColunasTabelaPersistidas,
@@ -293,6 +299,35 @@ export default function FichasProducaoPage() {
 	const mostrarSkeleton = isLoading || isLoadingPreferencias;
 	const comFiltros = filtrosColunaAtivos(filtrosColuna) || !!ordenarPor;
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!localStorageEmpresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const resposta = await fichaProducaoService.listar({
+				idempresa: localStorageEmpresa.id,
+				page,
+				limit,
+				...(filtrosColuna.codigo ? { codigo: filtrosColuna.codigo } : {}),
+				...(filtrosColuna.nome ? { nome: filtrosColuna.nome } : {}),
+				...(filtrosColuna.ativo !== ""
+					? { ativo: Number(filtrosColuna.ativo) }
+					: {}),
+				...(filtrosColuna.modo === "massa"
+					? { permiteproducaomassa: 1 }
+					: filtrosColuna.modo === "venda"
+						? { producaonavenda: 1 }
+						: {}),
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+			});
+			return {
+				registros: resposta.data,
+				totalPages: resposta.paginacao.totalPages,
+			};
+		});
+	}, [localStorageEmpresa, filtrosColuna, ordenarPor, ordem]);
+
 	return (
 		<PageContainer>
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
@@ -328,6 +363,15 @@ export default function FichasProducaoPage() {
 									))}
 							</DropdownMenuContent>
 						</DropdownMenu>
+						<BotaoExportarGrade
+							nomeArquivo="fichas-producao"
+							desabilitado={!localStorageEmpresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
 						<Button onClick={() => router.push("/fichas-producao/novo")}>
 							<IconPlus className="size-4" />
 							Nova ficha

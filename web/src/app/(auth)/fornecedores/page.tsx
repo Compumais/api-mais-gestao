@@ -18,8 +18,8 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { BotaoExportarCsv } from "@/components/botao-exportar-csv";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,7 +52,11 @@ import {
 	TABELA_FORNECEDORES,
 	useColunasTabelaPersistidas,
 } from "@/hooks/use-preferencias-ui-usuario";
-import { baixarArquivo } from "@/lib/baixar-arquivo";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import { type Entidade, entidadesService } from "@/services/entidades.service";
 import { PageContainer } from "../components/page-container";
 import {
@@ -270,30 +274,6 @@ export default function FornecedoresPage() {
 		},
 	});
 
-	const exportarFornecedoresMutation = useMutation({
-		mutationFn: async () => {
-			if (!localStorageEmpresa) {
-				throw new Error("Empresa não selecionada");
-			}
-			return entidadesService.exportar(
-				montarParamsFiltroFornecedores({
-					idempresa: localStorageEmpresa.id,
-					qAplicado,
-					filtrosColuna,
-					ordenarPor,
-					ordem,
-				}),
-			);
-		},
-		onSuccess: (blob) => {
-			baixarArquivo(blob, "fornecedores.csv");
-			toast.success("Fornecedores exportados com sucesso");
-		},
-		onError: (error: Error) => {
-			toast.error(error.message || "Erro ao exportar fornecedores");
-		},
-	});
-
 	const handleEdit = useCallback(
 		(entidade: Entidade) => {
 			router.push(`/fornecedores/${entidade.id}/editar`);
@@ -388,16 +368,49 @@ export default function FornecedoresPage() {
 	const comFiltros =
 		!!qAplicado || filtrosColunaAtivos(filtrosColuna) || !!ordenarPor;
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!localStorageEmpresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const resposta = await entidadesService.listar({
+				...montarParamsFiltroFornecedores({
+					idempresa: localStorageEmpresa.id,
+					qAplicado,
+					filtrosColuna,
+					ordenarPor,
+					ordem,
+				}),
+				page,
+				limit,
+			});
+			return {
+				registros: resposta.data,
+				totalPages: resposta.paginacao.totalPages,
+			};
+		});
+	}, [
+		localStorageEmpresa,
+		qAplicado,
+		filtrosColuna,
+		ordenarPor,
+		ordem,
+	]);
+
 	return (
 		<PageContainer>
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
 				<div className="flex items-center justify-between gap-2 px-4">
 					<h1 className="text-2xl font-bold">Fornecedores</h1>
 					<div className="flex flex-wrap items-center gap-2">
-						<BotaoExportarCsv
-							onExportar={() => exportarFornecedoresMutation.mutate()}
-							isPending={exportarFornecedoresMutation.isPending}
-							disabled={!localStorageEmpresa}
+						<BotaoExportarGrade
+							nomeArquivo="fornecedores"
+							desabilitado={!localStorageEmpresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
 						/>
 						<Button
 							onClick={() => router.push("/fornecedores/novo")}

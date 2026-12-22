@@ -8,6 +8,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ImportarContratosDialog } from "@/app/(auth)/contratos/components/importar-contratos-dialog";
 import { PageContainer } from "@/app/(auth)/components/page-container";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import { obterGradeListagem } from "@/lib/obter-grade-listagem";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -35,6 +37,14 @@ const FLUXO_LABEL: Record<number, string> = {
 	2: "CR + Boleto",
 	3: "Somente CR",
 };
+
+const CABECALHOS_CONTRATOS = [
+	"Código",
+	"Descrição",
+	"Situação",
+	"Fluxo",
+	"Valor",
+];
 
 export default function ContratosPage() {
 	const { empresa } = useEmpresa();
@@ -109,6 +119,38 @@ export default function ContratosPage() {
 					className="max-w-sm mb-4"
 				/>
 				<div className="rounded-lg border bg-card">
+					<div className="flex justify-end border-b px-4 py-2">
+						<BotaoExportarGrade
+							nomeArquivo="contratos"
+							desabilitado={isLoading || !empresa?.id}
+							obterGrade={(escopo) =>
+								obterGradeListagem(
+									escopo,
+									CABECALHOS_CONTRATOS,
+									data?.data ?? [],
+									(c) => [
+										c.codigo || "-",
+										c.descricao,
+										c.situacao,
+										FLUXO_LABEL[c.fluxofaturamento] ?? c.fluxofaturamento,
+										Number(c.valor).toLocaleString("pt-BR", {
+											style: "currency",
+											currency: "BRL",
+										}),
+									],
+									empresa?.id
+										? (page, limit) =>
+												contratoService.listar({
+													idempresa: empresa.id,
+													descricao: descricao || undefined,
+													page,
+													limit,
+												})
+										: undefined,
+								)
+							}
+						/>
+					</div>
 					<Table>
 						<TableHeader>
 							<TableRow>

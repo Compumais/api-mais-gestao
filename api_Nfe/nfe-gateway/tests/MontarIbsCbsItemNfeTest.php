@@ -35,8 +35,8 @@ assertTrue(MontarIbsCbsItemNfe::normalizarClassTrib('1') === '000001', 'cClassTr
 assertTrue(MontarIbsCbsItemNfe::normalizarClassTrib('000001') === '000001', 'cClassTrib 000001 permanece');
 
 assertTrue(
-	MontarIbsCbsItemNfe::schemaSuportaIbsCbs(['schemes' => 'PL_010_V1.30']),
-	'PL_010_V1.30 suporta IBSCBS',
+	MontarIbsCbsItemNfe::schemaSuportaIbsCbs(['schemes' => 'PL_010i']),
+	'PL_010i suporta IBSCBS',
 );
 assertTrue(
 	!MontarIbsCbsItemNfe::schemaSuportaIbsCbs(['schemes' => 'PL_009_V4']),
@@ -82,7 +82,7 @@ $itensLp = [[
 ]];
 
 $configPl009 = ['schemes' => 'PL_009_V4'];
-$configPl010 = ['schemes' => 'PL_010_V1.30'];
+$configPl010 = ['schemes' => 'PL_010i'];
 
 $xmlPl009 = MontarIbsCbsItemNfe::injetarNoXml($xmlBase, ['crt' => 3], $itensLp, $configPl009);
 assertTrue(!str_contains($xmlPl009, '<IBSCBS>'), 'PL_009_V4 omite IBSCBS (XSD não aceita)');

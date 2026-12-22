@@ -60,7 +60,7 @@ describe("excluirPlanoContasService", () => {
 		}
 		expect(verificarPermissaoModule.verificarPermissao).toHaveBeenCalledWith(
 			["proprietario"],
-			["proprietario", "financeiro"],
+			["proprietario", "financeiro", "contabilidade"],
 		);
 		expect(planoContasRepository.buscarPlanoContasPorId).toHaveBeenCalledTimes(
 			1,
@@ -198,7 +198,7 @@ describe("excluirPlanoContasService", () => {
 		expect(resultado.success).toBe(true);
 		expect(verificarPermissaoModule.verificarPermissao).toHaveBeenCalledWith(
 			["financeiro"],
-			["proprietario", "financeiro"],
+			["proprietario", "financeiro", "contabilidade"],
 		);
 	});
 });

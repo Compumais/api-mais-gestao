@@ -18,6 +18,7 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,11 @@ import {
 	TABELA_UNIDADE_MEDIDA,
 	useColunasTabelaPersistidas,
 } from "@/hooks/use-preferencias-ui-usuario";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	isUnidadeMedidaGlobal,
 	type UnidadeMedida,
@@ -296,6 +302,38 @@ export default function UnidadeMedidaPage() {
 		],
 	);
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!localStorageEmpresa) return [];
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const res = await unidadeMedidaService.listar({
+				idempresa: localStorageEmpresa.id,
+				page,
+				limit,
+				...(qAplicado ? { q: qAplicado } : {}),
+				...(filtrosColuna.nome ? { nome: filtrosColuna.nome } : {}),
+				...(filtrosColuna.codigo ? { codigo: filtrosColuna.codigo } : {}),
+				...(filtrosColuna.origem
+					? { origem: filtrosColuna.origem as "sistema" | "empresa" }
+					: {}),
+				...(filtrosColuna.casasdecimais
+					? { casasdecimais: filtrosColuna.casasdecimais }
+					: {}),
+				...(filtrosColuna.tipovalor
+					? { tipovalor: filtrosColuna.tipovalor }
+					: {}),
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+			});
+			return { registros: res.data, totalPages: res.paginacao.totalPages };
+		});
+	}, [
+		localStorageEmpresa,
+		qAplicado,
+		filtrosColuna,
+		ordenarPor,
+		ordem,
+	]);
+
 	const table = useReactTable({
 		data: data?.data || [],
 		columns,
@@ -321,14 +359,25 @@ export default function UnidadeMedidaPage() {
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
 				<div className="flex items-center justify-between px-4">
 					<h1 className="text-2xl font-bold">Unidades de Medida</h1>
-					<Button
-						onClick={() => router.push("/unidade-medida/novo")}
-						className="gap-2"
-						disabled={!localStorageEmpresa}
-					>
-						<IconPlus className="size-4" />
-						Cadastrar Nova Unidade
-					</Button>
+					<div className="flex flex-wrap items-center gap-2">
+						<BotaoExportarGrade
+							nomeArquivo="unidade-medida"
+							desabilitado={!localStorageEmpresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
+						<Button
+							onClick={() => router.push("/unidade-medida/novo")}
+							className="gap-2"
+							disabled={!localStorageEmpresa}
+						>
+							<IconPlus className="size-4" />
+							Cadastrar Nova Unidade
+						</Button>
+					</div>
 				</div>
 				<div className="flex flex-wrap items-center justify-between gap-2 px-4">
 					<div className="flex gap-2">

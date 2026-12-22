@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { PageContainer } from "@/app/(auth)/components/page-container";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import { obterGradeListagem } from "@/lib/obter-grade-listagem";
 import { formatCurrency } from "@/app/(auth)/components/financeiro-lista-colunas";
 import { Button } from "@/components/ui/button";
 import {
@@ -151,6 +153,42 @@ export default function ConciliacaoCieloPage() {
 
 				<div className="px-4">
 					<div className="rounded-lg border bg-card">
+						<div className="flex justify-end border-b px-4 py-2">
+							<BotaoExportarGrade
+								nomeArquivo="conciliacao-cielo"
+								desabilitado={isLoading || !empresa?.id}
+								obterGrade={(escopo) =>
+									obterGradeListagem(
+										escopo,
+										[
+											"Arquivo",
+											"Período",
+											"Lançamentos",
+											"Líquido",
+											"Status",
+											"Importado em",
+										],
+										data?.data ?? [],
+										(item) => [
+											item.nomearquivo,
+											`${formatarData(item.periodoinicio)} — ${formatarData(item.periodofim)}`,
+											item.qtdlancamentos,
+											formatCurrency(item.valorliquido),
+											item.status,
+											new Date(item.criadoem).toLocaleString("pt-BR"),
+										],
+										empresa?.id
+											? (page, limit) =>
+													conciliacaoCieloService.listar({
+														idempresa: empresa.id,
+														page,
+														limit,
+													})
+											: undefined,
+									)
+								}
+							/>
+						</div>
 						<Table>
 							<TableHeader>
 								<TableRow>

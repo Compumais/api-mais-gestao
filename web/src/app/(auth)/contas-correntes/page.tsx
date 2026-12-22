@@ -18,7 +18,8 @@ import {
 	useReactTable,
 } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { toast } from "sonner";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,11 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	type ContaCorrenteListItem,
 	contasCorrentesService,
@@ -186,6 +192,23 @@ export default function ContasCorrentesPage() {
 		pageCount: data?.paginacao.totalPages ?? 0,
 	});
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!empresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const resposta = await contasCorrentesService.listar({
+				idempresa: empresa.id,
+				page,
+				limit,
+			});
+			return {
+				registros: resposta.data,
+				totalPages: resposta.paginacao.totalPages,
+			};
+		});
+	}, [empresa]);
+
 	const handleFiltroDescricao = (value: string) => {
 		setFiltroDescricao(value);
 		setPagination({ ...pagination, pageIndex: 0 });
@@ -201,13 +224,24 @@ export default function ContasCorrentesPage() {
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
 				<div className="flex items-center justify-between px-4">
 					<h1 className="text-2xl font-bold">Contas Correntes</h1>
-					<Button
-						onClick={() => router.push("/contas-correntes/novo")}
-						className="gap-2"
-					>
-						<IconPlus className="size-4" />
-						Cadastrar Nova Conta Corrente
-					</Button>
+					<div className="flex flex-wrap items-center gap-2">
+						<BotaoExportarGrade
+							nomeArquivo="contas-correntes"
+							desabilitado={!empresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
+						<Button
+							onClick={() => router.push("/contas-correntes/novo")}
+							className="gap-2"
+						>
+							<IconPlus className="size-4" />
+							Cadastrar Nova Conta Corrente
+						</Button>
+					</div>
 				</div>
 				<div className="rounded-lg border bg-card mx-4">
 					{!empresa ? (

@@ -32,6 +32,7 @@ import { configFinanceiroEmpresaRotas } from "./controllers/http/config-financei
 import { configuracaoRotas } from "./controllers/http/configuracao/rotas.js";
 import { configuracaoOrdemServicoRotas } from "./controllers/http/configuracao-ordem-servico/rotas.js";
 import { configuracaoPdvRotas } from "./controllers/http/configuracao-pdv/rotas.js";
+import { configuracaoPlataformaRotas } from "./controllers/http/configuracao-plataforma/rotas.js";
 import { configuracaoUsuarioRotas } from "./controllers/http/configuracao-usuario/rotas.js";
 import { contaContabilRotas } from "./controllers/http/conta-contabil/rotas.js";
 import { contaCorrenteLancamentoRotas } from "./controllers/http/conta-corrente-lancamento/rotas.js";
@@ -610,6 +611,7 @@ app.register(cotacoesCompraRotas);
 app.register(pedidosCompraRotas);
 app.register(localidadesRotas);
 app.register(configuracaoRotas);
+app.register(configuracaoPlataformaRotas);
 app.register(configuracaoUsuarioRotas);
 app.register(auditoriaRotas);
 app.register(dashboardRotas);

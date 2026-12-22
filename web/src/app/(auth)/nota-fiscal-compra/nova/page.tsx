@@ -1,23 +1,29 @@
 "use client";
 
 import { IconArrowLeft } from "@tabler/icons-react";
-import Link from "next/link";
 import { PageContainer } from "@/app/(auth)/components/page-container";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { FormImportarChaveNotaFiscalCompra } from "../components/form-importar-chave";
 import { FormImportarXmlNotaFiscalCompra } from "../components/form-importar-xml";
 import { FormManualNotaFiscalCompra } from "../components/form-manual";
 
 export default function NovaNotaFiscalCompraPage() {
+	const { fecharAposCancelar } = useFecharAbaFormulario();
+
 	return (
 		<PageContainer>
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
 				<div className="flex items-center gap-3 px-4">
-					<Button variant="ghost" size="icon" asChild>
-						<Link href="/nota-fiscal-compra" aria-label="Voltar para listagem">
-							<IconArrowLeft className="size-5" />
-						</Link>
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						aria-label="Voltar para listagem"
+						onClick={() => fecharAposCancelar("/nota-fiscal-compra")}
+					>
+						<IconArrowLeft className="size-5" />
 					</Button>
 					<h1 className="text-2xl font-bold">Nova nota fiscal de compra</h1>
 				</div>

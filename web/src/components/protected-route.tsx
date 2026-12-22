@@ -24,6 +24,7 @@ import {
 	isGarcom,
 	isRouteAllowedForGarcom,
 	isSuper,
+	rotaQuandoUsuarioSemEmpresa,
 } from "@/lib/perfis";
 import { podeAcessarRota } from "@/lib/regras-acesso-rotas";
 import {
@@ -158,8 +159,9 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
 			return;
 		}
 
-		if (listaEmpresas.length === 0 && pathname !== "/empresas/nova") {
-			router.push("/empresas/nova");
+		const destinoSemEmpresa = rotaQuandoUsuarioSemEmpresa(user);
+		if (listaEmpresas.length === 0 && pathname !== destinoSemEmpresa) {
+			router.push(destinoSemEmpresa);
 		}
 	}, [
 		listaEmpresas,
@@ -169,7 +171,9 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
 		router,
 		pathname,
 		isMounted,
+		user,
 		user?.id,
+		user?.perfil,
 	]);
 
 	useEffect(() => {

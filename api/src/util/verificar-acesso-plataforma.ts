@@ -3,6 +3,7 @@ import {
 	buscarEmpresasDoUsuario,
 	buscarUsuarioPorId,
 } from "@/repositories/usuarios-repositories.js";
+import { perfilEhContabilidade } from "@/util/usuario-perfil.js";
 import { isSuper } from "@/util/verificar-super.js";
 
 export type ResultadoAcessoPlataforma = {
@@ -34,6 +35,13 @@ export async function verificarUsuarioPodeAcessarPlataforma(
 			motivo: "Usuário inativo",
 			code: "USER_INACTIVE",
 		};
+	}
+
+	// Contabilidade acessa várias empresas clientes. Um proprietário inativo
+	// não pode derrubar o login inteiro; a empresa inativa continua bloqueada
+	// no contexto de cada requisição.
+	if (perfilEhContabilidade(roles)) {
+		return { permitido: true };
 	}
 
 	const empresasIds = await buscarEmpresasDoUsuario(idusuario);

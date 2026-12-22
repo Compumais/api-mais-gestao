@@ -34,6 +34,7 @@ export async function atualizarContaCorrenteLancamentoService({
 	}
 
 	const lancamentoAtualizado = await atualizarContaCorrenteLancamento({
+		idempresa,
 		id,
 		dados,
 	});

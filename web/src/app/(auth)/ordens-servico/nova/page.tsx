@@ -4,8 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import type { FieldErrors } from "react-hook-form";
 import { useForm } from "react-hook-form";
@@ -13,6 +11,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ORDEM_SERVICO_CAMPOS_EXTRA } from "@/constants/ordem-servico-status";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	useConfiguracaoOrdemServico,
 	useCriarOrdemServico,
@@ -123,7 +122,7 @@ function limparPayload(
 }
 
 export default function NovaOrdemServicoPage() {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 	const { data: config } = useConfiguracaoOrdemServico(empresa?.id ?? null);
 	const criar = useCriarOrdemServico();
@@ -133,11 +132,7 @@ export default function NovaOrdemServicoPage() {
 	const mostrarTipoProblema = config?.usatipoproblema !== 0;
 	const mostrarVeiculo = config?.usadadosveiculo !== 0;
 
-	const form = useForm<
-		OrdemServicoFormInput,
-		unknown,
-		OrdemServicoFormData
-	>({
+	const form = useForm<OrdemServicoFormInput, unknown, OrdemServicoFormData>({
 		resolver: zodResolver(ordemServicoFormSchema),
 		defaultValues: defaultsForm(),
 	});
@@ -225,11 +220,7 @@ export default function NovaOrdemServicoPage() {
 			}
 		}
 
-		if (
-			mostrarObjeto &&
-			config?.pedirprimeiroobjeto === 1 &&
-			!dados.idobjeto
-		) {
+		if (mostrarObjeto && config?.pedirprimeiroobjeto === 1 && !dados.idobjeto) {
 			toast.error("Selecione o objeto da ordem de serviço");
 			return;
 		}
@@ -243,7 +234,7 @@ export default function NovaOrdemServicoPage() {
 		});
 
 		try {
-			const criada = await criar.mutateAsync({
+			await criar.mutateAsync({
 				idempresa: empresa.id,
 				...payload,
 				nomecliente:
@@ -254,7 +245,7 @@ export default function NovaOrdemServicoPage() {
 				cnpjcpfcliente: cliente?.cnpjcpf ?? null,
 			});
 			toast.success("Ordem de serviço criada");
-			router.push(`/ordens-servico/${criada.id}`);
+			fecharAposSalvar("/ordens-servico");
 		} catch (erro) {
 			toast.error("Erro ao criar ordem de serviço", {
 				description: erro instanceof Error ? erro.message : "Erro desconhecido",
@@ -263,9 +254,7 @@ export default function NovaOrdemServicoPage() {
 	}
 
 	function onInvalid(erros: FieldErrors<OrdemServicoFormInput>) {
-		const mensagens = listarErrosFormularioOs(
-			erros as Record<string, unknown>,
-		);
+		const mensagens = listarErrosFormularioOs(erros as Record<string, unknown>);
 		toast.error("Não foi possível criar a ordem de serviço", {
 			description:
 				mensagens.length > 0
@@ -294,11 +283,15 @@ export default function NovaOrdemServicoPage() {
 			>
 				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 					<div className="space-y-2">
-						<Button variant="ghost" size="sm" asChild className="-ml-2 w-fit">
-							<Link href="/ordens-servico">
-								<ArrowLeft className="h-4 w-4" />
-								Ordens de serviço
-							</Link>
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							className="-ml-2 w-fit"
+							onClick={() => fecharAposCancelar("/ordens-servico")}
+						>
+							<ArrowLeft className="h-4 w-4" />
+							Ordens de serviço
 						</Button>
 						<h1 className="text-2xl font-semibold tracking-tight">
 							Nova ordem de serviço
@@ -341,8 +334,12 @@ export default function NovaOrdemServicoPage() {
 				</div>
 
 				<div className="flex gap-2 self-end">
-					<Button type="button" variant="outline" asChild>
-						<Link href="/ordens-servico">Cancelar</Link>
+					<Button
+						type="button"
+						variant="outline"
+						onClick={() => fecharAposCancelar("/ordens-servico")}
+					>
+						Cancelar
 					</Button>
 					<Button type="submit" disabled={criar.isPending}>
 						{criar.isPending ? "Salvando..." : "Criar OS"}

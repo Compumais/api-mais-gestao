@@ -149,16 +149,44 @@ export function useAtualizarContaCorrenteLancamento() {
 	});
 }
 
+export function useContextoExclusaoMovimentacao() {
+	return useMutation({
+		mutationFn: (id: string) =>
+			contaCorrenteLancamentoService.contextoExclusao(id),
+		onError: (erro: Error) =>
+			toast.error(erro.message || "Não foi possível consultar a movimentação"),
+	});
+}
 export function useDeletarContaCorrenteLancamento() {
 	const queryClient = useQueryClient();
 
 	return useMutation({
-		mutationFn: (id: string) => contaCorrenteLancamentoService.deletar(id),
-		onSuccess: () => {
+		mutationFn: ({
+			id,
+			versao,
+		}: {
+			id: string;
+			operacao: "excluir" | "estornar";
+			versao?: string;
+		}) => contaCorrenteLancamentoService.deletar(id, versao),
+		onSuccess: (_data, variaveis) => {
+			for (const chave of [
+				"financeiro",
+				"financeiro-lancamentos",
+				"contas-correntes",
+				"dashboard",
+				"dashboard-financeiro",
+				"plano-contas",
+			])
+				void queryClient.invalidateQueries({ queryKey: [chave] });
 			void queryClient.invalidateQueries({
 				queryKey: ["conta-corrente-lancamentos"],
 			});
-			toast.success("Movimentação excluída com sucesso!");
+			toast.success(
+				variaveis.operacao === "estornar"
+					? "Baixa estornada. O título voltou a ficar em aberto."
+					: "Movimentação excluída com sucesso!",
+			);
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao excluir movimentação");

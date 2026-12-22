@@ -11,7 +11,7 @@ import {
 	Sparkles,
 	User,
 } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -31,6 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NFE_STATUS } from "@/constants/nfe-status";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { emissaoNfseSchema } from "@/schemas/nfse-emissao.schema";
 import { empresaFiscalService } from "@/services/empresa-fiscal.service";
 import { nfseConfiguracaoService } from "@/services/nfse-configuracao.service";
@@ -117,7 +118,7 @@ function mapearOsParaFormulario(
 export default function NovaNfsePage() {
 	const formId = useId();
 	const fid = (nome: string) => `${formId}-${nome}`;
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const searchParams = useSearchParams();
 	const origemId = searchParams.get("origem")?.trim() || null;
 	const ordemServicoId = searchParams.get("ordemServico")?.trim() || null;
@@ -293,7 +294,8 @@ export default function NovaNfsePage() {
 					description: motivoErro || "Emissão NFS-e rejeitada pelo provedor",
 				});
 			}
-			router.push(`/nota-fiscal-servico/${resultado.idnotafiscal}`);
+			if (foiAutorizada || ficouPendente)
+				fecharAposSalvar("/nota-fiscal-servico");
 		},
 		onError: (error: Error) => {
 			const motivo = error.message || "Erro ao emitir NFS-e";
@@ -464,10 +466,7 @@ export default function NovaNfsePage() {
 														sugestao.cNbsPadrao &&
 														!form.getValues("codigoNbs")
 													) {
-														form.setValue(
-															"codigoNbs",
-															sugestao.cNbsPadrao,
-														);
+														form.setValue("codigoNbs", sugestao.cNbsPadrao);
 													}
 													if (
 														sugestao.cIndOpPadrao &&
@@ -641,9 +640,7 @@ export default function NovaNfsePage() {
 												</Field>
 
 												<Field data-invalid={!!errors.codigoNbs}>
-													<FieldLabel>
-														Código NBS (9 dígitos)
-													</FieldLabel>
+													<FieldLabel>Código NBS (9 dígitos)</FieldLabel>
 													<Controller
 														control={form.control}
 														name="codigoNbs"
@@ -698,7 +695,9 @@ export default function NovaNfsePage() {
 
 								<div className="space-y-3 text-sm">
 									<div className="flex justify-between">
-										<span className="text-muted-foreground">Subtotal Serviços:</span>
+										<span className="text-muted-foreground">
+											Subtotal Serviços:
+										</span>
 										<span className="font-medium">
 											R$ {Number(valorServicos).toFixed(2)}
 										</span>
@@ -767,13 +766,15 @@ export default function NovaNfsePage() {
 											(producao && !form.watch("confirmarProducao"))
 										}
 									>
-										{emitirMutation.isPending ? "Transmitindo NFS-e..." : "Emitir NFS-e"}
+										{emitirMutation.isPending
+											? "Transmitindo NFS-e..."
+											: "Emitir NFS-e"}
 									</Button>
 									<Button
 										type="button"
 										variant="outline"
 										className="w-full"
-										onClick={() => router.back()}
+										onClick={() => fecharAposCancelar("/nota-fiscal-servico")}
 									>
 										Cancelar
 									</Button>

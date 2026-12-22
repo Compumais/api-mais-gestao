@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { type Resolver, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -23,13 +22,14 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useProximoCodigo } from "@/hooks/use-proximo-codigo";
 import {
 	type AtualizarContaCorrenteFormData,
 	atualizarContaCorrenteSchema,
 	type CriarContaCorrenteFormData,
 	criarContaCorrenteSchema,
-	LAYOUTS_CNAB,
+	type LAYOUTS_CNAB,
 } from "@/schemas/contas-correntes.schema";
 import { bancosService } from "@/services/bancos.service";
 import { contasCorrentesService } from "@/services/contas-correntes.service";
@@ -43,7 +43,7 @@ type ContaCorrenteFormProps = {
 };
 
 export function ContaCorrenteForm(props: ContaCorrenteFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 
@@ -257,7 +257,7 @@ export function ContaCorrenteForm(props: ContaCorrenteFormProps) {
 			onSuccess: () => {
 				queryClient.invalidateQueries({ queryKey: ["contas-correntes"] });
 				toast.success("Conta corrente cadastrada com sucesso!");
-				router.push("/contas-correntes");
+				fecharAposSalvar("/contas-correntes");
 			},
 			onError: (error: Error) => {
 				toast.error(error.message || "Erro ao cadastrar conta corrente");
@@ -279,7 +279,7 @@ export function ContaCorrenteForm(props: ContaCorrenteFormProps) {
 			onSuccess: () => {
 				queryClient.invalidateQueries({ queryKey: ["contas-correntes"] });
 				toast.success("Conta corrente atualizada com sucesso!");
-				router.push("/contas-correntes");
+				fecharAposSalvar("/contas-correntes");
 			},
 			onError: (error: Error) => {
 				toast.error(error.message || "Erro ao atualizar conta corrente");
@@ -736,7 +736,7 @@ export function ContaCorrenteForm(props: ContaCorrenteFormProps) {
 				</div>
 
 				<div className="flex justify-end gap-2 mt-6">
-					<Button type="button" variant="outline" onClick={() => router.back()}>
+					<Button type="button" variant="outline" onClick={() => fecharAposCancelar()}>
 						Cancelar
 					</Button>
 					<Button type="submit" disabled={isPendingCriar || isPendingAtualizar}>

@@ -36,6 +36,20 @@ async function garantirAcesso({
 	return null;
 }
 
+// Os modelos de sistema antigos são somente leitura. Atualiza a apresentação sem regravar o JSON.
+function incluirEntregaPadrao(modelo: ModeloImpressaoPedido) {
+	if (!modelo.sistema || modelo.layout.some((b) => b.tipo === "entrega"))
+		return modelo;
+	const indice = modelo.layout.findIndex((b) => b.tipo === "cliente");
+	if (indice < 0) return modelo;
+	const layout = [...modelo.layout];
+	layout.splice(indice + 1, 0, {
+		tipo: "entrega",
+		id: "entrega-padrao",
+		coluna: "cheia",
+	});
+	return { ...modelo, layout };
+}
 export async function listarModelosImpressaoPedidoService({
 	idempresa,
 	idusuario,
@@ -44,7 +58,7 @@ export async function listarModelosImpressaoPedidoService({
 	if (acesso) return acesso as HttpResponse<ModeloImpressaoPedido[]>;
 
 	const modelos = await listarModelosImpressaoPedido(idempresa);
-	return httpOk(modelos);
+	return httpOk(modelos.map(incluirEntregaPadrao));
 }
 
 export async function buscarModeloImpressaoPedidoService({
@@ -61,7 +75,7 @@ export async function buscarModeloImpressaoPedidoService({
 	if (!modelo || modelo.idempresa !== idempresa) {
 		return httpNaoEncontrado();
 	}
-	return httpOk(modelo);
+	return httpOk(incluirEntregaPadrao(modelo));
 }
 
 export async function criarModeloImpressaoPedidoService({
@@ -214,7 +228,7 @@ export async function duplicarModeloImpressaoPedidoService({
 		idempresa,
 		nome: `${existente.nome} (cópia)`,
 		descricao: existente.descricao,
-		layout: existente.layout,
+		layout: incluirEntregaPadrao(existente).layout,
 		primario: false,
 		sistema: false,
 		ativo: true,
@@ -236,7 +250,7 @@ export async function seedModelosImpressaoPedidoService({
 	const total = await contarModelosImpressaoPedido(idempresa);
 	if (total > 0) {
 		const existentes = await listarModelosImpressaoPedido(idempresa);
-		return httpOk(existentes);
+		return httpOk(existentes.map(incluirEntregaPadrao));
 	}
 
 	const criados: ModeloImpressaoPedido[] = [];

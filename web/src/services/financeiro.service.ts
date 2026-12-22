@@ -124,6 +124,10 @@ export interface ListarFinanceirosResponse {
 		total: number;
 		totalPages: number;
 	};
+	totais?: {
+		valor: number;
+		saldo: number;
+	};
 }
 
 export interface ListarFinanceirosParams {

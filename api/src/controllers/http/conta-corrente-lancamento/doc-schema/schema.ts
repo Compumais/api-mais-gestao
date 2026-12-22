@@ -450,9 +450,21 @@ export const atualizarContaCorrenteLancamentoSchema: FastifySchema = {
 
 export const excluirContaCorrenteLancamentoSchema: FastifySchema = {
 	tags: ["conta-corrente-lancamentos"],
-	summary: "Excluir lançamento de conta corrente",
+	summary: "Excluir movimentação ou estornar baixa",
+	querystring: {
+		type: "object",
+		properties: {
+			versao: {
+				type: "string",
+				minLength: 64,
+				maxLength: 64,
+				description:
+					"Versão obtida na prévia para impedir confirmação de dados alterados",
+			},
+		},
+	},
 	description:
-		"Exclui um lançamento existente. Uma auditoria é registrada antes da exclusão para manter o histórico.",
+		"Exclui uma movimentação avulsa ou estorna a baixa financeira vinculada e todas as suas movimentações. A operação e a auditoria são transacionais.",
 	security: [{ bearerAuth: [] }],
 	params: {
 		type: "object",
@@ -467,7 +479,7 @@ export const excluirContaCorrenteLancamentoSchema: FastifySchema = {
 	response: {
 		204: {
 			type: "null",
-			description: "Lançamento excluído com sucesso",
+			description: "Movimentação excluída ou baixa estornada com sucesso",
 		},
 		400: {
 			type: "object",

@@ -20,7 +20,7 @@ final class PayloadBuilder
             'razaosocial' => 'EMPRESA TESTE E2E LTDA',
             'cnpj' => '12345678000190',
             'siglaUF' => 'SP',
-            'schemes' => 'PL_010_V1.30',
+            'schemes' => 'PL_010i',
             'versao' => '4.00',
             'tokenIBPT' => '',
             'modelo' => 55,

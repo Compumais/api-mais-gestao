@@ -1,6 +1,8 @@
 "use client";
 
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { KpiCard } from "@/components/dashboard/kpi-card";
+import { obterGradeEstatica } from "@/lib/obter-grade-listagem";
 import { VisualErrorBoundary } from "@/components/error-boundary/visual-error-boundary";
 import {
 	Card,
@@ -27,6 +29,19 @@ import {
 } from "@/lib/dashboard-periodo";
 import { formatDataCivilBrasilia } from "@/lib/date";
 import { TopTitulosFinanceiros } from "./top-titulos-financeiros";
+
+const ROTULOS_PRAZO_PREVISAO: Record<string, string> = {
+	vencido: "Vencido",
+	"1_30": "Até 30 dias",
+	"31_60": "31 a 60 dias",
+	"61_90": "61 a 90 dias",
+	"90_mais": "Mais de 90 dias",
+	sem_vencimento: "Sem vencimento",
+};
+
+function rotuloPrazoPrevisao(faixa: string) {
+	return ROTULOS_PRAZO_PREVISAO[faixa] ?? faixa;
+}
 
 export function FinanceiroSection() {
 	const { periodoParams } = useDashboardFilters();
@@ -80,12 +95,29 @@ export function FinanceiroSection() {
 
 			<VisualErrorBoundary>
 				<Card>
-					<CardHeader>
-						<CardTitle>Extrato</CardTitle>
-						<CardDescription>
-							Saldo final de cada conta corrente em{" "}
-							{formatDataCivilBrasilia(dataFim)}
-						</CardDescription>
+					<CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+						<div className="space-y-1.5">
+							<CardTitle>Extrato</CardTitle>
+							<CardDescription>
+								Saldo final de cada conta corrente em{" "}
+								{formatDataCivilBrasilia(dataFim)}
+							</CardDescription>
+						</div>
+						<BotaoExportarGrade
+							nomeArquivo="dashboard-financeiro-extrato"
+							desabilitado={extratoContas.length === 0}
+							obterGrade={() => {
+								const linhas = extratoContas.map((conta) => [
+									conta.nome,
+									formatCurrency(conta.saldo),
+								]);
+								linhas.push(["Total", formatCurrency(saldoFinalExtrato)]);
+								return obterGradeEstatica(
+									["Conta corrente", "Saldo final"],
+									linhas,
+								);
+							}}
+						/>
 					</CardHeader>
 					<CardContent>
 						<Table>
@@ -136,15 +168,33 @@ export function FinanceiroSection() {
 			<div className="grid gap-4 lg:grid-cols-2">
 				<VisualErrorBoundary>
 					<Card>
-						<CardHeader>
-							<CardTitle>Aging a receber</CardTitle>
-							<CardDescription>Envelhecimento das contas</CardDescription>
+						<CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+							<div className="space-y-1.5">
+								<CardTitle>Previsão a receber</CardTitle>
+								<CardDescription>
+									Títulos em aberto por prazo de vencimento
+								</CardDescription>
+							</div>
+							<BotaoExportarGrade
+								nomeArquivo="dashboard-previsao-receber"
+								desabilitado={data.agingReceber.length === 0}
+								obterGrade={() =>
+									obterGradeEstatica(
+										["Prazo", "Qtd", "Valor"],
+										data.agingReceber.map((bucket) => [
+											rotuloPrazoPrevisao(bucket.faixa),
+											formatNumber(bucket.quantidade),
+											formatCurrency(bucket.valor),
+										]),
+									)
+								}
+							/>
 						</CardHeader>
 						<CardContent>
 							<Table>
 								<TableHeader>
 									<TableRow>
-										<TableHead>Situação</TableHead>
+										<TableHead>Prazo</TableHead>
 										<TableHead className="text-right">Qtd</TableHead>
 										<TableHead className="text-right">Valor</TableHead>
 									</TableRow>
@@ -152,7 +202,9 @@ export function FinanceiroSection() {
 								<TableBody>
 									{data.agingReceber.map((bucket) => (
 										<TableRow key={bucket.faixa}>
-											<TableCell>{bucket.faixa}</TableCell>
+											<TableCell>
+												{rotuloPrazoPrevisao(bucket.faixa)}
+											</TableCell>
 											<TableCell className="text-right tabular-nums">
 												{formatNumber(bucket.quantidade)}
 											</TableCell>
@@ -169,14 +221,33 @@ export function FinanceiroSection() {
 
 				<VisualErrorBoundary>
 					<Card>
-						<CardHeader>
-							<CardTitle>Aging a pagar</CardTitle>
+						<CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+							<div className="space-y-1.5">
+								<CardTitle>Previsão a pagar</CardTitle>
+								<CardDescription>
+									Títulos em aberto por prazo de vencimento
+								</CardDescription>
+							</div>
+							<BotaoExportarGrade
+								nomeArquivo="dashboard-previsao-pagar"
+								desabilitado={data.agingPagar.length === 0}
+								obterGrade={() =>
+									obterGradeEstatica(
+										["Prazo", "Qtd", "Valor"],
+										data.agingPagar.map((bucket) => [
+											rotuloPrazoPrevisao(bucket.faixa),
+											formatNumber(bucket.quantidade),
+											formatCurrency(bucket.valor),
+										]),
+									)
+								}
+							/>
 						</CardHeader>
 						<CardContent>
 							<Table>
 								<TableHeader>
 									<TableRow>
-										<TableHead>Situação</TableHead>
+										<TableHead>Prazo</TableHead>
 										<TableHead className="text-right">Qtd</TableHead>
 										<TableHead className="text-right">Valor</TableHead>
 									</TableRow>
@@ -184,7 +255,9 @@ export function FinanceiroSection() {
 								<TableBody>
 									{data.agingPagar.map((bucket) => (
 										<TableRow key={bucket.faixa}>
-											<TableCell>{bucket.faixa}</TableCell>
+											<TableCell>
+												{rotuloPrazoPrevisao(bucket.faixa)}
+											</TableCell>
 											<TableCell className="text-right tabular-nums">
 												{formatNumber(bucket.quantidade)}
 											</TableCell>
@@ -207,8 +280,22 @@ export function FinanceiroSection() {
 
 			<VisualErrorBoundary>
 				<Card>
-					<CardHeader>
+					<CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
 						<CardTitle>Maiores inadimplentes</CardTitle>
+						<BotaoExportarGrade
+							nomeArquivo="dashboard-inadimplentes"
+							desabilitado={data.topInadimplentes.length === 0}
+							obterGrade={() =>
+								obterGradeEstatica(
+									["Cliente", "Dias", "Valor"],
+									data.topInadimplentes.map((item) => [
+										item.nome,
+										formatNumber(item.diasAtraso),
+										formatCurrency(item.valor),
+									]),
+								)
+							}
+						/>
 					</CardHeader>
 					<CardContent>
 						<Table>

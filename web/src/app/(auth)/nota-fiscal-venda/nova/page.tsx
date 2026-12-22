@@ -12,7 +12,6 @@ import {
 	Send,
 	Trash2,
 } from "lucide-react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -71,6 +70,7 @@ import {
 	NFE_STATUS,
 } from "@/constants/nfe-status";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useNfeConfiguracao } from "@/hooks/use-nfe-configuracao";
 import { getSessionToken } from "@/lib/auth-token";
 import { hojeBrasiliaIsoDate } from "@/lib/date";
@@ -224,6 +224,7 @@ function montarPayloadIntegracaoEmissao(
 
 export default function NovaEmissaoNfePage() {
 	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const searchParams = useSearchParams();
 	const reemitirId = searchParams.get("reemitir");
 	const clonarId = searchParams.get("clonar");
@@ -1986,7 +1987,7 @@ export default function NovaEmissaoNfePage() {
 							resultado.xMotivo ?? "Verifique os dados e tente novamente.",
 					},
 				);
-				router.push(`/nota-fiscal-venda/${resultado.idnotafiscal}`);
+
 				return;
 			}
 
@@ -2058,16 +2059,12 @@ export default function NovaEmissaoNfePage() {
 	const { mutate: salvarRascunho, isPending: isSalvandoRascunho } = useMutation(
 		{
 			mutationFn: salvarRascunhoEmissaoNfe,
-			onSuccess: (resultado) => {
+			onSuccess: () => {
 				void queryClient.invalidateQueries({
 					queryKey: ["rascunhos-emissao-nfe", empresa?.id],
 				});
 				toast.success("Rascunho salvo");
-				if (!rascunhoId) {
-					router.replace(
-						`/nota-fiscal-venda/nova?rascunho=${resultado.idnotafiscal}`,
-					);
-				}
+				fecharAposSalvar("/nota-fiscal-venda");
 			},
 			onError: (erro: Error) => {
 				toast.error("Erro ao salvar rascunho", {
@@ -2090,7 +2087,7 @@ export default function NovaEmissaoNfePage() {
 					queryKey: ["rascunhos-emissao-nfe", empresa?.id],
 				});
 				toast.success("Rascunho descartado");
-				router.push("/nota-fiscal-venda");
+				fecharAposCancelar("/nota-fiscal-venda");
 			},
 			onError: (erro: Error) => {
 				toast.error("Erro ao descartar rascunho", {
@@ -2373,18 +2370,22 @@ export default function NovaEmissaoNfePage() {
 			{/* ── Cabeçalho da página ─────────────────────────────────────────── */}
 			<div className="border-b bg-background px-4 sm:px-6 lg:px-8 py-4">
 				<div className="max-w-7xl mx-auto flex items-center gap-3">
-					<Button variant="ghost" size="icon" asChild>
-						<Link
-							href={
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon"
+						aria-label="Voltar"
+						onClick={() =>
+							fecharAposCancelar(
 								pedidoId
 									? `/pedidos/${pedidoId}`
 									: isLotePedidos
 										? "/pedidos"
-										: "/nota-fiscal-venda"
-							}
-						>
-							<ArrowLeft className="h-5 w-5" />
-						</Link>
+										: "/nota-fiscal-venda",
+							)
+						}
+					>
+						<ArrowLeft className="h-5 w-5" />
 					</Button>
 					<div className="flex-1 min-w-0">
 						<h1 className="text-lg font-semibold leading-tight">
@@ -2601,7 +2602,9 @@ export default function NovaEmissaoNfePage() {
 														uuidValido(field.value) ? field.value : "_padrao"
 													}
 													onValueChange={(valor) =>
-														field.onChange(uuidValido(valor) ? valor : undefined)
+														field.onChange(
+															uuidValido(valor) ? valor : undefined,
+														)
 													}
 												>
 													<SelectTrigger>
@@ -2668,7 +2671,9 @@ export default function NovaEmissaoNfePage() {
 											render={({ field }) => (
 												<Select
 													value={String(field.value ?? IND_PRES_NFE_PADRAO)}
-													onValueChange={(valor) => field.onChange(Number(valor))}
+													onValueChange={(valor) =>
+														field.onChange(Number(valor))
+													}
 												>
 													<SelectTrigger>
 														<SelectValue placeholder="Selecionar forma da venda" />
@@ -2685,9 +2690,10 @@ export default function NovaEmissaoNfePage() {
 										/>
 										<p className="text-xs text-muted-foreground mt-1">
 											Indica como a venda ocorreu (balcão, internet, telefone
-											etc.). Contribuinte de outra UF só fica em operação interna
-											com presencial (indPres=1) e frete 9 — sem transporte. Com
-											frete ou venda não presencial, use idDest=2 e CFOP 6xxx.
+											etc.). Contribuinte de outra UF só fica em operação
+											interna com presencial (indPres=1) e frete 9 — sem
+											transporte. Com frete ou venda não presencial, use
+											idDest=2 e CFOP 6xxx.
 										</p>
 									</Field>
 								</div>
@@ -2705,7 +2711,9 @@ export default function NovaEmissaoNfePage() {
 															idDestSugerido?.idDest ??
 															ID_DEST_NFE.INTERNA,
 													)}
-													onValueChange={(valor) => field.onChange(Number(valor))}
+													onValueChange={(valor) =>
+														field.onChange(Number(valor))
+													}
 												>
 													<SelectTrigger>
 														<SelectValue placeholder="Selecionar destino" />
@@ -2721,9 +2729,9 @@ export default function NovaEmissaoNfePage() {
 											)}
 										/>
 										<p className="text-xs text-muted-foreground mt-1">
-											Preenchido automaticamente conforme presença, entrega e UF.
-											Você pode alterar manualmente; a API valida a coerência com
-											o CFOP.
+											Preenchido automaticamente conforme presença, entrega e
+											UF. Você pode alterar manualmente; a API valida a
+											coerência com o CFOP.
 										</p>
 										{idDestSugerido &&
 											idDestForm != null &&
@@ -3282,7 +3290,10 @@ export default function NovaEmissaoNfePage() {
 													<p className="text-sm font-medium truncate">
 														{item.descricao}
 													</p>
-													{(item.cfop || item.ncm || item.csosn || item.cst) && (
+													{(item.cfop ||
+														item.ncm ||
+														item.csosn ||
+														item.cst) && (
 														<p className="text-xs text-muted-foreground">
 															{[
 																item.cfop ? `CFOP ${item.cfop}` : null,
@@ -3963,8 +3974,12 @@ export default function NovaEmissaoNfePage() {
 								{isDescartandoRascunho ? "Descartando..." : "Descartar"}
 							</Button>
 						) : null}
-						<Button variant="outline" asChild>
-							<Link href="/nota-fiscal-venda">Cancelar</Link>
+						<Button
+							type="button"
+							variant="outline"
+							onClick={() => fecharAposCancelar("/nota-fiscal-venda")}
+						>
+							Cancelar
 						</Button>
 						<Button
 							type="button"
@@ -4061,7 +4076,7 @@ export default function NovaEmissaoNfePage() {
 					emailInicial={emailClientePosEmissao}
 					onConcluir={() => {
 						setModalEmailAberto(false);
-						router.push(`/nota-fiscal-venda/${notaEmitidaId}`);
+						fecharAposSalvar("/nota-fiscal-venda");
 					}}
 				/>
 			)}

@@ -13,6 +13,7 @@ import {
 } from "@tanstack/react-table";
 import { useCallback, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
 import { CupomNaoFiscal } from "@/components/pdv/cupom-nao-fiscal";
 import { TableSkeleton } from "@/components/table-skeleton";
@@ -41,6 +42,11 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import { useNfceAmbientePdv } from "@/hooks/use-nfce-ambiente-pdv";
 import {
 	useInterpretarRejeicaoNfce,
@@ -413,6 +419,32 @@ export default function NfcePage() {
 		],
 	);
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!idempresa) return [];
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const res = await nfceService.listar({
+				idempresa,
+				page,
+				limit,
+				...(filtrosColuna.numero ? { numero: filtrosColuna.numero } : {}),
+				...(filtrosColuna.idvenda ? { idvenda: filtrosColuna.idvenda } : {}),
+				...(filtrosColuna.chavenfe ? { chavenfe: filtrosColuna.chavenfe } : {}),
+				...(filtrosColuna.emissao
+					? {
+							dataInicio: filtrosColuna.emissao,
+							dataFim: filtrosColuna.emissao,
+						}
+					: {}),
+				...(filtrosColuna.status
+					? { status: Number(filtrosColuna.status) }
+					: {}),
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+			});
+			return { registros: res.data, totalPages: res.paginacao.totalPages };
+		});
+	}, [idempresa, filtrosColuna, ordenarPor, ordem]);
+
 	const table = useReactTable({
 		data: data?.data ?? [],
 		columns,
@@ -452,6 +484,15 @@ export default function NfcePage() {
 						</p>
 					</div>
 					<div className="flex w-full flex-wrap gap-2 sm:w-auto sm:items-center">
+						<BotaoExportarGrade
+							nomeArquivo="nfce"
+							desabilitado={!idempresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
 						<Button
 							type="button"
 							variant="default"

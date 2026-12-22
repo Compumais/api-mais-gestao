@@ -88,6 +88,24 @@ describe("podeAcessarRota", () => {
 	it("libera dashboard sem regra específica", () => {
 		expect(podeAcessarRota("/dashboard", ctxBase)).toBe(true);
 	});
+
+	it("bloqueia criação de empresa para o perfil contabilidade", () => {
+		expect(
+			podeAcessarRota("/empresas/nova", {
+				...ctxBase,
+				perfil: ["contabilidade"],
+			}),
+		).toBe(false);
+	});
+
+	it("libera plano de contas para o perfil contabilidade", () => {
+		expect(
+			podeAcessarRota("/plano-contas", {
+				...ctxBase,
+				perfil: ["contabilidade"],
+			}),
+		).toBe(true);
+	});
 });
 
 describe("isPerfilMenuRestrito", () => {
@@ -95,6 +113,7 @@ describe("isPerfilMenuRestrito", () => {
 		expect(isPerfilMenuRestrito(["usuario"])).toBe(true);
 		expect(isPerfilMenuRestrito(["proprietario"])).toBe(false);
 		expect(isPerfilMenuRestrito(["financeiro"])).toBe(false);
+		expect(isPerfilMenuRestrito(["contabilidade"])).toBe(false);
 		expect(isPerfilMenuRestrito(["garcom"])).toBe(false);
 	});
 });
@@ -111,5 +130,9 @@ describe("rotas super", () => {
 
 	it("permite /super/banco-imagens", () => {
 		expect(isRouteAllowedForSuper("/super/banco-imagens")).toBe(true);
+	});
+
+	it("permite /super/configuracoes", () => {
+		expect(isRouteAllowedForSuper("/super/configuracoes")).toBe(true);
 	});
 });

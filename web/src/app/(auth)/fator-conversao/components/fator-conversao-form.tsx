@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -15,6 +14,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type FatorConversaoFormData,
 	fatorConversaoFormSchema,
@@ -28,7 +28,7 @@ type FatorConversaoFormProps = {
 };
 
 export function FatorConversaoForm(props: FatorConversaoFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 
@@ -63,7 +63,7 @@ export function FatorConversaoForm(props: FatorConversaoFormProps) {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["fatores-conversao"] });
 			toast.success("Fator de conversão cadastrado com sucesso!");
-			router.push("/fator-conversao");
+			fecharAposSalvar("/fator-conversao");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao cadastrar fator de conversão");
@@ -82,7 +82,7 @@ export function FatorConversaoForm(props: FatorConversaoFormProps) {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["fatores-conversao"] });
 			toast.success("Fator de conversão atualizado com sucesso!");
-			router.push("/fator-conversao");
+			fecharAposSalvar("/fator-conversao");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao atualizar fator de conversão");
@@ -152,7 +152,7 @@ export function FatorConversaoForm(props: FatorConversaoFormProps) {
 				</div>
 
 				<div className="mt-6 flex justify-end gap-2">
-					<Button type="button" variant="outline" onClick={() => router.back()}>
+					<Button type="button" variant="outline" onClick={() => fecharAposCancelar()}>
 						Cancelar
 					</Button>
 					<Button type="submit" disabled={isPendingCriar || isPendingAtualizar}>

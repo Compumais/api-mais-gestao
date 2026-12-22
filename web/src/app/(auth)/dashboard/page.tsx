@@ -23,6 +23,7 @@ import { ClientesSection } from "./components/clientes-section";
 import { ComparativoSection } from "./components/comparativo-section";
 import { ControleSection } from "./components/controle-section";
 import { DreSection } from "./components/dre-section";
+import { EstoqueSection } from "./components/estoque-section";
 import { FinanceiroSection } from "./components/financeiro-section";
 import { FluxoCaixaSection } from "./components/fluxo-caixa-section";
 import { MetasSection } from "./components/metas-section";
@@ -44,6 +45,7 @@ function DashboardShell() {
 		const ordem: DashboardTab[] = [
 			"visao-geral",
 			"vendas",
+			"estoque",
 			"clientes",
 			"financeiro",
 			"fluxo-caixa",
@@ -116,6 +118,7 @@ function DashboardShell() {
 				>
 					{tab === "visao-geral" && <VisaoGeralSection />}
 					{tab === "vendas" && <VendasSection />}
+					{tab === "estoque" && <EstoqueSection />}
 					{tab === "clientes" && <ClientesSection />}
 					{tab === "financeiro" && <FinanceiroSection />}
 					{tab === "fluxo-caixa" && <FluxoCaixaSection />}

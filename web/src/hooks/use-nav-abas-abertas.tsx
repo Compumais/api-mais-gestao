@@ -6,18 +6,25 @@ import { useNavFiltrada } from "@/hooks/use-nav-filtrada";
 import {
 	type AbaAberta,
 	chaveNavAbasAbertas,
+	destinoAposFormulario,
 	fecharAbaAberta,
 	lerAbasAbertas,
 	registrarAbaAberta,
 	resolverTituloAba,
 } from "@/lib/nav-abas-abertas";
 
+export type FecharAbaOpcoes = {
+	navegarPara?: string;
+	replace?: boolean;
+	restaurarListagem?: boolean;
+};
+
 type NavAbasAbertasContextValue = {
 	abas: AbaAberta[];
 	ativaId: string;
 	hidratado: boolean;
 	ativarAba: (href: string) => void;
-	fecharAba: (id: string) => void;
+	fecharAba: (id: string, opcoes?: FecharAbaOpcoes) => void;
 	atualizarTituloAba: (id: string, title: string) => void;
 	lerRascunho: <T>(id: string) => T | undefined;
 	salvarRascunho: (id: string, dados: unknown) => void;
@@ -29,22 +36,35 @@ const NavAbasAbertasContext =
 
 export function NavAbasAbertasProvider({
 	userId,
+	empresaId,
 	children,
 }: {
 	userId?: string;
+	empresaId?: string;
 	children: React.ReactNode;
 }) {
 	const router = useRouter();
 	const pathname = usePathname() ?? "";
 	const searchParams = useSearchParams();
 	const search = searchParams.toString();
+	// Uma gravação pode terminar depois que o usuário já ativou outra aba.
+	const rotaAtual = React.useRef({ pathname, search, empresaId });
+	React.useLayoutEffect(() => {
+		rotaAtual.current = { pathname, search, empresaId };
+		return () => {
+			rotaAtual.current = { pathname: "", search: "", empresaId: undefined };
+		};
+	}, [pathname, search, empresaId]);
 	const { itensNavFixaveis } = useNavFiltrada();
 	const storageKey = userId ? chaveNavAbasAbertas(userId) : null;
 	const [abas, setAbas] = React.useState<AbaAberta[]>([]);
 	const [hidratado, setHidratado] = React.useState(false);
 	const abasRef = React.useRef<AbaAberta[]>([]);
 	const fechandoIdRef = React.useRef<string | null>(null);
-	const rascunhosRef = React.useRef(new Map<string, unknown>());
+	const rascunhos = React.useMemo(
+		() => ({ dados: new Map<string, unknown>(), empresaId }),
+		[empresaId],
+	);
 
 	React.useEffect(() => {
 		fechandoIdRef.current = null;
@@ -123,23 +143,49 @@ export function NavAbasAbertasProvider({
 		[storageKey],
 	);
 
-	const lerRascunho = React.useCallback(<T,>(id: string) => {
-		return rascunhosRef.current.get(id) as T | undefined;
-	}, []);
+	const lerRascunho = React.useCallback(
+		<T,>(id: string) => {
+			return rascunhos.dados.get(id) as T | undefined;
+		},
+		[rascunhos],
+	);
 
-	const salvarRascunho = React.useCallback((id: string, dados: unknown) => {
-		if (!id) return;
-		rascunhosRef.current.set(id, dados);
-	}, []);
+	const salvarRascunho = React.useCallback(
+		(id: string, dados: unknown) => {
+			if (!id || !abasRef.current.some((aba) => aba.id === id.split("?")[0]))
+				return;
+			rascunhos.dados.set(id, dados);
+		},
+		[rascunhos],
+	);
 
-	const limparRascunho = React.useCallback((id: string) => {
-		rascunhosRef.current.delete(id);
-	}, []);
+	const limparRascunho = React.useCallback(
+		(id: string) => {
+			rascunhos.dados.delete(id);
+		},
+		[rascunhos],
+	);
 
 	const fecharAba = React.useCallback(
-		(id: string) => {
-			rascunhosRef.current.delete(id);
-			const resultado = fecharAbaAberta(abasRef.current, id, pathname);
+		(id: string, opcoes?: FecharAbaOpcoes) => {
+			const { pathname, search, empresaId: empresaAtiva } = rotaAtual.current;
+			if (
+				!pathname ||
+				(empresaAtiva !== rascunhos.empresaId && id !== "/empresas/nova")
+			)
+				return;
+			for (const chave of rascunhos.dados.keys()) {
+				if (chave.split("?")[0] === id) rascunhos.dados.delete(chave);
+			}
+			const destinoSolicitado = opcoes?.navegarPara;
+			const resultado = fecharAbaAberta(
+				abasRef.current,
+				id,
+				pathname,
+				opcoes?.restaurarListagem && destinoSolicitado
+					? destinoAposFormulario(abasRef.current, destinoSolicitado)
+					: destinoSolicitado,
+			);
 			if (id === pathname) {
 				fechandoIdRef.current = id;
 			}
@@ -151,14 +197,21 @@ export function NavAbasAbertasProvider({
 			if (resultado.navegarPara) {
 				const destino = resultado.navegarPara;
 				const destinoPath = destino.split("?")[0] ?? destino;
-				if (destinoPath !== pathname || search !== (destino.split("?")[1] ?? "")) {
+				if (
+					destinoPath !== pathname ||
+					search !== (destino.split("?")[1] ?? "")
+				) {
 					React.startTransition(() => {
-						router.push(destino);
+						if (opcoes?.replace) {
+							router.replace(destino);
+						} else {
+							router.push(destino);
+						}
 					});
 				}
 			}
 		},
-		[pathname, search, storageKey, router],
+		[storageKey, router, rascunhos],
 	);
 
 	const value = React.useMemo(

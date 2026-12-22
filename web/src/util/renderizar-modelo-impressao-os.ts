@@ -168,7 +168,7 @@ function camposClienteEfetivos(campos: string[] | undefined): string[] {
 
 function renderizarCampoPersonalizadoOs(
 	campo: CampoPersonalizadoOs,
-	ordem: DadosPreviewModeloImpressaoOs["ordem"],
+	status: string,
 ): string {
 	const rotulo = escapeHtml(campo.rotulo?.trim() || "—");
 
@@ -184,7 +184,6 @@ function renderizarCampoPersonalizadoOs(
 		case "data":
 			return `<div class="campo campo-data"><span class="rotulo">${rotulo}</span><span class="valor campo-data-linha">___/___/______</span></div>`;
 		case "status": {
-			const status = valorCampoOs(ordem, "status") ?? "—";
 			return `<div class="campo"><span class="rotulo">${rotulo}</span><span class="valor">${escapeHtml(status)}</span></div>`;
 		}
 		default:
@@ -192,9 +191,9 @@ function renderizarCampoPersonalizadoOs(
 	}
 }
 
-function renderizarCamposPersonalizadosHtml(
+export function renderizarCamposPersonalizadosHtml(
 	campos: CampoPersonalizadoOs[],
-	ordem: DadosPreviewModeloImpressaoOs["ordem"],
+	status: string,
 ): string {
 	if (campos.length === 0) return "<p>—</p>";
 
@@ -208,7 +207,7 @@ function renderizarCamposPersonalizadosHtml(
 	}
 
 	for (const campo of campos) {
-		const html = renderizarCampoPersonalizadoOs(campo, ordem);
+		const html = renderizarCampoPersonalizadoOs(campo, status);
 		if (!html) continue;
 		const col = campo.coluna ?? "cheia";
 		if (col === "cheia") {
@@ -450,7 +449,7 @@ function renderizarBlocoOs(
 			return `
 				<section class="bloco personalizado">
 					${tituloSecao ? `<h2>${escapeHtml(tituloSecao)}</h2>` : ""}
-					${renderizarCamposPersonalizadosHtml(camposPersonalizados, ordem)}
+					${renderizarCamposPersonalizadosHtml(camposPersonalizados, valorCampoOs(ordem, "status") ?? "—")}
 				</section>
 			`;
 		}
@@ -590,7 +589,7 @@ export const CSS_MODELO_IMPRESSAO_OS = `
 	}
 `;
 
-export function imprimirHtmlModeloOs(htmlInterno: string, titulo: string) {
+export function imprimirHtmlModeloOs(htmlInterno: string, titulo: string, aoTerminar?: () => void) {
 	// Não usar noopener: com noopener o navegador retorna null e impede document.write,
 	// mesmo com pop-ups liberados.
 	const janela = window.open("", "_blank", "width=900,height=700");
@@ -613,6 +612,7 @@ export function imprimirHtmlModeloOs(htmlInterno: string, titulo: string) {
 	</script>
 </body>
 </html>`);
+	if (aoTerminar) janela.addEventListener("afterprint", aoTerminar, { once: true });
 	janela.document.close();
 	return true;
 }

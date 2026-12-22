@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-table";
 import { useCallback, useId, useMemo, useState } from "react";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,6 +51,11 @@ import {
 	formatarRecursoAuditoria,
 } from "@/lib/auditoria-utils";
 import { formatDateTimeBrasilia } from "@/lib/date";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import { type Auditoria, auditoriaService } from "@/services/auditoria.service";
 import { PageContainer } from "../components/page-container";
 import {
@@ -219,11 +225,45 @@ export default function AuditoriaPage() {
 	const mostrarSkeleton = isLoading || isLoadingPreferencias;
 	const comFiltros = filtrosColunaAtivos(filtrosColuna) || !!ordenarPor;
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!localStorageEmpresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const resposta = await auditoriaService.listar({
+				idempresa: localStorageEmpresa.id,
+				page,
+				limit,
+				...(filtrosColuna.acao ? { acao: filtrosColuna.acao } : {}),
+				...(filtrosColuna.recurso ? { recurso: filtrosColuna.recurso } : {}),
+				...(filtrosColuna.nomeusuario
+					? { nomeusuario: filtrosColuna.nomeusuario }
+					: {}),
+				...(filtrosColuna.criadoem
+					? { criadoem: filtrosColuna.criadoem }
+					: {}),
+				...(filtrosColuna.idrecurso
+					? { idrecurso: filtrosColuna.idrecurso }
+					: {}),
+				...(filtrosColuna.nomeempresa
+					? { nomeempresa: filtrosColuna.nomeempresa }
+					: {}),
+				...(ordenarPor ? { ordenarPor } : {}),
+				...(ordem ? { ordem } : {}),
+			});
+			return {
+				registros: resposta.data,
+				totalPages: resposta.paginacao.totalPages,
+			};
+		});
+	}, [localStorageEmpresa, filtrosColuna, ordenarPor, ordem]);
+
 	return (
 		<PageContainer>
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
 				<div className="flex items-center justify-between px-4">
 					<h1 className="text-2xl font-bold">Auditoria</h1>
+					<div className="flex flex-wrap items-center gap-2">
 					{localStorageEmpresa && (
 						<DropdownMenu>
 							<DropdownMenuTrigger asChild>
@@ -255,6 +295,16 @@ export default function AuditoriaPage() {
 							</DropdownMenuContent>
 						</DropdownMenu>
 					)}
+						<BotaoExportarGrade
+							nomeArquivo="auditoria"
+							desabilitado={!localStorageEmpresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
+					</div>
 				</div>
 				<div className="rounded-lg border bg-card mx-4">
 					{!localStorageEmpresa ? (

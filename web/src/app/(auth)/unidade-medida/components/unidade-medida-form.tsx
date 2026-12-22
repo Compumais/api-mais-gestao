@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -15,6 +14,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useProximoCodigo } from "@/hooks/use-proximo-codigo";
 import {
 	type UnidadeMedidaFormData,
@@ -29,7 +29,7 @@ type UnidadeMedidaFormProps = {
 };
 
 export function UnidadeMedidaForm(props: UnidadeMedidaFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 
@@ -77,7 +77,7 @@ export function UnidadeMedidaForm(props: UnidadeMedidaFormProps) {
 			onSuccess: () => {
 				queryClient.invalidateQueries({ queryKey: ["unidades-medida"] });
 				toast.success("Unidade de medida cadastrada com sucesso!");
-				router.push("/unidade-medida");
+				fecharAposSalvar("/unidade-medida");
 			},
 			onError: (error: Error) => {
 				toast.error(error.message || "Erro ao cadastrar unidade de medida");
@@ -101,7 +101,7 @@ export function UnidadeMedidaForm(props: UnidadeMedidaFormProps) {
 			onSuccess: () => {
 				queryClient.invalidateQueries({ queryKey: ["unidades-medida"] });
 				toast.success("Unidade de medida atualizada com sucesso!");
-				router.push("/unidade-medida");
+				fecharAposSalvar("/unidade-medida");
 			},
 			onError: (error: Error) => {
 				toast.error(error.message || "Erro ao atualizar unidade de medida");
@@ -169,7 +169,7 @@ export function UnidadeMedidaForm(props: UnidadeMedidaFormProps) {
 				</div>
 
 				<div className="flex justify-end gap-2 mt-6">
-					<Button type="button" variant="outline" onClick={() => router.back()}>
+					<Button type="button" variant="outline" onClick={() => fecharAposCancelar()}>
 						Cancelar
 					</Button>
 					<Button type="submit" disabled={isPendingCriar || isPendingAtualizar}>

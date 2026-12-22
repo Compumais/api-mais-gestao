@@ -11,6 +11,7 @@ import {
 	CSS_MODELO_IMPRESSAO_OS,
 	type DadosClienteImpressao,
 	imprimirHtmlModeloOs,
+	renderizarCamposPersonalizadosHtml,
 } from "@/util/renderizar-modelo-impressao-os";
 
 export type DadosPreviewModeloImpressaoPedido = {
@@ -20,6 +21,7 @@ export type DadosPreviewModeloImpressaoPedido = {
 		cnpjcpfcliente?: string | null;
 	};
 	itens?: PedidoDavItem[];
+	cidadeEntrega?: string;
 	cliente?: DadosClienteImpressao | null;
 };
 
@@ -48,9 +50,9 @@ function escapeHtml(valor: string) {
 		.replace(/"/g, "&quot;");
 }
 
-function colunaEfetiva(
-	bloco: { coluna?: ColunaBlocoModeloImpressao },
-): ColunaBlocoModeloImpressao {
+function colunaEfetiva(bloco: {
+	coluna?: ColunaBlocoModeloImpressao;
+}): ColunaBlocoModeloImpressao {
 	return bloco.coluna ?? "cheia";
 }
 
@@ -60,7 +62,11 @@ function montarEnderecoCompleto(cliente?: DadosClienteImpressao | null) {
 		.filter(Boolean)
 		.join(", ");
 	const cidadeUf = [cliente.cidade, cliente.uf].filter(Boolean).join("/");
-	const linha2 = [cliente.bairro, cidadeUf, cliente.cep ? `CEP ${cliente.cep}` : ""]
+	const linha2 = [
+		cliente.bairro,
+		cidadeUf,
+		cliente.cep ? `CEP ${cliente.cep}` : "",
+	]
 		.filter(Boolean)
 		.join(" — ");
 	return [linha1, linha2].filter(Boolean).join(". ");
@@ -197,6 +203,22 @@ function renderizarBlocoPedido(
 					</div>
 				</section>
 			`;
+		case "personalizado":
+			return `<section class="bloco personalizado">${bloco.props?.tituloSecao ? `<h2>${escapeHtml(bloco.props.tituloSecao)}</h2>` : ""}${renderizarCamposPersonalizadosHtml(bloco.props?.camposPersonalizados ?? [], valorCampoPedido(pedido, "status") ?? "—")}</section>`;
+		case "entrega": {
+			const endereco = montarEnderecoCompleto({
+				endereco: pedido.enderecoentrega,
+				numero: pedido.numeroenderecoentrega,
+				complemento: pedido.complementoentrega,
+				bairro: pedido.bairroentrega,
+				cep: pedido.cepentrega,
+				cidade: dados.cidadeEntrega,
+				uf: pedido.idestadoentrega,
+			});
+			return endereco
+				? `<section class="bloco"><h2>Endereço de entrega</h2><p>${escapeHtml(endereco)}</p></section>`
+				: "";
+		}
 		case "observacao":
 			return `
 				<section class="bloco">
@@ -205,9 +227,10 @@ function renderizarBlocoPedido(
 				</section>
 			`;
 		case "itens": {
+			const unidade = bloco.props?.mostrarUnidade !== false;
 			const linhas =
 				itens.length === 0
-					? `<tr><td colspan="5">Nenhum item</td></tr>`
+					? `<tr><td colspan="${unidade ? 6 : 5}">Nenhum item</td></tr>`
 					: itens
 							.map((item) => {
 								const qtd = parseFloat(item.quantidade ?? "0");
@@ -221,7 +244,7 @@ function renderizarBlocoPedido(
 							<tr>
 								<td>${escapeHtml(item.codigoproduto ?? "—")}</td>
 								<td>${escapeHtml(item.nomeproduto ?? "—")}</td>
-								<td class="num">${escapeHtml(item.quantidade ?? "—")}</td>
+								${unidade ? `<td>${escapeHtml(item.unidademedida?.trim() || "—")}</td>` : ""}<td class="num">${escapeHtml(item.quantidade ?? "—")}</td>
 								<td class="num">${formatarMoeda(preco)}</td>
 								<td class="num">${formatarMoeda(total)}</td>
 							</tr>`;
@@ -235,7 +258,7 @@ function renderizarBlocoPedido(
 							<tr>
 								<th>Código</th>
 								<th>Descrição</th>
-								<th>Qtd</th>
+								${unidade ? "<th>Un.</th>" : ""}<th>Qtd</th>
 								<th>Unit.</th>
 								<th>Total</th>
 							</tr>
@@ -304,8 +327,12 @@ export function renderizarHtmlModeloImpressaoPedido(
 
 export const CSS_MODELO_IMPRESSAO_PEDIDO = CSS_MODELO_IMPRESSAO_OS;
 
-export function imprimirHtmlModeloPedido(htmlInterno: string, titulo: string) {
-	return imprimirHtmlModeloOs(htmlInterno, titulo);
+export function imprimirHtmlModeloPedido(
+	htmlInterno: string,
+	titulo: string,
+	aoTerminar?: () => void,
+) {
+	return imprimirHtmlModeloOs(htmlInterno, titulo, aoTerminar);
 }
 
 export const DADOS_AMOSTRA_MODELO_IMPRESSAO_PEDIDO: DadosPreviewModeloImpressaoPedido =
@@ -322,6 +349,7 @@ export const DADOS_AMOSTRA_MODELO_IMPRESSAO_PEDIDO: DadosPreviewModeloImpressaoP
 			bairro: "Centro",
 			cep: "01000-000",
 		},
+		cidadeEntrega: "São Paulo",
 		pedido: {
 			id: "amostra",
 			idempresa: "amostra",
@@ -330,6 +358,11 @@ export const DADOS_AMOSTRA_MODELO_IMPRESSAO_PEDIDO: DadosPreviewModeloImpressaoP
 			nomecliente: "Cliente Demonstração",
 			cnpjcpfcliente: "123.456.789-00",
 			data: new Date().toISOString().slice(0, 10),
+			enderecoentrega: "Rua das Flores",
+			numeroenderecoentrega: "125",
+			bairroentrega: "Centro",
+			idestadoentrega: "SP",
+			cepentrega: "01001-000",
 			observacao: "Entregar no período da tarde.",
 			valor: "450.00",
 			descontosubtotal: "0",
@@ -358,7 +391,7 @@ export const DADOS_AMOSTRA_MODELO_IMPRESSAO_PEDIDO: DadosPreviewModeloImpressaoP
 				quantidade: "2",
 				preco: "100.00",
 				total: "200.00",
-				unidademedida: "UN",
+				unidademedida: "KG",
 				idcfop: null,
 			},
 			{

@@ -5,7 +5,9 @@ import {
 	IconArrowUp,
 	IconBuildingBank,
 } from "@tabler/icons-react";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { Badge } from "@/components/ui/badge";
+import { obterGradeEstatica } from "@/lib/obter-grade-listagem";
 import {
 	Card,
 	CardContent,
@@ -64,6 +66,7 @@ export function DashboardTable({ data, isLoading }: DashboardTableProps) {
 							data={data?.pagar || []}
 							isLoading={isLoading}
 							type="P"
+							nomeArquivo="ultimas-movimentacoes-pagar"
 						/>
 					</TabsContent>
 
@@ -72,6 +75,7 @@ export function DashboardTable({ data, isLoading }: DashboardTableProps) {
 							data={data?.receber || []}
 							isLoading={isLoading}
 							type="R"
+							nomeArquivo="ultimas-movimentacoes-receber"
 						/>
 					</TabsContent>
 
@@ -80,6 +84,7 @@ export function DashboardTable({ data, isLoading }: DashboardTableProps) {
 							data={data?.bancarias || []}
 							isLoading={isLoading}
 							type="B"
+							nomeArquivo="ultimas-movimentacoes-bancarias"
 						/>
 					</TabsContent>
 				</Tabs>
@@ -92,10 +97,12 @@ function TransactionTable({
 	data,
 	isLoading,
 	type,
+	nomeArquivo,
 }: {
 	data: UltimaMovimentacao[];
 	isLoading: boolean;
 	type: "P" | "R" | "B";
+	nomeArquivo: string;
 }) {
 	if (isLoading) {
 		return (
@@ -113,8 +120,38 @@ function TransactionTable({
 		);
 	}
 
+	const valorFormatado = (item: UltimaMovimentacao) =>
+		new Intl.NumberFormat("pt-BR", {
+			style: "currency",
+			currency: "BRL",
+		}).format(Number(item.valor));
+
 	return (
 		<div className="rounded-md border">
+			<div className="flex justify-end border-b px-3 py-2">
+				<BotaoExportarGrade
+					nomeArquivo={nomeArquivo}
+					desabilitado={data.length === 0}
+					obterGrade={() =>
+						obterGradeEstatica(
+							[
+								"Transação",
+								"Data",
+								"Status",
+								"Registrado Por",
+								"Valor",
+							],
+							data.map((item) => [
+								item.descricao,
+								item.data ? formatDataCivilBrasilia(item.data) : "-",
+								item.status,
+								item.usuario,
+								valorFormatado(item),
+							]),
+						)
+					}
+				/>
+			</div>
 			<Table>
 				<TableHeader>
 					<TableRow>

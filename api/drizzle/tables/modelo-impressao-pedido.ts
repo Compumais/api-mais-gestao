@@ -10,12 +10,15 @@ import {
 	varchar,
 } from "drizzle-orm/pg-core";
 import { empresa } from "./empresas.js";
+import type { CampoPersonalizadoOs } from "./modelo-impressao-ordem-servico.js";
 
 export type TipoBlocoModeloImpressaoPedido =
 	| "cabecalhoEmpresa"
 	| "titulo"
 	| "textoLivre"
 	| "dadosPedido"
+	| "entrega"
+	| "personalizado"
 	| "cliente"
 	| "observacao"
 	| "itens"
@@ -30,6 +33,9 @@ export type BlocoModeloImpressaoPedido = {
 	props?: {
 		titulo?: string;
 		texto?: string;
+		mostrarUnidade?: boolean;
+		tituloSecao?: string;
+		camposPersonalizados?: CampoPersonalizadoOs[];
 		campos?: string[];
 	};
 };

@@ -10,7 +10,8 @@ import {
 	useReactTable,
 } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { PageContainer } from "@/app/(auth)/components/page-container";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +35,11 @@ import {
 	STATUS_PEDIDO_COMPRA,
 } from "@/constants/compras-constants";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	type PedidoCompra,
 	pedidosCompraService,
@@ -134,18 +140,46 @@ export default function PedidosCompraPage() {
 		pageCount: data?.paginacao.totalPages ?? 0,
 	});
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!empresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const resposta = await pedidosCompraService.listar({
+				idempresa: empresa.id,
+				page,
+				limit,
+			});
+			return {
+				registros: resposta.data,
+				totalPages: resposta.paginacao.totalPages,
+			};
+		});
+	}, [empresa]);
+
 	return (
 		<PageContainer>
 			<div className="flex flex-col gap-4 py-4 md:py-6">
 				<div className="flex items-center justify-between px-4">
 					<h1 className="text-2xl font-bold">Pedidos de compra</h1>
-					<Button
-						className="gap-2"
-						onClick={() => router.push("/compras/pedidos/novo")}
-					>
-						<IconPlus className="size-4" />
-						Novo pedido
-					</Button>
+					<div className="flex flex-wrap items-center gap-2">
+						<BotaoExportarGrade
+							nomeArquivo="pedidos-compra"
+							desabilitado={!empresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
+						<Button
+							className="gap-2"
+							onClick={() => router.push("/compras/pedidos/novo")}
+						>
+							<IconPlus className="size-4" />
+							Novo pedido
+						</Button>
+					</div>
 				</div>
 				<div className="mx-4 rounded-lg border bg-card">
 					{!empresa ? (

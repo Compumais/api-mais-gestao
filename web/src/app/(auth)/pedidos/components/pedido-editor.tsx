@@ -58,8 +58,10 @@ import {
 	pedidoPodeFaturarNfe,
 } from "@/constants/dav-status";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useTituloAba } from "@/hooks/use-titulo-aba";
 import { salvarNovoPedidoDavSchema } from "@/schemas/dav.schema";
+import type { EnderecoEntregaDav } from "@/services/dav.service";
 import {
 	type AtualizarPedidoData,
 	davService,
@@ -70,6 +72,7 @@ import { entidadesService } from "@/services/entidades.service";
 import { produtosService } from "@/services/produtos.service";
 import { distribuirDescontosEmissaoNfe } from "@/util/distribuir-descontos-emissao-nfe";
 import { PageContainer } from "../../components/page-container";
+import { copiarEntrega, EnderecoEntrega } from "./endereco-entrega";
 import { ModalImprimirPedido } from "./modal-imprimir-pedido";
 import { ModalItemPedido } from "./modal-item-pedido";
 
@@ -101,10 +104,14 @@ type PedidoEditorProps = {
 export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 	const modoCriacao = !pedidoId;
 	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario({
+		detalheEditavel: true,
+	});
 	const searchParams = useSearchParams();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 
+	const [entrega, setEntrega] = useState<EnderecoEntregaDav>({});
 	const [idcliente, setIdcliente] = useState("");
 	const [idtipodocumento, setIdtipodocumento] = useState("");
 	const [idcondicaopagto, setIdcondicaopagto] = useState("");
@@ -118,6 +125,9 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 	const [itemEditando, setItemEditando] = useState<PedidoDavItem | null>(null);
 	const [indoParaEmissao, setIndoParaEmissao] = useState(false);
 	const [confirmandoCancelamento, setConfirmandoCancelamento] = useState(false);
+	const [pedidoConcluido, setPedidoConcluido] = useState<PedidoDav | null>(
+		null,
+	);
 	const [modalImpressaoAberto, setModalImpressaoAberto] = useState(false);
 
 	const { data: pedido, isLoading: carregandoPedido } = useQuery({
@@ -158,6 +168,24 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 
 	useEffect(() => {
 		if (!pedido) return;
+		const {
+			cepentrega,
+			enderecoentrega,
+			numeroenderecoentrega,
+			complementoentrega,
+			bairroentrega,
+			idcidadeentrega,
+			idestadoentrega,
+		} = pedido;
+		setEntrega({
+			cepentrega,
+			enderecoentrega,
+			numeroenderecoentrega,
+			complementoentrega,
+			bairroentrega,
+			idcidadeentrega,
+			idestadoentrega,
+		});
 		setIdcliente(pedido.idcliente ?? "");
 		setIdtipodocumento(pedido.idtipodocumentofinanceiro ?? "");
 		setIdcondicaopagto(pedido.idcondicaopagamento ?? "");
@@ -325,10 +353,12 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 	const podeConcluir = !pedidoFaturado && !pedidoCancelado && !pedidoFechado;
 
 	const pedidoParaImpressao = useMemo((): PedidoDav | null => {
+		if (pedidoConcluido) return pedidoConcluido;
 		if (!pedido) return null;
 		const cliente = entidadesLista?.find((item) => item.id === idcliente);
 		return {
 			...pedido,
+			...entrega,
 			idcliente: idcliente || pedido.idcliente,
 			nomecliente:
 				cliente?.razaosocial?.trim() ||
@@ -343,9 +373,11 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 			valor: totalPedido.toFixed(2),
 		};
 	}, [
+		pedidoConcluido,
 		pedido,
 		entidadesLista,
 		idcliente,
+		entrega,
 		observacao,
 		descontoNumero,
 		totalPedido,
@@ -355,17 +387,24 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 		() =>
 			itens.map((item) => ({
 				...item,
+				unidademedida:
+					item.unidademedida?.trim() ||
+					(item.idproduto
+						? mapaSaldosProdutos.get(item.idproduto)?.unidademedida
+						: null) ||
+					null,
 				nomeproduto:
 					item.nomeproduto ??
 					(item.idproduto ? mapaProdutos.get(item.idproduto) : undefined) ??
 					item.codigoproduto,
 			})),
-		[itens, mapaProdutos],
+		[itens, mapaProdutos, mapaSaldosProdutos],
 	);
 
 	function montarPayloadCabecalho(): AtualizarPedidoData {
 		const cliente = entidadesLista?.find((item) => item.id === idcliente);
 		return {
+			...entrega,
 			idcliente: idcliente || undefined,
 			nomecliente:
 				cliente?.razaosocial?.trim() || cliente?.nome?.trim() || undefined,
@@ -447,11 +486,11 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 			}
 
 			if (!pedidoId) throw new Error("Pedido não informado");
-			await davService.atualizar(pedidoId, {
+			const atualizado = await davService.atualizar(pedidoId, {
 				...montarPayloadCabecalho(),
 				...(opcoes?.concluir ? { status: DAV_STATUS.FECHADO } : {}),
 			});
-			return { vazio: false as const };
+			return { vazio: false as const, pedido: atualizado };
 		},
 		onSuccess: (resultado, opcoes) => {
 			if (resultado.vazio) {
@@ -469,22 +508,15 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 			void queryClient.invalidateQueries({
 				queryKey: ["produtos-pedido-busca", empresa?.id],
 			});
-			if (resultado.pedido) {
-				toast.success(opcoes?.concluir ? "Pedido concluído" : "Pedido salvo");
-				router.push(
-					opcoes?.concluir
-						? `/pedidos/${resultado.pedido.id}?imprimir=1`
-						: `/pedidos/${resultado.pedido.id}`,
-				);
-				return;
-			}
-			if (pedidoId) {
+			if (pedidoId)
 				void queryClient.invalidateQueries({ queryKey: ["pedido", pedidoId] });
-			}
 			toast.success(opcoes?.concluir ? "Pedido concluído" : "Pedido salvo");
 			if (opcoes?.concluir) {
+				setPedidoConcluido(resultado.pedido);
 				setModalImpressaoAberto(true);
+				return;
 			}
+			fecharAposSalvar(hrefListaPedidos);
 		},
 		onError: (erro) => {
 			toast.error("Erro ao salvar pedido", {
@@ -773,11 +805,15 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 			<div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 md:p-6">
 				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 					<div className="space-y-1.5">
-						<Button variant="ghost" size="sm" asChild className="-ml-2 w-fit">
-							<Link href={hrefListaPedidos}>
-								<ArrowLeft className="h-4 w-4" aria-hidden="true" />
-								{origemPos ? "Pedidos da maquininha" : "Pedidos"}
-							</Link>
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							className="-ml-2 w-fit"
+							onClick={() => fecharAposCancelar(hrefListaPedidos)}
+						>
+							<ArrowLeft className="h-4 w-4" aria-hidden="true" />
+							{origemPos ? "Pedidos da maquininha" : "Pedidos"}
 						</Button>
 						<div className="flex flex-wrap items-center gap-2">
 							<h1 className="text-2xl font-semibold tracking-tight">
@@ -911,7 +947,12 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 											entidade.cnpjcpf,
 									}))}
 									value={idcliente}
-									onChange={setIdcliente}
+									onChange={(id) => {
+										setIdcliente(id);
+										setEntrega(
+											copiarEntrega(entidadesLista?.find((e) => e.id === id)),
+										);
+									}}
 									placeholder="Selecione o cliente"
 									searchPlaceholder="Buscar cliente por nome, razão social ou CPF/CNPJ..."
 									emptyMessage="Nenhum cliente encontrado."
@@ -920,6 +961,13 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 							</Field>
 						</div>
 
+						<EnderecoEntrega
+							key={idcliente}
+							valor={entrega}
+							alterar={setEntrega}
+							cliente={entidadesLista?.find((e) => e.id === idcliente)}
+							bloqueado={pedidoFaturado || pedidoCancelado}
+						/>
 						<div className="mt-4">
 							<CamposIntegracaoNfVenda
 								variante="pedido"
@@ -1305,7 +1353,10 @@ export function PedidoEditor({ pedidoId }: PedidoEditorProps) {
 			{pedidoParaImpressao && (
 				<ModalImprimirPedido
 					open={modalImpressaoAberto}
-					onClose={() => setModalImpressaoAberto(false)}
+					onClose={() => {
+						setModalImpressaoAberto(false);
+						if (pedidoConcluido) fecharAposSalvar(hrefListaPedidos);
+					}}
 					idempresa={empresa.id}
 					empresa={empresa}
 					pedido={pedidoParaImpressao}

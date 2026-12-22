@@ -11,6 +11,7 @@ export async function buscarEmpresasUsuario(userId: string): Promise<Empresa[]> 
 	const { data } = await empresasService.listar({
 		idusuario: userId,
 		idproprietario: userId,
+		limit: 100,
 	});
 	return data;
 }

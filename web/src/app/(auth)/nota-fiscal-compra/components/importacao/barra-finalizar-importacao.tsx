@@ -2,13 +2,13 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type FinalizarRascunhoFormData,
 	finalizarRascunhoSchema,
@@ -42,7 +42,9 @@ export function BarraFinalizarImportacao({
 	idRascunho,
 	dados,
 }: BarraFinalizarImportacaoProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario({
+		detalheEditavel: true,
+	});
 	const queryClient = useQueryClient();
 	const pendencias = contarPendenciasItens(dados.itens);
 	const itensSemPrecoVenda = useMemo(
@@ -104,7 +106,7 @@ export function BarraFinalizarImportacao({
 			}
 			queryClient.invalidateQueries({ queryKey: ["notas-fiscais-compra"] });
 			queryClient.invalidateQueries({ queryKey: ["rascunhos-importacao-nf"] });
-			router.push("/nota-fiscal-compra");
+			fecharAposSalvar("/nota-fiscal-compra");
 		},
 		onError: (error: Error) => toast.error(error.message),
 	});
@@ -152,7 +154,7 @@ export function BarraFinalizarImportacao({
 			notaFiscalService.excluirRascunhoImportacao(idRascunho, idempresa),
 		onSuccess: () => {
 			toast.success("Rascunho descartado");
-			router.push("/nota-fiscal-compra");
+			fecharAposCancelar("/nota-fiscal-compra");
 		},
 		onError: (error: Error) => toast.error(error.message),
 	});

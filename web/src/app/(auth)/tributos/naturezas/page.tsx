@@ -17,8 +17,9 @@ import {
 	useReactTable,
 } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { toast } from "sonner";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,11 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { obterLabelTipoProduto } from "@/constants/tipo-produto";
 import { useEmpresa } from "@/hooks/use-empresa";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	type Cfop,
 	cfopService,
@@ -213,6 +219,26 @@ export default function NaturezasPage() {
 		onDelete: handleDelete,
 	});
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!localStorageEmpresa) return [];
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const res = await cfopService.listar({
+				idempresa: localStorageEmpresa.id,
+				page,
+				limit,
+				codigo: filtroCodigo || undefined,
+				descricao: filtroDescricao || undefined,
+				tipomovimento: filtroTipo === "todos" ? undefined : filtroTipo,
+			});
+			return { registros: res.data, totalPages: res.paginacao.totalPages };
+		});
+	}, [
+		localStorageEmpresa,
+		filtroCodigo,
+		filtroDescricao,
+		filtroTipo,
+	]);
+
 	const table = useReactTable({
 		data: data?.data || [],
 		columns,
@@ -235,14 +261,25 @@ export default function NaturezasPage() {
 				<h1 id="naturezas-titulo" className="text-2xl font-bold">
 					Naturezas
 				</h1>
-				<Button
-					onClick={() => router.push(`${ROTA_BASE}/novo`)}
-					className="gap-2"
-					disabled={!localStorageEmpresa}
-				>
-					<IconPlus className="size-4" />
-					Cadastrar natureza
-				</Button>
+				<div className="flex flex-wrap items-center gap-2">
+					<BotaoExportarGrade
+						nomeArquivo="naturezas"
+						desabilitado={!localStorageEmpresa}
+						obterGrade={async (escopo) =>
+							escopo === "visualizada"
+								? gradeDaTabela(table, "pagina")
+								: gradeDeRegistros(table, await buscarFiltrados())
+						}
+					/>
+					<Button
+						onClick={() => router.push(`${ROTA_BASE}/novo`)}
+						className="gap-2"
+						disabled={!localStorageEmpresa}
+					>
+						<IconPlus className="size-4" />
+						Cadastrar natureza
+					</Button>
+				</div>
 			</div>
 
 			<div className="rounded-lg border bg-card">

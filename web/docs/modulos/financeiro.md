@@ -78,3 +78,7 @@ Perfis `proprietario`, `admin`, `financeiro`. `/contas-pagar`, `/contas-receber`
 - Tratar “Conciliação” do menu como página: a URL é `#`.
 - Importar OFX sem invalidar `["conta-corrente-lancamentos"]`: a grade de movimentação não mostra as linhas novas.
 - Recalcular saldo ou DRE no front. Relatório e dashboard consomem endpoints próprios.
+
+## Exclusão de movimentações vinculadas
+
+A ação Excluir consulta a prévia da API. Para uma baixa vinculada, o diálogo apresenta Estornar baixa, o título, o valor a reabrir e todas as contas afetadas. O DELETE envia a versão da prévia. Se os dados mudarem, o usuário precisa consultar e confirmar novamente. Após sucesso, invalidar movimentações, financeiro, histórico de baixas, contas e indicadores. Movimentos avulsos mantêm a exclusão.

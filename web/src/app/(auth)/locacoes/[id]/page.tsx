@@ -15,8 +15,8 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { useChaveGoogleMaps } from "@/hooks/use-chave-google-maps";
 import { useEmpresa } from "@/hooks/use-empresa";
-import { googleMapsDisponivel } from "@/lib/google-maps";
 import {
 	formatarDataBr,
 	formatarMoeda,
@@ -35,6 +35,7 @@ const SITUACAO: Record<string, string> = {
 export default function LocacaoDetalhePage() {
 	const params = useParams<{ id: string }>();
 	const { empresa } = useEmpresa();
+	const { disponivel, carregando: carregandoMapa } = useChaveGoogleMaps();
 	const router = useRouter();
 	const queryClient = useQueryClient();
 	const [fecharAberto, setFecharAberto] = useState(false);
@@ -107,21 +108,29 @@ export default function LocacaoDetalhePage() {
 						<div className="rounded-lg border bg-card p-4 text-sm grid gap-1">
 							<p>Início: {formatarDataBr(data.datainicio)}</p>
 							<p>Endereço de alocação: {endereco || "Não informado"}</p>
-							{data.latitude && data.longitude && googleMapsDisponivel() && (
+							{data.latitude && data.longitude && (
 								<div className="pt-2 grid gap-2">
-									<MapaGoogle
-										className="h-64"
-										ajustarEnquadramento
-										marcadores={[
-											{
-												id: data.id,
-												latitude: Number(data.latitude),
-												longitude: Number(data.longitude),
-												titulo: `Locação ${data.codigo}`,
-												detalhe: endereco,
-											},
-										]}
-									/>
+									{carregandoMapa ? (
+										<p className="text-muted-foreground">Carregando mapa...</p>
+									) : disponivel ? (
+										<MapaGoogle
+											className="h-64"
+											ajustarEnquadramento
+											marcadores={[
+												{
+													id: data.id,
+													latitude: Number(data.latitude),
+													longitude: Number(data.longitude),
+													titulo: `Locação ${data.codigo}`,
+													detalhe: endereco,
+												},
+											]}
+										/>
+									) : (
+										<p className="text-muted-foreground">
+											O administrador ainda não configurou a chave do Google Maps.
+										</p>
+									)}
 									<Button asChild variant="outline" className="w-fit">
 										<Link href={`/locacoes/mapa?focar=${data.id}`}>
 											Ver equipamentos locados

@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { PageContainer } from "@/app/(auth)/components/page-container";
@@ -23,6 +23,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type CriarPlanoContasFormData,
 	criarPlanoContasSchema,
@@ -31,7 +32,7 @@ import { planoContasService } from "@/services/plano-contas.service";
 
 export default function Page() {
 	const searchParams = useSearchParams();
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa } = useEmpresa();
 
@@ -83,7 +84,7 @@ export default function Page() {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["plano-contas"] });
 			toast.success("Plano de contas criado com sucesso!");
-			router.push("/plano-contas");
+			fecharAposSalvar("/plano-contas");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao criar plano de contas");
@@ -145,7 +146,7 @@ export default function Page() {
 						<Button
 							type="button"
 							variant="outline"
-							onClick={() => router.back()}
+							onClick={() => fecharAposCancelar()}
 						>
 							Voltar
 						</Button>
@@ -298,7 +299,7 @@ export default function Page() {
 							<Button
 								type="button"
 								variant="outline"
-								onClick={() => router.back()}
+								onClick={() => fecharAposCancelar()}
 							>
 								Cancelar
 							</Button>

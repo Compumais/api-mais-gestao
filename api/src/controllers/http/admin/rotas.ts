@@ -9,11 +9,6 @@ import {
 	listarCategoriasAjudaPostsAdminService,
 } from "@/service/admin/gerenciar-ajuda-posts.js";
 import {
-	ErroImagemAjuda,
-	LIMITE_IMAGEM_AJUDA,
-	salvarImagemAjuda,
-} from "@/service/ajuda/armazenamento-imagem-ajuda.js";
-import {
 	ativarEmpresaAdminService,
 	criarEmpresaAdminService,
 	inativarEmpresaAdminService,
@@ -40,10 +35,21 @@ import {
 	ativarUsuarioAdminService,
 	atualizarUsuarioAdminService,
 	criarUsuarioAdminService,
+	definirEmpresasUsuarioContabilidadeService,
 	inativarUsuarioAdminService,
+	listarEmpresasUsuarioAdminService,
 } from "@/service/admin/gerenciar-usuarios.js";
 import { limparBaseEmpresaService } from "@/service/admin/limpar-base-empresa.js";
 import { listarUsuariosAdminService } from "@/service/admin/listar-usuarios.js";
+import {
+	listarContasCorrenteAdminService,
+	recalcularSaldoContaCorrenteAdminService,
+} from "@/service/admin/recalcular-saldo-conta-corrente.js";
+import {
+	ErroImagemAjuda,
+	LIMITE_IMAGEM_AJUDA,
+	salvarImagemAjuda,
+} from "@/service/ajuda/armazenamento-imagem-ajuda.js";
 import { httpErroInterno } from "@/util/http-util.js";
 import { perfilUsuarioSchema } from "@/util/usuario-perfil.js";
 import { verifyJwt } from "../../middleware/verify-jwt.js";
@@ -243,6 +249,31 @@ export async function adminRotas(app: FastifyInstance) {
 		);
 	});
 
+	app.get("/admin/usuarios/:id/empresas", async (request, reply) => {
+		const params = z.object({ id: z.string().min(1) }).parse(request.params);
+		return enviarResultado(
+			reply,
+			await listarEmpresasUsuarioAdminService(params.id),
+		);
+	});
+
+	app.put("/admin/usuarios/:id/empresas", async (request, reply) => {
+		const params = z.object({ id: z.string().min(1) }).parse(request.params);
+		const body = z
+			.object({
+				empresasIds: z.array(z.string().uuid()),
+			})
+			.parse(request.body);
+
+		return enviarResultado(
+			reply,
+			await definirEmpresasUsuarioContabilidadeService({
+				idusuario: params.id,
+				empresasIds: body.empresasIds,
+			}),
+		);
+	});
+
 	app.post("/admin/usuarios/:id/associar-empresa", async (request, reply) => {
 		const params = z.object({ id: z.string() }).parse(request.params);
 		const body = z
@@ -283,6 +314,32 @@ export async function adminRotas(app: FastifyInstance) {
 			await ativarEmpresaAdminService({ id: params.id }),
 		);
 	});
+
+	app.get("/admin/empresas/:id/contas-correntes", async (request, reply) => {
+		const params = z.object({ id: z.string().min(1) }).parse(request.params);
+		return enviarResultado(
+			reply,
+			await listarContasCorrenteAdminService(params.id),
+		);
+	});
+
+	app.post(
+		"/admin/contas-correntes/:id/recalcular-saldo",
+		async (request, reply) => {
+			if (!request.user) {
+				return reply.status(401).send({ error: "Não autorizado" });
+			}
+			const params = z.object({ id: z.string().min(1) }).parse(request.params);
+			const resultado = await recalcularSaldoContaCorrenteAdminService({
+				idcontacorrente: params.id,
+				idusuario: request.user.id,
+			});
+			if (!resultado.success) {
+				return reply.status(resultado.status).send(resultado);
+			}
+			return reply.status(resultado.status).send(resultado.body);
+		},
+	);
 
 	app.post("/admin/empresas/:id/limpar-base", async (request, reply) => {
 		if (!request.user) {
@@ -447,9 +504,7 @@ export async function adminRotas(app: FastifyInstance) {
 					});
 				}
 				console.error(erro);
-				return reply
-					.status(httpErroInterno().status)
-					.send(httpErroInterno());
+				return reply.status(httpErroInterno().status).send(httpErroInterno());
 			}
 		},
 	);

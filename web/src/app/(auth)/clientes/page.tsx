@@ -17,12 +17,13 @@ import {
 	getCoreRowModel,
 	useReactTable,
 } from "@tanstack/react-table";
-import { Download, FileDown, FileSpreadsheet, FileText } from "lucide-react";
+import { Download, FileSpreadsheet, FileText } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ImportarClientesDialog } from "@/app/(auth)/clientes/components/importar-clientes-dialog";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
+import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -59,6 +60,11 @@ import {
 	useColunasTabelaPersistidas,
 } from "@/hooks/use-preferencias-ui-usuario";
 import { baixarArquivo } from "@/lib/baixar-arquivo";
+import {
+	coletarTodasAsPaginas,
+	gradeDaTabela,
+	gradeDeRegistros,
+} from "@/lib/exportar-grade";
 import {
 	type Entidade,
 	entidadesService,
@@ -300,30 +306,6 @@ export default function ClientesPage() {
 		},
 	});
 
-	const exportarClientesMutation = useMutation({
-		mutationFn: async () => {
-			if (!localStorageEmpresa) {
-				throw new Error("Empresa não selecionada");
-			}
-			return entidadesService.exportar(
-				montarParamsFiltroClientes({
-					idempresa: localStorageEmpresa.id,
-					qAplicado,
-					filtrosColuna,
-					ordenarPor,
-					ordem,
-				}),
-			);
-		},
-		onSuccess: (blob) => {
-			baixarArquivo(blob, "clientes.csv");
-			toast.success("Clientes exportados com sucesso");
-		},
-		onError: (error: Error) => {
-			toast.error(error.message || "Erro ao exportar clientes");
-		},
-	});
-
 	const handleEdit = useCallback(
 		(entidade: Entidade) => {
 			router.push(`/clientes/${entidade.id}/editar`);
@@ -422,6 +404,35 @@ export default function ClientesPage() {
 	const comFiltros =
 		!!qAplicado || filtrosColunaAtivos(filtrosColuna) || !!ordenarPor;
 
+	const buscarFiltrados = useCallback(async () => {
+		if (!localStorageEmpresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		return coletarTodasAsPaginas(async (page, limit) => {
+			const resposta = await entidadesService.listar({
+				...montarParamsFiltroClientes({
+					idempresa: localStorageEmpresa.id,
+					qAplicado,
+					filtrosColuna,
+					ordenarPor,
+					ordem,
+				}),
+				page,
+				limit,
+			});
+			return {
+				registros: resposta.data,
+				totalPages: resposta.paginacao.totalPages,
+			};
+		});
+	}, [
+		localStorageEmpresa,
+		qAplicado,
+		filtrosColuna,
+		ordenarPor,
+		ordem,
+	]);
+
 	return (
 		<PageContainer>
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
@@ -476,19 +487,17 @@ export default function ClientesPage() {
 										</DropdownMenuItem>
 									</DropdownMenuSubContent>
 								</DropdownMenuSub>
-								<DropdownMenuItem
-									onClick={() => exportarClientesMutation.mutate()}
-									disabled={
-										!localStorageEmpresa || exportarClientesMutation.isPending
-									}
-								>
-									<FileDown className="h-4 w-4" aria-hidden="true" />
-									{exportarClientesMutation.isPending
-										? "Exportando..."
-										: "Exportar CSV"}
-								</DropdownMenuItem>
 							</DropdownMenuContent>
 						</DropdownMenu>
+						<BotaoExportarGrade
+							nomeArquivo="clientes"
+							desabilitado={!localStorageEmpresa}
+							obterGrade={async (escopo) =>
+								escopo === "visualizada"
+									? gradeDaTabela(table, "pagina")
+									: gradeDeRegistros(table, await buscarFiltrados())
+							}
+						/>
 						<Button
 							onClick={() => router.push("/clientes/novo")}
 							className="gap-2"

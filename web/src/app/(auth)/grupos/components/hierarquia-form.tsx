@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -24,6 +23,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useProximoCodigo } from "@/hooks/use-proximo-codigo";
 import {
 	FOTO_GRUPO_MAX_BYTES,
@@ -64,7 +64,7 @@ function parseSelectNumber(valor?: string): number | null {
 }
 
 export function HierarquiaForm(props: HierarquiaFormProps) {
-	const router = useRouter();
+	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 
@@ -147,7 +147,7 @@ export function HierarquiaForm(props: HierarquiaFormProps) {
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ["hierarquias"] });
 			toast.success("Hierarquia cadastrada com sucesso!");
-			router.push("/grupos");
+			fecharAposSalvar("/grupos");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao cadastrar hierarquia");
@@ -167,7 +167,7 @@ export function HierarquiaForm(props: HierarquiaFormProps) {
 			onSuccess: () => {
 				queryClient.invalidateQueries({ queryKey: ["hierarquias"] });
 				toast.success("Hierarquia atualizada com sucesso!");
-				router.push("/grupos");
+				fecharAposSalvar("/grupos");
 			},
 			onError: (error: Error) => {
 				toast.error(error.message || "Erro ao atualizar hierarquia");
@@ -384,7 +384,7 @@ export function HierarquiaForm(props: HierarquiaFormProps) {
 				</div>
 
 				<div className="mt-6 flex justify-end gap-2">
-					<Button type="button" variant="outline" onClick={() => router.back()}>
+					<Button type="button" variant="outline" onClick={() => fecharAposCancelar()}>
 						Cancelar
 					</Button>
 					<Button type="submit" disabled={isPending}>
