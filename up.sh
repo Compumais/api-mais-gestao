@@ -81,7 +81,7 @@ achar_compose() {
 esperar_http() {
 	local url="$1" nome="$2" tentativas="${3:-30}" i codigo
 	for ((i = 1; i <= tentativas; i++)); do
-		codigo="$(curl -sS -o /dev/null -w '%{http_code}' -m 5 "$url" || true)"
+		codigo="$(curl -sSL -o /dev/null -w '%{http_code}' -m 5 "$url" || true)"
 		if [[ "$codigo" == "200" ]]; then
 			ok "$nome respondeu 200 em $url"
 			return 0
