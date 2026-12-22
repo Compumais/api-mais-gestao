@@ -85,4 +85,14 @@ describe("distribuirDescontosEmissaoNfe", () => {
 
 		expect(resultado.erros[0]?.caminho).toEqual(["itens", 0, "desconto"]);
 	});
+
+	it("arredonda bruto 7.5 x 174.67 (1310.025) para 1310.03 sem ruído IEEE 754", () => {
+		const resultado = distribuirDescontosEmissaoNfe([
+			{ quantidade: 7.5, valorUnitario: 174.67, desconto: 0.02 },
+		]);
+
+		expect(resultado.linhas[0]?.bruto).toBe(1310.03);
+		expect(resultado.linhas[0]?.descontoEfetivo).toBe(0.02);
+		expect(resultado.linhas[0]?.liquido).toBe(1310.01);
+	});
 });

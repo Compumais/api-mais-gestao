@@ -78,9 +78,7 @@ export type TotaisFiscaisEmissaoNfe = {
 	totalNota: number;
 };
 
-function round2(value: number): number {
-	return Math.round((value + Number.EPSILON) * 100) / 100;
-}
+import { round2 } from "@/util/arredondar-moeda.js";
 
 function paraNumero(valor?: number | string | null): number {
 	if (valor == null || valor === "") return 0;

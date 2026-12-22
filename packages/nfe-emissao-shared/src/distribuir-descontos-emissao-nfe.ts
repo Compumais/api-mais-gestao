@@ -1,3 +1,5 @@
+import { round2 } from "./arredondar-moeda";
+
 export type ItemDescontoEmissao = {
 	quantidade: number;
 	valorUnitario: number;
@@ -24,10 +26,6 @@ export type DistribuicaoDescontoEmissao = {
 	linhas: LinhaDescontoEmissao[];
 	erros: ErroDescontoEmissao[];
 };
-
-function round2(valor: number): number {
-	return Math.round((valor + Number.EPSILON) * 100) / 100;
-}
 
 /**
  * Espelha `api/src/util/distribuir-descontos-emissao-nfe.ts`.

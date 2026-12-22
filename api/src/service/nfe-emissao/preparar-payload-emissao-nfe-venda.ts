@@ -38,6 +38,7 @@ import {
 	isAmbienteHomologacao,
 	resolverAmbienteSefaz,
 } from "@/util/ambiente-sefaz.js";
+import { round2 } from "@/util/arredondar-moeda.js";
 import { calcularTotaisFiscaisEmissaoNfe } from "@/util/calcular-totais-fiscais-emissao-nfe.js";
 import {
 	emissaoRequerDocumentoReferenciado,
@@ -849,16 +850,13 @@ export async function prepararPayloadEmissaoNfeVenda(
 		return httpBadRequest(erroLocalEntrega);
 	}
 
-	const vProd = itens.reduce(
-		(acc, item) => acc + item.quantidade * item.valorUnitario,
-		0,
-	);
 	const vFrete = totais?.frete ?? 0;
 	const totaisFiscais = calcularTotaisFiscaisEmissaoNfe(
 		crt,
 		itensComRastros,
 		totais ?? {},
 	);
+	const vProd = totaisFiscais.totalProdutos;
 	const vDesc = totaisFiscais.desconto;
 
 	let pagamentoResolvido: PagamentoPayloadNfe | undefined =
@@ -904,6 +902,21 @@ export async function prepararPayloadEmissaoNfeVenda(
 		finNFe,
 		valorNota: totaisFiscais.totalNota,
 	});
+	// Alinha eventual divergência de 1 centavo de arredondamento em pagamento único sem troco
+	if (
+		finNFe !== FIN_NFE_DEVOLUCAO &&
+		pagamentoBase.formas.length === 1 &&
+		(pagamentoResolvido?.vTroco ?? 0) === 0
+	) {
+		const unicaForma = pagamentoBase.formas[0];
+		if (
+			unicaForma &&
+			unicaForma.tPag !== "90" &&
+			Math.abs(round2(unicaForma.vPag) - totaisFiscais.totalNota) <= 0.01
+		) {
+			unicaForma.vPag = totaisFiscais.totalNota;
+		}
+	}
 	const pagamentoNormalizado: PagamentoPayloadNfe =
 		finNFe !== FIN_NFE_DEVOLUCAO && pagamentoResolvido?.vTroco !== undefined
 			? { ...pagamentoBase, vTroco: pagamentoResolvido.vTroco }

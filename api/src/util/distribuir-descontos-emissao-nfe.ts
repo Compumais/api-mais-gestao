@@ -1,3 +1,5 @@
+import { round2 } from "@/util/arredondar-moeda.js";
+
 export type ItemDescontoEmissao = {
 	quantidade: number;
 	valorUnitario: number;
@@ -24,10 +26,6 @@ export type DistribuicaoDescontoEmissao = {
 	linhas: LinhaDescontoEmissao[];
 	erros: ErroDescontoEmissao[];
 };
-
-function round2(valor: number): number {
-	return Math.round((valor + Number.EPSILON) * 100) / 100;
-}
 
 /**
  * Soma o desconto explícito de cada item com o rateio do desconto global.

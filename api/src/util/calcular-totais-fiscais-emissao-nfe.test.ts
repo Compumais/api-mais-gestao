@@ -413,4 +413,23 @@ describe("calcularTotaisFiscaisEmissaoNfe", () => {
 		expect(apiTotais.valorCofins).toBe(3);
 		expect(sharedTotais).toEqual(apiTotais);
 	});
+
+	it("arredonda meio centavo (7.5 x 174.67 = 1310.025) para 1310.03 em API e shared, fechando 1310.01 com desconto 0.02", () => {
+		const itens = [
+			{
+				quantidade: 7.5,
+				valorUnitario: 174.67,
+				desconto: 0.02,
+				csosn: "102",
+			},
+		];
+
+		const apiTotais = calcularTotaisFiscaisEmissaoNfe(1, itens, {});
+		const sharedTotais = calcularTotaisShared(1, itens, {});
+
+		expect(apiTotais.totalProdutos).toBe(1310.03);
+		expect(apiTotais.desconto).toBe(0.02);
+		expect(apiTotais.totalNota).toBe(1310.01);
+		expect(sharedTotais).toEqual(apiTotais);
+	});
 });

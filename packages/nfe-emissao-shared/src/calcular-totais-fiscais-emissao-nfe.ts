@@ -1,3 +1,4 @@
+import { round2 } from "./arredondar-moeda";
 import { distribuirDescontosEmissaoNfeLimitado } from "./distribuir-descontos-emissao-nfe";
 
 export type ItemTributacaoEmissaoNfe = {
@@ -102,10 +103,6 @@ const CST_PIS_COFINS_OUTR = new Set([
 	"98",
 	"99",
 ]);
-
-function round2(value: number): number {
-	return Math.round((value + Number.EPSILON) * 100) / 100;
-}
 
 function paraNumero(valor?: number | string | null): number {
 	if (valor == null || valor === "") return 0;

@@ -6,6 +6,7 @@ import {
 	postJsonCalculadora,
 } from "@/lib/calculadora-rtc-client.js";
 import type { ItemPayloadNfe } from "@/service/nfe-emissao/contexto-emissao-nfe.js";
+import { round2 } from "@/util/arredondar-moeda.js";
 import type { IbsCbsItemPayload } from "@/util/ibs-cbs-emissao-nfe.js";
 import {
 	mapearIbsCbsRegimeRegular,
@@ -267,8 +268,8 @@ async function calcularRegimeRegular<T extends ItemComIbs>(
 				`${item.descricao || `item ${indice + 1}`}: NCM de 8 dígitos é obrigatória no cálculo RTC.`,
 			);
 		}
-		const vProd = Number(((item.quantidade ?? 0) * (item.valorUnitario ?? 0)).toFixed(2));
-		const vDesc = Number((item.desconto ?? 0).toFixed(2));
+		const vProd = round2((item.quantidade ?? 0) * (item.valorUnitario ?? 0));
+		const vDesc = round2(item.desconto ?? 0);
 		const base = await baseUnificada({
 			caminho: "/api/calculadora/base-calculo/base-calculo-unificada",
 			ano,

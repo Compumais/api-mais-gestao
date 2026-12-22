@@ -1,5 +1,6 @@
 import type { ValidacaoFiscalItem } from "@/model/regra-fiscal-model.js";
 import type { ItemPayloadNfe } from "@/service/nfe-emissao/contexto-emissao-nfe.js";
+import { round2 } from "@/util/arredondar-moeda.js";
 import { calcularTotaisFiscaisEmissaoNfe } from "@/util/calcular-totais-fiscais-emissao-nfe.js";
 import {
 	montarCofinsItemNfe,
@@ -152,10 +153,6 @@ const CST_SEM_ICMS_PROPRIO = new Set([
 ]);
 
 const CST_VALIDA_528 = new Set(["00", "10", "20", "70"]);
-
-function round2(value: number): number {
-	return Math.round((value + Number.EPSILON) * 100) / 100;
-}
 
 function excedeTolerancia(
 	actual: number,

@@ -1,3 +1,4 @@
+export * from "./arredondar-moeda";
 export * from "./ind-pres-nfe";
 export * from "./distribuir-descontos-emissao-nfe";
 export * from "./normalizar-pagamento-emissao-nfe";

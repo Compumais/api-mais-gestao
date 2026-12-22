@@ -33,7 +33,7 @@ import { cestService } from "@/services/cest.service";
 import { produtosService } from "@/services/produtos.service";
 import { taxaUfService } from "@/services/taxauf.service";
 import { OPCOES_CSOSN, OPCOES_CST_ICMS, OPCOES_CST_PIS_COFINS } from "@/util/cst-produto-util";
-import { cstSemIcmsProprio } from "@/util/calcular-totais-fiscais-emissao-nfe";
+import { cstSemIcmsProprio, round2 } from "@/util/calcular-totais-fiscais-emissao-nfe";
 import {
 	codigoCfopPorId,
 	empresaUsaCsosn,
@@ -381,16 +381,16 @@ export function ModalItemEmissao({
 		});
 	}
 
-	const totalItem = (item.quantidade || 0) * (item.valorUnitario || 0);
+	const totalItem = round2((item.quantidade || 0) * (item.valorUnitario || 0));
 	const descontoItem = Math.min(
-		Math.max(0, item.desconto ?? 0),
-		Math.round(totalItem * 100) / 100,
+		round2(Math.max(0, item.desconto ?? 0)),
+		totalItem,
 	);
-	const liquidoItem = Math.round((totalItem - descontoItem) * 100) / 100;
+	const liquidoItem = round2(totalItem - descontoItem);
 
 	function handleConfirmar() {
-		const bruto = Math.round(totalItem * 100) / 100;
-		const descontoInformado = Math.round(Math.max(0, item.desconto ?? 0) * 100) / 100;
+		const bruto = totalItem;
+		const descontoInformado = round2(Math.max(0, item.desconto ?? 0));
 		if (descontoInformado > bruto + 0.001) {
 			toast.error("O desconto do item não pode ser maior que o valor bruto.");
 			return;
