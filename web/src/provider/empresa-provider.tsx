@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
 	useCallback,
@@ -83,6 +84,7 @@ function lerEmpresaStorage(): Empresa | null {
 
 export function EmpresaProvider({ children }: { children: React.ReactNode }) {
 	const [empresa, setEmpresa] = useState<Empresa | null>(null);
+	const queryClient = useQueryClient();
 
 	useEffect(() => {
 		setEmpresa(lerEmpresaStorage());
@@ -106,14 +108,18 @@ export function EmpresaProvider({ children }: { children: React.ReactNode }) {
 	}, []);
 
 	const selecionarEmpresa = useCallback((novaEmpresa: Empresa) => {
+		queryClient.clear();
 		localStorage.setItem(EMPRESA_SELECIONADA_KEY, JSON.stringify(novaEmpresa));
 		setEmpresa(novaEmpresa);
-	}, []);
+		window.dispatchEvent(new CustomEvent("empresa:alterada"));
+	}, [queryClient]);
 
 	const clearEmpresa = useCallback(() => {
+		queryClient.clear();
 		localStorage.removeItem(EMPRESA_SELECIONADA_KEY);
 		setEmpresa(null);
-	}, []);
+		window.dispatchEvent(new CustomEvent("empresa:limpar"));
+	}, [queryClient]);
 
 	const listarEmpresas = useCallback(
 		async (params: {

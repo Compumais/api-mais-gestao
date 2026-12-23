@@ -28,7 +28,14 @@ export default defineConfig({
 
 		// Arquivos de teste
 		include: ["**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
-		exclude: ["node_modules", "dist", ".idea", ".git", ".cache"],
+		exclude: [
+			"node_modules",
+			"dist",
+			".idea",
+			".git",
+			".cache",
+			"src/test/integration/**",
+		],
 
 		// Setup files
 		setupFiles: ["./src/test/setup.ts"],

@@ -136,7 +136,8 @@ import { pararAgendador } from "./worker/agendador.js";
 import { fecharConexoesBanco } from "./repositories/connection.js";
 import { registrarErroValidacaoFastify } from "./util/registrar-erro-validacao-fastify.js";
 
-export const app = Fastify({ logger: true, trustProxy: true });
+export async function createApiApp() {
+	const app = Fastify({ logger: true, trustProxy: true });
 
 registrarErroValidacaoFastify(app);
 
@@ -704,11 +705,17 @@ app.register(configuracaoPdvRotas);
 app.addHook("preHandler", verificarAcessoGarcom);
 app.addHook("preHandler", resolveEmpresaContext);
 
-app.listen({ port: 3333 }).then(() => {
+	return app;
+}
+
+export const app = await createApiApp();
+
+if (process.env.NODE_ENV !== "test" && process.env.API_DISABLE_LISTEN !== "true") {
+	await app.listen({ port: 3333 });
 	console.log("HTTP server running on port 3333");
 	console.log(`Swagger documentation available at ${getApiBaseUrl()}/docs`);
 	registrarAgendador();
-});
+}
 
 let encerrandoServidor = false;
 

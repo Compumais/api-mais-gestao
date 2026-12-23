@@ -94,6 +94,35 @@ jobs:
       - name: Unit tests
         run: npm run test:unit
 
+      - name: Integration tenancy tests
+        run: npm run test:integration
+
+  web-unit-tenancy:
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true' || needs.changes.outputs.workflow == 'true' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Web tenancy tests
+        run: pnpm run test
+
   web-lint-build:
     needs: changes
     if: needs.changes.outputs.web == 'true' || needs.changes.outputs.workflow == 'true' || github.event_name == 'push'

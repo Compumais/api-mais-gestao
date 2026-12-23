@@ -65,3 +65,5 @@ scratch/
 
 # Calculadoras oficiais da Receita Federal (clones locais na raiz)
 /calculadoras-rtc/
+
+.codex

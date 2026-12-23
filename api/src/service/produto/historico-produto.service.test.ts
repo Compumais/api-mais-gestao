@@ -39,7 +39,7 @@ describe("histórico nas mutações de produto", () => {
 
 	it("cria produto e histórico na mesma chamada transacional", async () => {
 		vi.mocked(historicoRepository.criarProdutoComHistorico).mockResolvedValue(
-			produto,
+			{ ...produto, idbancoimagem: null },
 		);
 
 		const resultado = await criarProdutoService({
@@ -50,7 +50,7 @@ describe("histórico nas mutações de produto", () => {
 
 		expect(resultado.success).toBe(true);
 		expect(historicoRepository.criarProdutoComHistorico).toHaveBeenCalledWith(
-			produto,
+			{ ...produto, idbancoimagem: null },
 			{ idusuario: "usuario-1", ip: "127.0.0.1" },
 		);
 	});
