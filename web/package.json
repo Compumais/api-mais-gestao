@@ -25,7 +25,7 @@
 		"@dnd-kit/utilities": "^3.2.2",
 		"@hookform/resolvers": "^5.2.2",
 		"@mais-gestao/nfe-emissao-shared": "file:../packages/nfe-emissao-shared",
-		"@prismicio/client": "^7.21.6",
+		"@prismicio/client": "^7.23.1",
 		"@prismicio/next": "^2.2.1",
 		"@prismicio/react": "^3.4.0",
 		"@radix-ui/react-accordion": "^1.2.12",
