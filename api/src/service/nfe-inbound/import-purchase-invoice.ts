@@ -5,9 +5,9 @@ import {
 	buscarNfeInboundDocumentoPorId,
 } from "@/repositories/nfe-inbound-repositories.js";
 import {
-	buscarNotaFiscalPorChaveNfe,
 	buscarNotaFiscalRascunhoPorId,
 } from "@/repositories/nota-fiscal-repositories.js";
+import { garantirNotaEntradaNaoDuplicada } from "@/service/nota-fiscal/garantir-nota-entrada-nao-duplicada.js";
 import { criarRascunhoImportacaoNfService } from "@/service/nota-fiscal/importacao/criar-rascunho-importacao-nf.js";
 import {
 	httpBadRequest,
@@ -80,18 +80,18 @@ export async function importPurchaseInvoiceService({
 		});
 	}
 
-	const notaExistente = await buscarNotaFiscalPorChaveNfe(
+	const duplicada = await garantirNotaEntradaNaoDuplicada({
 		idempresa,
-		documento.chavenfe,
-	);
+		chavenfe: documento.chavenfe,
+	});
 
-	if (notaExistente) {
+	if (duplicada) {
 		const agora = new Date().toISOString();
 		await atualizarNfeInboundDocumento(documento.id, {
 			statusimportacao: "importado",
 			atualizadoem: agora,
 		});
-		return httpBadRequest("Esta NF-e já foi importada no sistema");
+		return duplicada;
 	}
 
 	const resultadoRascunho = await criarRascunhoImportacaoNfService({

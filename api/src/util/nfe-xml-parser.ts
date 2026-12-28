@@ -84,6 +84,7 @@ export type NFeXmlParsed = {
 	datahoraentradasaida?: string | undefined;
 	tipodocumento?: string | undefined;
 	cnpjemissor?: string | undefined;
+	cnpjdestinatario?: string | undefined;
 	ufemitente?: string | undefined;
 	razaosocial?: string | undefined;
 	inscricaoestadual?: string | undefined;
@@ -568,6 +569,7 @@ export function parseNFeXml(xmlString: string): NFeXmlParsed {
 
 	const ide = infNFe.ide as Record<string, unknown>;
 	const emit = infNFe.emit as Record<string, unknown>;
+	const dest = infNFe.dest as Record<string, unknown> | undefined;
 	const enderEmit = emit?.enderEmit as Record<string, unknown> | undefined;
 	const total = infNFe.total as Record<string, unknown>;
 	const icmsTot = total?.ICMSTot as Record<string, unknown> | undefined;
@@ -682,6 +684,7 @@ export function parseNFeXml(xmlString: string): NFeXmlParsed {
 		datahoraentradasaida: dhEntrada,
 		tipodocumento: paraStr(ide?.mod),
 		cnpjemissor: paraStr(emit?.CNPJ ?? emit?.CPF),
+		cnpjdestinatario: paraStr(dest?.CNPJ ?? dest?.CPF),
 		ufemitente: paraStr(enderEmit?.UF)?.toUpperCase(),
 		razaosocial: paraStr(emit?.xNome),
 		inscricaoestadual: paraStr(emit?.IE),

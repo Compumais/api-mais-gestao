@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -96,6 +97,7 @@ export default function CapturaSefazPage() {
 	const router = useRouter();
 	const queryClient = useQueryClient();
 	const [acaoId, setAcaoId] = useState<string | null>(null);
+	const [erroImportacao, setErroImportacao] = useState<string | null>(null);
 
 	const idempresa = empresa?.id ?? "";
 
@@ -156,12 +158,15 @@ export default function CapturaSefazPage() {
 		mutationFn: (idDocumento: string) =>
 			importarDocumentoNfeInbound(idempresa, idDocumento),
 		onSuccess: (resultado) => {
+			setErroImportacao(null);
 			toast.success("Rascunho de importação criado.");
 			void queryClient.invalidateQueries({ queryKey: ["nfe-inbound-documentos"] });
 			router.push(resultado.urlRascunho);
 		},
 		onError: (error: Error) => {
-			toast.error(error.message || "Erro ao importar documento");
+			const mensagem = error.message || "Erro ao importar documento";
+			setErroImportacao(mensagem);
+			toast.error(mensagem);
 			if (error.message.includes("já foi importada")) {
 				void queryClient.invalidateQueries({
 					queryKey: ["nfe-inbound-documentos"],
@@ -255,6 +260,13 @@ export default function CapturaSefazPage() {
 						</div>
 					</CardContent>
 				</Card>
+
+				{erroImportacao ? (
+					<Alert variant="destructive">
+						<AlertTitle>A nota não foi gravada</AlertTitle>
+						<AlertDescription>{erroImportacao}</AlertDescription>
+					</Alert>
+				) : null}
 
 				<Card>
 					<CardHeader>

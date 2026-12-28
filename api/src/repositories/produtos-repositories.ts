@@ -621,6 +621,119 @@ export async function buscarProdutoPorDescricao(
 	return produto;
 }
 
+export async function listarProdutosPorEan(
+	idempresa: string,
+	ean: string | string[],
+) {
+	const candidatos = (Array.isArray(ean) ? ean : [ean])
+		.map((valor) => valor.replace(/\D/g, ""))
+		.filter(Boolean);
+
+	if (candidatos.length === 0) {
+		return [];
+	}
+
+	return db
+		.select()
+		.from(produtos)
+		.where(
+			and(
+				eq(produtos.idempresa, idempresa),
+				or(
+					...candidatos.map(
+						(candidato) =>
+							sql`regexp_replace(coalesce(${produtos.ean}, ''), '[^0-9]', '', 'g') = ${candidato}`,
+					),
+				),
+			),
+		)
+		.limit(5);
+}
+
+export async function listarProdutosPorCodigo(
+	idempresa: string,
+	codigo: number,
+) {
+	const codigoSeguro = inteiroValidoParaPostgres(codigo);
+	if (codigoSeguro === undefined) {
+		return [];
+	}
+
+	return db
+		.select()
+		.from(produtos)
+		.where(
+			and(eq(produtos.idempresa, idempresa), eq(produtos.codigo, codigoSeguro)),
+		)
+		.limit(5);
+}
+
+export async function listarProdutosPorDescricaoParecida(
+	idempresa: string,
+	descricao: string,
+) {
+	return listarProdutosPorSimilaridadeNome(idempresa, descricao);
+}
+
+export async function listarProdutosPorSimilaridadeNome(
+	idempresa: string,
+	descricao: string,
+	extras?: { ncm?: string | undefined; unidade?: string | undefined },
+) {
+	const { extrairTermosBuscaProduto } = await import(
+		"@/service/nota-fiscal/importacao/coerencia-vinculo-produto-importacao.js"
+	);
+	const termo = descricao.trim();
+	const termos = extrairTermosBuscaProduto(termo);
+	if (termo.length < 3 && termos.length === 0) {
+		return [];
+	}
+
+	const alternativas: SQL[] = [];
+	if (termo.length >= 5) {
+		alternativas.push(ilike(produtos.descricao, `%${termo}%`));
+		alternativas.push(ilike(produtos.nome, `%${termo}%`));
+	}
+	for (const token of termos) {
+		alternativas.push(ilike(produtos.nome, `%${token}%`));
+		alternativas.push(ilike(produtos.descricao, `%${token}%`));
+	}
+
+	const buscaTexto = or(...alternativas);
+	if (!buscaTexto) {
+		return [];
+	}
+
+	const encontrados = await db
+		.select()
+		.from(produtos)
+		.where(and(eq(produtos.idempresa, idempresa), buscaTexto))
+		.limit(30);
+
+	const ncmXml = extras?.ncm?.replace(/\D/g, "") ?? "";
+	const unidadeXml = extras?.unidade?.trim().toUpperCase() ?? "";
+
+	return encontrados
+		.map((produto) => {
+			const nome = `${produto.nome ?? ""} ${produto.descricao ?? ""}`;
+			const termosProduto = extrairTermosBuscaProduto(nome);
+			const sobreposicao = termos.filter((token) =>
+				termosProduto.includes(token),
+			).length;
+			const ncmProduto = (produto.ncm ?? "").replace(/\D/g, "");
+			const unidadeProduto = (produto.unidademedida ?? "").trim().toUpperCase();
+			const pontos =
+				sobreposicao * 10 +
+				(ncmXml && ncmProduto && ncmXml === ncmProduto ? 3 : 0) +
+				(unidadeXml && unidadeProduto && unidadeXml === unidadeProduto ? 2 : 0);
+			return { produto, pontos, sobreposicao };
+		})
+		.filter((item) => item.sobreposicao > 0 || termo.length >= 5)
+		.sort((a, b) => b.pontos - a.pontos)
+		.slice(0, 5)
+		.map((item) => item.produto);
+}
+
 export type BuscarProdutosParaVinculoNfParametros = {
 	idempresa: string;
 	q?: string | undefined;
@@ -634,9 +747,9 @@ export async function buscarProdutosParaVinculoNf({
 	q,
 	codigo,
 	ean,
-	limit = 20,
+	limit = 50,
 }: BuscarProdutosParaVinculoNfParametros) {
-	const limite = Math.min(Math.max(limit, 1), 20);
+	const limite = Math.min(Math.max(limit, 1), 50);
 	const colunasResumo = {
 		id: produtos.id,
 		nome: produtos.nome,
@@ -679,10 +792,20 @@ export async function buscarProdutosParaVinculoNf({
 		return [];
 	}
 
-	const buscaTexto = or(
+	const { extrairTermosBuscaProduto } = await import(
+		"@/service/nota-fiscal/importacao/coerencia-vinculo-produto-importacao.js"
+	);
+	const termos = extrairTermosBuscaProduto(termo);
+	const alternativas: SQL[] = [
 		ilike(produtos.nome, `%${termo}%`),
 		ilike(produtos.descricao, `%${termo}%`),
-	);
+	];
+	for (const token of termos) {
+		alternativas.push(ilike(produtos.nome, `%${token}%`));
+		alternativas.push(ilike(produtos.descricao, `%${token}%`));
+	}
+
+	const buscaTexto = or(...alternativas);
 	if (!buscaTexto) {
 		return [];
 	}

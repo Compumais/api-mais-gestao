@@ -19,6 +19,10 @@
           <UF>SP</UF>
         </enderEmit>
       </emit>
+      <dest>
+        <CNPJ>98765432000111</CNPJ>
+        <xNome>EMPRESA DESTINO LTDA</xNome>
+      </dest>
       <det nItem="1">
         <prod>
           <cProd>1001</cProd>

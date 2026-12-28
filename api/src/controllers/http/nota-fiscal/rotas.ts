@@ -23,6 +23,7 @@ import { buscarRascunhoImportacao } from "./buscar-rascunho.js";
 import { cadastrarItensEmMassaRascunhoImportacao } from "./cadastrar-itens-em-massa-rascunho.js";
 import { cancelarNotaFiscalCompra } from "./cancelar-compra.js";
 import { criarNotaFiscal } from "./criar.js";
+import { consultarDuplicidadeImportacao } from "./consultar-duplicidade-importacao.js";
 import { criarRascunhoImportacaoXml } from "./criar-rascunho-xml.js";
 import * as schema from "./doc-schema/schema.js";
 import { enviarEmailNotaFiscal } from "./enviar-email.js";
@@ -43,6 +44,14 @@ export async function notasFiscaisRotas(app: FastifyInstance) {
 	app.post("/notas-fiscais", {
 		schema: schema.criarNotaFiscalSchema,
 		handler: criarNotaFiscal,
+	});
+
+	app.get("/notas-fiscais/importar-xml/duplicidade", {
+		handler: consultarDuplicidadeImportacao,
+	});
+
+	app.post("/notas-fiscais/importar-xml/duplicidade", {
+		handler: consultarDuplicidadeImportacao,
 	});
 
 	app.post("/notas-fiscais/importar-xml/rascunho", {

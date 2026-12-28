@@ -53,6 +53,13 @@ export type ProdutoEncontradoImportacao = {
 	codigo?: number | undefined;
 };
 
+export type MotivoVinculoImportacao =
+	| "vinculo-fornecedor"
+	| "ean"
+	| "codigo"
+	| "descricao"
+	| "ambiguo";
+
 export type RastroImportacaoItem = {
 	numeroLote?: string | undefined;
 	quantidadeLote?: string | undefined;
@@ -76,6 +83,11 @@ export type DadosImportacaoItem = {
 	idproduto?: string | undefined;
 	idlocalestoque?: string | undefined;
 	produtoEncontrado?: ProdutoEncontradoImportacao | undefined;
+	produtoSugerido?: ProdutoEncontradoImportacao | undefined;
+	motivoVinculo?: MotivoVinculoImportacao | undefined;
+	motivoVinculoTexto?: string | undefined;
+	confiancaVinculo?: "alta" | "baixa" | undefined;
+	vinculoRevisado?: boolean | undefined;
 	confirmarCadastro: boolean;
 	idgrupo?: string | undefined;
 	unidadeXml?: string | undefined;

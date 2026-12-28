@@ -80,6 +80,7 @@ api.interceptors.response.use(
 			code?: string;
 			status?: number;
 			relatorioFiscal?: unknown;
+			notaExistente?: { id: string; status: number | null; url: string };
 		};
 		if (typeof error.response?.status === "number") {
 			erro.status = error.response.status;
@@ -89,6 +90,9 @@ api.interceptors.response.use(
 		}
 		if (data?.relatorioFiscal) {
 			erro.relatorioFiscal = data.relatorioFiscal;
+		}
+		if (data?.notaExistente) {
+			erro.notaExistente = data.notaExistente;
 		}
 
 		if (

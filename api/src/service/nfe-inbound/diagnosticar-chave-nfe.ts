@@ -5,6 +5,10 @@ import { buscarEmpresaFiscalPorEmpresa } from "@/repositories/empresa-fiscal-rep
 import { buscarEmpresaPorId } from "@/repositories/empresa-repositories.js";
 import { verificarUsuarioPertenceEmpresa } from "@/repositories/entidade-repositories.js";
 import { montarCredenciaisGatewayNfe } from "@/service/nfe-emissao/montar-credenciais-gateway-nfe.js";
+import {
+	localizarNotaEntradaDuplicada,
+	urlNotaEntradaExistente,
+} from "@/service/nota-fiscal/garantir-nota-entrada-nao-duplicada.js";
 import { normalizarCnpj } from "@/util/criptografia-certificado.js";
 import {
 	decodificarChaveNfe,
@@ -49,6 +53,12 @@ export type DiagnosticarChaveNfeResposta = {
 		cStat?: string;
 		xMotivo?: string;
 		quantidadeDocumentos?: number;
+	} | null;
+	notaExistente: {
+		id: string;
+		status: number | null;
+		url: string;
+		mensagem: string;
 	} | null;
 };
 
@@ -97,10 +107,30 @@ export async function diagnosticarChaveNfeService({
 
 	const cnpjEmpresa = normalizarCnpj(empresa?.cnpj ?? "");
 	const cnpjCertificado = certificadoAtivo?.cnpjcertificado ?? null;
+	const notaDuplicada = await localizarNotaEntradaDuplicada({
+		idempresa,
+		chavenfe: validacao.chave,
+	});
+	const notaExistente = notaDuplicada
+		? {
+				id: notaDuplicada.id,
+				status: notaDuplicada.status ?? null,
+				url: urlNotaEntradaExistente(
+					notaDuplicada.id,
+					notaDuplicada.status,
+				),
+				mensagem: `Esta NF-e já existe na base local (${notaDuplicada.numeronotafiscal ?? notaDuplicada.numero ?? "sem número"}${notaDuplicada.serie ? `, série ${notaDuplicada.serie}` : ""}). A consulta à SEFAZ não foi feita.`,
+			}
+		: null;
 
 	let sefaz: DiagnosticarChaveNfeResposta["sefaz"] = null;
 
-	if (consultarSefaz) {
+	if (notaExistente) {
+		sefaz = {
+			consultado: false,
+			xMotivo: notaExistente.mensagem,
+		};
+	} else if (consultarSefaz) {
 		if (!credenciais.ok) {
 			sefaz = {
 				consultado: false,
@@ -162,5 +192,6 @@ export async function diagnosticarChaveNfeService({
 			inconsistencias: preConsulta.inconsistencias,
 		},
 		sefaz,
+		notaExistente,
 	});
 }

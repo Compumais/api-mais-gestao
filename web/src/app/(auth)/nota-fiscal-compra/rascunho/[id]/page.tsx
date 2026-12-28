@@ -88,7 +88,7 @@ export default function RascunhoImportacaoPage() {
 								ipiDevolvidoXml={data.nota.dadosimportacao?.ipiDevolvidoXml}
 							/>
 
-							<section className="rounded-lg border bg-card p-4">
+							<section className="min-w-0 rounded-lg border bg-card p-4">
 								<h2 className="text-lg font-semibold mb-2">Itens da nota</h2>
 								<p className="text-sm text-muted-foreground mb-4">
 									Vincule produtos existentes, cadastre os pendentes em massa ou

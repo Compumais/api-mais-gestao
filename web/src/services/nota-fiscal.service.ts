@@ -296,6 +296,16 @@ export interface DadosImportacaoItem {
 	idproduto?: string;
 	idlocalestoque?: string | null;
 	produtoEncontrado?: { id: string; nome: string; codigo?: number };
+	produtoSugerido?: { id: string; nome: string; codigo?: number };
+	motivoVinculo?:
+		| "vinculo-fornecedor"
+		| "ean"
+		| "codigo"
+		| "descricao"
+		| "ambiguo";
+	motivoVinculoTexto?: string;
+	confiancaVinculo?: "alta" | "baixa";
+	vinculoRevisado?: boolean;
 	confirmarCadastro: boolean;
 	idgrupo?: string;
 	unidadeXml?: string;
@@ -483,6 +493,35 @@ export const notaFiscalService = {
 		const { data } = await api.post<
 			CriarRascunhoImportacaoResponse & { mensagem?: string }
 		>("/notas-fiscais/importar-xml", payload);
+		return data;
+	},
+
+	async consultarDuplicidadeImportacao(params: {
+		idempresa: string;
+		chave?: string;
+		xml?: string;
+	}): Promise<{
+		duplicada: boolean;
+		mensagem?: string;
+		notaExistente: {
+			id: string;
+			status: number | null;
+			url: string;
+			numero?: string | null;
+			serie?: string | null;
+		} | null;
+	}> {
+		if (params.xml) {
+			const { data } = await api.post(
+				"/notas-fiscais/importar-xml/duplicidade",
+				params,
+			);
+			return data;
+		}
+
+		const { data } = await api.get("/notas-fiscais/importar-xml/duplicidade", {
+			params,
+		});
 		return data;
 	},
 

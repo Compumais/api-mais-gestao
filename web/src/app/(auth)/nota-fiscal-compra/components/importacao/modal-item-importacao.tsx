@@ -326,10 +326,33 @@ export function ModalItemImportacao({
 	return (
 		<>
 			<Dialog open={aberto} onOpenChange={onAbertoChange}>
-				<DialogContent className="max-h-[90vh] w-[95vw] max-w-3xl sm:max-w-3xl overflow-y-auto">
+				<DialogContent className="max-h-[90vh] w-[95vw] max-w-6xl sm:max-w-6xl overflow-y-auto">
 					<DialogHeader>
 						<DialogTitle>Lançamento do produto</DialogTitle>
 					</DialogHeader>
+
+					{dados.produtoEncontrado ? (
+						<div className="rounded-md border bg-muted/40 p-3 text-sm">
+							<p className="font-medium">Produto vinculado</p>
+							<p>{dados.produtoEncontrado.nome}</p>
+							{dados.produtoEncontrado.codigo != null ? (
+								<p className="text-muted-foreground">
+									Cód. {dados.produtoEncontrado.codigo}
+								</p>
+							) : null}
+							{dados.motivoVinculoTexto ? (
+								<p className="text-muted-foreground">{dados.motivoVinculoTexto}</p>
+							) : null}
+						</div>
+					) : dados.produtoSugerido ? (
+						<div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+							<p className="font-medium">Sugestão ainda não confirmada</p>
+							<p>{dados.produtoSugerido.nome}</p>
+							{dados.motivoVinculoTexto ? (
+								<p className="text-muted-foreground">{dados.motivoVinculoTexto}</p>
+							) : null}
+						</div>
+					) : null}
 
 					<form
 						onSubmit={handleSubmit((formData) => salvar(formData))}

@@ -15,5 +15,10 @@ export type HttpResponse<T> =
 				cStat?: string;
 				xMotivo?: string;
 			} | null;
+			notaExistente?: {
+				id: string;
+				status: number | null;
+				url: string;
+			};
 			relatorioFiscal?: import("./regra-fiscal-model.js").RelatorioAuditoriaFiscal;
 	  };

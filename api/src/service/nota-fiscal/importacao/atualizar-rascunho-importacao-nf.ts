@@ -1,3 +1,4 @@
+import { v4 as uuidv4 } from "uuid";
 import type { HttpResponse } from "@/model/http-model.js";
 import type {
 	DadosImportacaoItem,
@@ -16,6 +17,7 @@ import {
 	listarItensPorNotaFiscal,
 } from "@/repositories/nota-fiscal-repositories.js";
 import { buscarProdutoPorId } from "@/repositories/produtos-repositories.js";
+import { salvarVinculoProdutoFornecedor } from "@/repositories/produto-fornecedor-repositories.js";
 import { buscarUnidadeMedidaPorId } from "@/repositories/unidade-medida-repositories.js";
 import {
 	buscarProximoCodigoProdutoImportacao,
@@ -293,6 +295,10 @@ export async function atualizarItemRascunhoImportacaoNfService({
 				nome: produto.nome ?? produto.descricao ?? "",
 				codigo: produto.codigo ?? undefined,
 			},
+			produtoSugerido: undefined,
+			confiancaVinculo: "alta",
+			vinculoRevisado: true,
+			motivoVinculoTexto: "Vínculo confirmado pelo usuário.",
 			confirmarCadastro: false,
 			codigoProduto: undefined,
 			precoVenda:
@@ -518,6 +524,24 @@ export async function atualizarItemRascunhoImportacaoNfService({
 
 	if (!itemAtualizado) {
 		return httpNaoEncontrado();
+	}
+
+	if (
+		dadosMesclados.statusVinculo === "vinculado" &&
+		dadosMesclados.idproduto &&
+		dadosMesclados.codigoFornecedor &&
+		validacao.nota.identidade
+	) {
+		await salvarVinculoProdutoFornecedor({
+			id: uuidv4(),
+			idempresa,
+			identidade: validacao.nota.identidade,
+			cnpjfornecedor: validacao.nota.cnpjemissor ?? null,
+			idproduto: dadosMesclados.idproduto,
+			codigofornecedor: dadosMesclados.codigoFornecedor,
+			descricaofornecedor: dadosMesclados.descricaoFornecedor,
+			criadoem: new Date().toISOString(),
+		});
 	}
 
 	return httpOk({

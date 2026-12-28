@@ -25,6 +25,7 @@ import {
 	buscarProdutoPorId,
 } from "@/repositories/produtos-repositories.js";
 import { criarAuditoriaService } from "@/service/auditoria/criar-auditoria.js";
+import { garantirDestinatarioNfeEntradaDaEmpresa } from "@/service/nota-fiscal/garantir-destinatario-nfe-entrada.js";
 import { registrarCustosNfService } from "@/service/custo-produto/registrar-custos-nf.js";
 import { persistirLotesEntradaItemNf } from "@/service/lote/persistir-lotes-entrada-item-nf.js";
 import { arquivarXmlNotaFiscal } from "@/service/nota-fiscal/arquivar-xml-nota-fiscal.js";
@@ -225,6 +226,29 @@ async function validarItensRascunho(
 			continue;
 		}
 
+		if (
+			dados.confiancaVinculo === "baixa" &&
+			dados.vinculoRevisado !== true
+		) {
+			pendencias.push(
+				`Item ${item.contador ?? "?"} (${dados.descricaoFornecedor}): sugestão de baixa confiança ainda não revisada`,
+			);
+			continue;
+		}
+
+		if (
+			dados.statusVinculo === "vinculado" &&
+			(dados.motivoVinculo === "codigo" ||
+				dados.motivoVinculo === "descricao" ||
+				dados.motivoVinculo === "ambiguo") &&
+			dados.vinculoRevisado !== true
+		) {
+			pendencias.push(
+				`Item ${item.contador ?? "?"} (${dados.descricaoFornecedor}): vínculo de baixa confiança ainda não revisado`,
+			);
+			continue;
+		}
+
 		const qtdEstoque = parseFloat(dados.quantidadeEstoque);
 		if (Number.isNaN(qtdEstoque) || qtdEstoque <= 0) {
 			pendencias.push(
@@ -298,6 +322,15 @@ export async function finalizarRascunhoImportacaoNfService({
 
 	if (!nota) {
 		return httpNaoEncontrado();
+	}
+
+	const destinatarioInvalido = await garantirDestinatarioNfeEntradaDaEmpresa({
+		idempresa,
+		xml: nota.arquivoxmlnotaoriginal,
+	});
+
+	if (destinatarioInvalido) {
+		return destinatarioInvalido;
 	}
 
 	const itens = await listarItensPorNotaFiscal(idRascunho);

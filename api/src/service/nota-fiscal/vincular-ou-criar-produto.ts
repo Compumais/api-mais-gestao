@@ -2,7 +2,6 @@ import { v4 as uuidv4 } from "uuid";
 import type { Produto } from "@/model/produto-model.js";
 import {
 	buscarProdutoPorCodigoOuEan,
-	buscarProdutoPorDescricao,
 	buscarProdutoPorId,
 	criarProduto,
 } from "@/repositories/produtos-repositories.js";
@@ -114,21 +113,6 @@ export async function buscarProdutoParaNf(
 
 		if (produto) {
 			return produto;
-		}
-	}
-
-	if (dados.descricaoproduto) {
-		const descricaoProduto = truncarTexto(dados.descricaoproduto, 100);
-
-		if (descricaoProduto) {
-			const produtoExistente = await buscarProdutoPorDescricao(
-				dados.idempresa,
-				descricaoProduto,
-			);
-
-			if (produtoExistente) {
-				return produtoExistente;
-			}
 		}
 	}
 

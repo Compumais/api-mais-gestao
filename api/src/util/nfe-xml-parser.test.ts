@@ -100,4 +100,18 @@ describe("parseNFeXml IBS/CBS", () => {
 
 		expect(parsed.itens[0]?.valoribs).toBe("0.10");
 	});
+
+	it("extrai o CNPJ do destinatário", () => {
+		const parsed = parseNFeXml(xmlIbsCbs);
+		expect(parsed.cnpjdestinatario).toBe("98765432000111");
+	});
+
+	it("extrai o CPF do destinatário quando a nota é de pessoa física", () => {
+		const xmlCpf = xmlIbsCbs.replace(
+			"<CNPJ>98765432000111</CNPJ>",
+			"<CPF>52998224725</CPF>",
+		);
+		const parsed = parseNFeXml(xmlCpf);
+		expect(parsed.cnpjdestinatario).toBe("52998224725");
+	});
 });

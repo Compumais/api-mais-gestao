@@ -27,7 +27,7 @@ describe("importarNotaPorChaveService", () => {
 		vi.mocked(entidadeRepo.verificarUsuarioPertenceEmpresa).mockResolvedValue(
 			true,
 		);
-		vi.mocked(notaFiscalRepo.buscarNotaFiscalPorChaveNfe).mockResolvedValue(
+		vi.mocked(notaFiscalRepo.buscarNotaFiscalEntradaDuplicada).mockResolvedValue(
 			undefined,
 		);
 	});
@@ -68,11 +68,16 @@ describe("importarNotaPorChaveService", () => {
 		expect(resultado.status).toBe(400);
 	});
 
-	it("deve bloquear NF já importada", async () => {
-		vi.mocked(notaFiscalRepo.buscarNotaFiscalPorChaveNfe).mockResolvedValue({
-			id: "nf-1",
-			status: 1,
-		} as never);
+	it("deve bloquear NF já importada antes de consultar a SEFAZ", async () => {
+		vi.mocked(notaFiscalRepo.buscarNotaFiscalEntradaDuplicada).mockResolvedValue(
+			{
+				id: "nf-1",
+				status: 1,
+				chavenfe: CHAVE_NFE,
+				numeronotafiscal: "1",
+				serie: "1",
+			} as never,
+		);
 
 		const resultado = await importarNotaPorChaveService({
 			idempresa: "emp-1",
@@ -82,6 +87,34 @@ describe("importarNotaPorChaveService", () => {
 
 		expect(resultado.success).toBe(false);
 		expect(resultado.status).toBe(400);
+		expect(buscarXml.buscarXmlNfePorChave).not.toHaveBeenCalled();
+		if (!resultado.success) {
+			expect(resultado.notaExistente?.id).toBe("nf-1");
+		}
+	});
+
+	it("deve bloquear por emitente, número e série antes da SEFAZ", async () => {
+		vi.mocked(notaFiscalRepo.buscarNotaFiscalEntradaDuplicada).mockResolvedValue(
+			{
+				id: "nf-2",
+				status: 1,
+				chavenfe: null,
+				numeronotafiscal: "1",
+				serie: "1",
+			} as never,
+		);
+
+		const resultado = await importarNotaPorChaveService({
+			idempresa: "emp-1",
+			idusuario: "user-1",
+			chaveNfe: CHAVE_NFE,
+		});
+
+		expect(resultado.success).toBe(false);
+		expect(buscarXml.buscarXmlNfePorChave).not.toHaveBeenCalled();
+		expect(resultado).toMatchObject({
+			error: expect.stringContaining("mesmo número, série e emitente"),
+		});
 	});
 
 	it("deve retornar erro quando SEFAZ não encontra a nota", async () => {

@@ -11,8 +11,10 @@ import { buscarCfopPorId } from "@/repositories/cfop-repositories.js";
 import { buscarEntidadePorCnpj, verificarUsuarioPertenceEmpresa } from "@/repositories/entidade-repositories.js";
 import { buscarPrimeiroLocalEstoqueEmpresa } from "@/repositories/local-estoque-repositories.js";
 import { criarNotaFiscalComItens } from "@/repositories/nota-fiscal-repositories.js";
+import { garantirDestinatarioNfeEntradaDaEmpresa } from "@/service/nota-fiscal/garantir-destinatario-nfe-entrada.js";
 import { resolverTipoprodutoPorCfopEntrada } from "@/service/nota-fiscal/montar-dados-produto-nf-importacao.js";
-import { buscarProdutoParaNf } from "@/service/nota-fiscal/vincular-ou-criar-produto.js";
+import { garantirNotaEntradaNaoDuplicada } from "@/service/nota-fiscal/garantir-nota-entrada-nao-duplicada.js";
+import { resolverVinculoProdutoImportacao } from "@/service/nota-fiscal/importacao/resolver-vinculo-produto-importacao.js";
 import { recalcularDadosConversao } from "@/util/calculo-importacao-nf.js";
 import { isCfopEntrada } from "@/util/cfop-entrada-validacao.js";
 import { resolverDataEntradaImportacao } from "@/util/data-competencia-nota-fiscal.js";
@@ -63,7 +65,7 @@ type ItemMontadoImportacao = {
 async function montarDadosImportacaoItem(
 	itemXml: ReturnType<typeof parseNFeXml>["itens"][number],
 	idempresa: string,
-	_identidade?: string | undefined,
+	idfornecedor?: string | undefined,
 	ufEmitente?: string | undefined,
 	idlocalestoquePadrao?: string | undefined,
 ): Promise<ItemMontadoImportacao> {
@@ -76,12 +78,17 @@ async function montarDadosImportacaoItem(
 		fatorConversao,
 	);
 
-	const produtoEncontrado = await buscarProdutoParaNf({
+	const vinculo = await resolverVinculoProdutoImportacao({
 		idempresa,
-		codigoproduto: itemXml.codigoproduto,
+		idfornecedor,
+		codigoFornecedor:
+			itemXml.referenciafornecedor ?? itemXml.codigoproduto?.toString(),
 		ean: itemXml.ean,
-		descricaoproduto: itemXml.descricaoproduto,
+		descricao: itemXml.descricaoproduto,
+		ncm: itemXml.ncm,
+		unidade: itemXml.unidade,
 	});
+	const produtoEncontrado = vinculo.produto;
 
 	const ncm = await resolverNcmImportacao(idempresa, itemXml.ncm);
 	const cest = await resolverCestImportacao(idempresa, itemXml.cest);
@@ -137,6 +144,19 @@ async function montarDadosImportacaoItem(
 						codigo: produtoEncontrado.codigo ?? undefined,
 					}
 				: undefined,
+			...(vinculo.produtoSugerido
+				? { produtoSugerido: vinculo.produtoSugerido }
+				: {}),
+			...(vinculo.motivoVinculo
+				? { motivoVinculo: vinculo.motivoVinculo }
+				: {}),
+			...(vinculo.motivoTexto
+				? { motivoVinculoTexto: vinculo.motivoTexto }
+				: {}),
+			...(vinculo.confiancaVinculo
+				? { confiancaVinculo: vinculo.confiancaVinculo }
+				: {}),
+			vinculoRevisado: Boolean(produtoEncontrado),
 			confirmarCadastro: false,
 			unidadeXml: itemXml.unidade,
 			unidadeEstoque: unidade?.codigo ?? itemXml.unidade,
@@ -266,6 +286,27 @@ async function executarCriarRascunhoImportacaoNf({
 
 	if (!dadosXml.itens || dadosXml.itens.length === 0) {
 		return httpBadRequest("O XML não contém itens válidos.");
+	}
+
+	const destinatarioInvalido = await garantirDestinatarioNfeEntradaDaEmpresa({
+		idempresa,
+		documentoDestinatario: dadosXml.cnpjdestinatario,
+	});
+
+	if (destinatarioInvalido) {
+		return destinatarioInvalido;
+	}
+
+	const duplicada = await garantirNotaEntradaNaoDuplicada({
+		idempresa,
+		chavenfe: dadosXml.chavenfe,
+		numero: dadosXml.numeronotafiscal ?? dadosXml.numero,
+		serie: dadosXml.serie,
+		cnpjemissor: dadosXml.cnpjemissor,
+	});
+
+	if (duplicada) {
+		return duplicada;
 	}
 
 	const entidadeFornecedor = dadosXml.cnpjemissor

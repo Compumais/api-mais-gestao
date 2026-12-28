@@ -105,6 +105,7 @@ export function httpBadRequest(
 		codigoErro?: string;
 		consultaSituacao?: { cStat?: string; xMotivo?: string } | null;
 		code?: string;
+		notaExistente?: { id: string; status: number | null; url: string };
 		relatorioFiscal?: RelatorioAuditoriaFiscal;
 	},
 ): HttpResponse<never> {
@@ -122,6 +123,9 @@ export function httpBadRequest(
 		...(meta?.codigoErro !== undefined && { codigoErro: meta.codigoErro }),
 		...(meta?.consultaSituacao !== undefined && {
 			consultaSituacao: meta.consultaSituacao,
+		}),
+		...(meta?.notaExistente !== undefined && {
+			notaExistente: meta.notaExistente,
 		}),
 		...(meta?.relatorioFiscal !== undefined && {
 			relatorioFiscal: meta.relatorioFiscal,
