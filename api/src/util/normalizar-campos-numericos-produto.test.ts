@@ -30,6 +30,11 @@ describe("normalizarCamposNumericosProduto", () => {
 		expect(numericas.length).toBeGreaterThan(40);
 		expect(numericas).toContain("percentualreducaoicms");
 		expect(numericas).toContain("cstservico");
+		expect(numericas).toContain("aliquotaicmsdesonerado");
+		expect(numericas).toContain("aliquotafot");
+		expect(numericas).toContain("aliquotaibsuf");
+		expect(numericas).toContain("aliquotaibsmun");
+		expect(numericas).toContain("aliquotais");
 
 		const entrada: Record<string, unknown> = { nome: "x" };
 		for (const nome of numericas) {

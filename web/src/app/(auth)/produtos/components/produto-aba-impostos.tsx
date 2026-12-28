@@ -1,6 +1,9 @@
 "use client";
 
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import axios from "axios";
+import { useState } from "react";
 import {
 	type Control,
 	Controller,
@@ -8,11 +11,21 @@ import {
 	type UseFormRegister,
 	type UseFormSetValue,
 	type UseFormWatch,
+	useForm,
 } from "react-hook-form";
 import { toast } from "sonner";
+import { TabelaComparativoDetalhado } from "@/app/(auth)/tributos/ctributaria/components/ctributaria-comparativo-campos";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox } from "@/components/ui/combobox";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
 import {
 	Field,
 	FieldError,
@@ -20,6 +33,7 @@ import {
 	FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -28,13 +42,22 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import {
 	OPCOES_TIPO_PRODUTO,
 	sugerirTipoprodutoPorCodigoCfop,
 } from "@/constants/tipo-produto";
+import { useAuth } from "@/hooks/use-auth";
+import { useCtributariaAcoesRevisao } from "@/hooks/use-ctributaria";
 import { useEmpresa } from "@/hooks/use-empresa";
+import { hasPerfil } from "@/lib/perfis";
+import {
+	type CtributariaDesbloqueioFormData,
+	ctributariaDesbloqueioFormSchema,
+} from "@/schemas/ctributaria.schema";
 import type { ProdutoFormData } from "@/schemas/produtos.schema";
 import { cestService } from "@/services/cest.service";
+import type { ConsultaProdutoCtributariaResposta } from "@/services/ctributaria.service";
 import { ibsCbsService } from "@/services/ibscbs.service";
 import { produtosService } from "@/services/produtos.service";
 import { taxaUfService } from "@/services/taxauf.service";
@@ -52,6 +75,8 @@ type ProdutoAbaImpostosProps = {
 	setValue: UseFormSetValue<ProdutoFormData>;
 	watch: UseFormWatch<ProdutoFormData>;
 	errors: FieldErrors<ProdutoFormData>;
+	produtoId?: string;
+	tributacaobloqueada?: boolean;
 };
 
 type CampoCstSelectProps = {
@@ -139,8 +164,77 @@ export function ProdutoAbaImpostos({
 	setValue,
 	watch,
 	errors,
+	produtoId,
+	tributacaobloqueada = false,
 }: ProdutoAbaImpostosProps) {
 	const { localStorageEmpresa: empresa } = useEmpresa();
+	const { user } = useAuth();
+	const [desbloqueioAberto, setDesbloqueioAberto] = useState(false);
+	const [consultaAberta, setConsultaAberta] = useState(false);
+	const [resultadoConsulta, setResultadoConsulta] =
+		useState<ConsultaProdutoCtributariaResposta | null>(null);
+
+	const {
+		desbloquearProduto,
+		desbloqueandoProduto,
+		consultarProduto,
+		consultandoProduto,
+	} = useCtributariaAcoesRevisao(empresa?.id ?? null);
+
+	const podeDesbloquear =
+		hasPerfil(user?.perfil, "proprietario") || hasPerfil(user?.perfil, "admin");
+
+	const formDesbloqueio = useForm<CtributariaDesbloqueioFormData>({
+		resolver: zodResolver(ctributariaDesbloqueioFormSchema),
+		defaultValues: { motivo: "" },
+	});
+
+	const codigoWatch = watch("codigo");
+	const eanWatch = watch("ean");
+	const podeConsultarCtributaria = Boolean(
+		empresa && (codigoWatch || eanWatch),
+	);
+
+	const handleDesbloquear = formDesbloqueio.handleSubmit(async (dados) => {
+		if (!produtoId) return;
+		try {
+			await desbloquearProduto({ id: produtoId, motivo: dados.motivo });
+			toast.success("Tributação do produto desbloqueada com sucesso");
+			setDesbloqueioAberto(false);
+			formDesbloqueio.reset({ motivo: "" });
+		} catch (erro) {
+			const msg = axios.isAxiosError(erro)
+				? (erro.response?.data as { error?: string } | undefined)?.error ||
+					erro.message
+				: erro instanceof Error
+					? erro.message
+					: "Erro ao desbloquear tributação";
+			toast.error("Não foi possível desbloquear", { description: msg });
+		}
+	});
+
+	const handleConsultarCtributaria = async () => {
+		if (!podeConsultarCtributaria) return;
+		setResultadoConsulta(null);
+		setConsultaAberta(true);
+		try {
+			const res = await consultarProduto({
+				idproduto: produtoId,
+				codigo: codigoWatch ? String(codigoWatch) : undefined,
+				ean: eanWatch ? String(eanWatch) : undefined,
+			});
+			setResultadoConsulta(res);
+		} catch (erro) {
+			const msg = axios.isAxiosError(erro)
+				? (erro.response?.data as { error?: string } | undefined)?.error ||
+					erro.message
+				: erro instanceof Error
+					? erro.message
+					: "Erro ao consultar produto na CTributária";
+			toast.error("Erro na consulta CTributária", { description: msg });
+			setConsultaAberta(false);
+		}
+	};
 
 	const idcfopsaida = watch("idcfopsaida");
 	const derivadoPetroleo = watch("derivadopetroleo");
@@ -243,7 +337,52 @@ export function ProdutoAbaImpostos({
 
 	return (
 		<FieldGroup>
-			<Tabs defaultValue="classificacao" className="w-full">
+			{tributacaobloqueada && (
+				<div className="flex flex-col gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+					<div className="space-y-1">
+						<p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+							Tributação gerenciada pela CTributária
+						</p>
+						<p className="text-xs text-muted-foreground">
+							Os campos fiscais deste produto estão protegidos contra edição
+							manual. Para alterá-los, solicite o desbloqueio ou aprove uma nova
+							revisão na tela da CTributária.
+						</p>
+					</div>
+					{podeDesbloquear && produtoId && (
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onClick={() => setDesbloqueioAberto(true)}
+						>
+							Desbloquear tributação
+						</Button>
+					)}
+				</div>
+			)}
+
+			{podeConsultarCtributaria && (
+				<div className="flex justify-end">
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						disabled={consultandoProduto}
+						onClick={() => void handleConsultarCtributaria()}
+					>
+						{consultandoProduto
+							? "Consultando CTributária..."
+							: "Consultar na CTributária"}
+					</Button>
+				</div>
+			)}
+
+			<fieldset
+				disabled={tributacaobloqueada}
+				className="min-w-0 disabled:opacity-75"
+			>
+				<Tabs defaultValue="classificacao" className="w-full">
 				<TabsList className="mb-4 h-auto w-full flex-wrap justify-start gap-1">
 					<TabsTrigger value="classificacao">Classificação</TabsTrigger>
 					<TabsTrigger value="cfop">CFOP</TabsTrigger>
@@ -1076,6 +1215,75 @@ export function ProdutoAbaImpostos({
 					</section>
 				</TabsContent>
 			</Tabs>
+			</fieldset>
+
+			<Dialog open={desbloqueioAberto} onOpenChange={setDesbloqueioAberto}>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>Desbloquear tributação do produto</DialogTitle>
+						<DialogDescription>
+							Informe o motivo obrigatório para liberar a edição manual da
+							tributação deste produto.
+						</DialogDescription>
+					</DialogHeader>
+					<form onSubmit={handleDesbloquear} className="space-y-4">
+						<div className="space-y-1">
+							<Label htmlFor="motivo-desbloqueio">Motivo</Label>
+							<Textarea
+								id="motivo-desbloqueio"
+								rows={3}
+								placeholder="Ex.: Ajuste emergencial orientado pela contabilidade..."
+								{...formDesbloqueio.register("motivo")}
+							/>
+							{formDesbloqueio.formState.errors.motivo && (
+								<p className="text-xs text-destructive">
+									{formDesbloqueio.formState.errors.motivo.message}
+								</p>
+							)}
+						</div>
+						<DialogFooter>
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => setDesbloqueioAberto(false)}
+							>
+								Cancelar
+							</Button>
+							<Button type="submit" disabled={desbloqueandoProduto}>
+								{desbloqueandoProduto
+									? "Desbloqueando..."
+									: "Confirmar desbloqueio"}
+							</Button>
+						</DialogFooter>
+					</form>
+				</DialogContent>
+			</Dialog>
+
+			<Dialog open={consultaAberta} onOpenChange={setConsultaAberta}>
+				<DialogContent className="max-w-4xl max-h-[85vh] overflow-y-auto">
+					<DialogHeader>
+						<DialogTitle>Consulta na CTributária</DialogTitle>
+						<DialogDescription>
+							Comparativo entre o cadastro atual do produto e o retorno da API
+							CTributária (sem alterar o cadastro).
+						</DialogDescription>
+					</DialogHeader>
+					{consultandoProduto ? (
+						<p className="py-6 text-center text-sm text-muted-foreground">
+							Consultando CTributária...
+						</p>
+					) : resultadoConsulta ? (
+						<TabelaComparativoDetalhado
+							snapshotAtual={resultadoConsulta.snapshotAtual}
+							snapshotCtributaria={resultadoConsulta.snapshotCtributaria}
+							camposDivergentes={resultadoConsulta.camposDivergentes}
+							alertas={resultadoConsulta.alertas}
+							leiFederal={resultadoConsulta.leiFederal}
+							leiEstadual={resultadoConsulta.leiEstadual}
+						/>
+					) : null}
+				</DialogContent>
+			</Dialog>
 		</FieldGroup>
 	);
 }

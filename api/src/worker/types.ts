@@ -12,6 +12,8 @@ export type TipoTarefaExecucao =
 	| "sync_dominio"
 	| "conciliar_nfce"
 	| "consultar_nfse_contratos"
+	| "sync_ctributaria_envio"
+	| "sync_ctributaria_lotes"
 	| `automacao:${string}`;
 
 export type JobContext = {
@@ -33,6 +35,8 @@ export const LOCK_AGENDADOR_AUTOMACOES = 871_234_003;
 export const LOCK_AGENDADOR_DOMINIO = 871_234_004;
 export const LOCK_AGENDADOR_NFCE = 871_234_005;
 export const LOCK_AGENDADOR_NFSE_CONTRATOS = 871_234_006;
+export const LOCK_AGENDADOR_CTRIBUTARIA_ENVIO = 871_234_007;
+export const LOCK_AGENDADOR_CTRIBUTARIA_LOTES = 871_234_008;
 
 export const CONFIGURACAO_NOTIFICACOES_PADRAO: ConfiguracaoNotificacoes = {
 	alertasFinanceiros: {

@@ -62,6 +62,7 @@ type ProdutoFormProps = {
 	chaveRascunho?: string;
 	idprodutopai?: string | null;
 	nomeProdutoPai?: string | null;
+	tributacaobloqueada?: boolean;
 };
 
 function textoOuNulo(valor: string | null | undefined): string | null {
@@ -1099,6 +1100,8 @@ export function ProdutoForm(props: ProdutoFormProps) {
 							setValue={setValue}
 							watch={watch}
 							errors={errors}
+							produtoId={props.produtoId}
+							tributacaobloqueada={props.tributacaobloqueada}
 						/>
 					</TabsContent>
 				)}

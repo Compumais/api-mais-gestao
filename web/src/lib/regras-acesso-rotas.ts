@@ -186,6 +186,13 @@ export const REGRAS_ACESSO_ROTAS: Array<{
 		},
 	},
 	{
+		prefixo: "/tributos/ctributaria",
+		acesso: {
+			feature: "api_integracoes",
+			perfis: ["proprietario", "admin", "financeiro", "contabilidade"],
+		},
+	},
+	{
 		prefixo: "/contabilidade/efd-contribuicoes",
 		acesso: {
 			feature: "sped_efd",

@@ -14,10 +14,14 @@ import { executarSaldoBaixo } from "./jobs/saldo-baixo.js";
 import { executarSyncDominio } from "./jobs/sync-dominio.js";
 import { executarSyncInboundInvoices } from "./jobs/sync-inbound-invoices.js";
 import { executarConsultarNfseContratos } from "./jobs/consultar-nfse-contratos.js";
+import { executarSyncCtributariaEnvio } from "./jobs/sync-ctributaria-envio.js";
+import { executarSyncCtributariaLotes } from "./jobs/sync-ctributaria-lotes.js";
 import { executarVerificarCiclosPlano } from "./jobs/verificar-ciclos-plano.js";
 import { executarLimpezaCnab } from "./jobs/cleanup_cnab_files.js";
 import {
 	LOCK_AGENDADOR_AUTOMACOES,
+	LOCK_AGENDADOR_CTRIBUTARIA_ENVIO,
+	LOCK_AGENDADOR_CTRIBUTARIA_LOTES,
 	LOCK_AGENDADOR_DOMINIO,
 	LOCK_AGENDADOR_INBOUND_NFE,
 	LOCK_AGENDADOR_NFCE,
@@ -189,6 +193,52 @@ async function executarCicloNfseContratos() {
 	}
 }
 
+async function executarCicloCtributariaEnvio() {
+	const adquiriu = await tentarAdquirirLockAgendador(
+		LOCK_AGENDADOR_CTRIBUTARIA_ENVIO,
+	);
+	if (!adquiriu) {
+		return;
+	}
+
+	try {
+		await executarJob(
+			"sync_ctributaria_envio",
+			executarSyncCtributariaEnvio,
+			{ agora: new Date() },
+			null,
+			300_000,
+		);
+	} catch (error) {
+		console.error("[agendador] Erro no ciclo CTributária envio:", error);
+	} finally {
+		await liberarLockAgendador(LOCK_AGENDADOR_CTRIBUTARIA_ENVIO);
+	}
+}
+
+async function executarCicloCtributariaLotes() {
+	const adquiriu = await tentarAdquirirLockAgendador(
+		LOCK_AGENDADOR_CTRIBUTARIA_LOTES,
+	);
+	if (!adquiriu) {
+		return;
+	}
+
+	try {
+		await executarJob(
+			"sync_ctributaria_lotes",
+			executarSyncCtributariaLotes,
+			{ agora: new Date() },
+			null,
+			600_000,
+		);
+	} catch (error) {
+		console.error("[agendador] Erro no ciclo CTributária lotes:", error);
+	} finally {
+		await liberarLockAgendador(LOCK_AGENDADOR_CTRIBUTARIA_LOTES);
+	}
+}
+
 export function iniciarAgendador() {
 	if (tarefasAgendadas.length > 0) {
 		return;
@@ -222,6 +272,14 @@ export function iniciarAgendador() {
 		void executarCicloNfseContratos();
 	});
 
+	const cronCtributariaEnvio = cron.schedule("*/15 * * * *", () => {
+		void executarCicloCtributariaEnvio();
+	});
+
+	const cronCtributariaLotes = cron.schedule("0 * * * *", () => {
+		void executarCicloCtributariaLotes();
+	});
+
 	tarefasAgendadas = [
 		cronAlertas,
 		cronPlanos,
@@ -230,6 +288,8 @@ export function iniciarAgendador() {
 		cronDominio,
 		cronNfce,
 		cronNfseContratos,
+		cronCtributariaEnvio,
+		cronCtributariaLotes,
 	];
 	console.log(
 		"[agendador] Iniciado — alertas/automações a cada 5 min, ciclos de plano às 06:00, inbound NF-e a cada 10 min, Domínio a cada 2 min, NFS-e contratos a cada 5 min",
@@ -309,6 +369,22 @@ export const JOBS_DISPONIVEIS = {
 			{ agora: new Date() },
 			null,
 			180_000,
+		),
+	syncCtributariaEnvio: () =>
+		executarJob(
+			"sync_ctributaria_envio",
+			executarSyncCtributariaEnvio,
+			{ agora: new Date() },
+			null,
+			300_000,
+		),
+	syncCtributariaLotes: () =>
+		executarJob(
+			"sync_ctributaria_lotes",
+			executarSyncCtributariaLotes,
+			{ agora: new Date() },
+			null,
+			600_000,
 		),
 } as const;
 

@@ -705,6 +705,14 @@ export const DATA = {
 					title: "Configuração fiscal",
 					url: "/tributos/configuracao-fiscal",
 				},
+				{
+					title: "Revisão tributária (CTributária)",
+					url: "/tributos/ctributaria",
+					acesso: {
+						feature: "api_integracoes",
+						perfis: [...PERFIS_GESTAO],
+					},
+				},
 			],
 		},
 	] satisfies NavItem[],

@@ -14,7 +14,8 @@ export type TipoNotificacaoAgendada =
 	| "alerta_conciliacao"
 	| "relatorio_automatico"
 	| "alerta_cupom_pendente_periodo"
-	| "alerta_pendencias_nf";
+	| "alerta_pendencias_nf"
+	| "ctributaria_lote_disponivel";
 
 export type CriarNotificacaoAgendadaParams = {
 	tipo: TipoNotificacaoAgendada;

@@ -113,10 +113,14 @@ export async function criarProdutoService({
 		}
 	}
 
+	const ehProdutoPaiAtivo =
+		!dadosGravacao.idprodutopai && (dadosGravacao.inativo ?? 0) === 0;
+
 	const registroInserido = await criarProdutoComHistorico(
 		normalizarCamposNumericosProduto(
 			await comCodigoUnidadeGravado({
 				...dadosGravacao,
+				...(ehProdutoPaiAtivo ? { ctributariapendenteenvio: true } : {}),
 				idbancoimagem: null,
 			}),
 		),

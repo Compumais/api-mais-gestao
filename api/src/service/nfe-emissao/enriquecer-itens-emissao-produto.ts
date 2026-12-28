@@ -61,7 +61,7 @@ function normalizarCstIcms(cst?: string | null): string {
 	const digitos = (cst ?? "").replace(/\D/g, "");
 	if (!digitos) return "";
 	if (digitos.length === 1) return digitos.padStart(2, "0");
-	if (digitos.length === 3 && digitos.startsWith("0")) {
+	if (digitos.length === 3 && /^[0-8]/.test(digitos)) {
 		return digitos.slice(-2);
 	}
 	return digitos;
@@ -340,11 +340,38 @@ function aplicarIcmsETaxaUfDoProduto(
 		}
 	}
 
+	if (resultado.aliquotaFcp == null) {
+		const fcpProprio = paraNumeroOpcional(produto.aliquotafcpnf);
+		if (fcpProprio != null && fcpProprio > 0) {
+			resultado.aliquotaFcp = fcpProprio;
+		}
+	}
+
+	if (resultado.motDesICMS == null && produto.motivodesoneracaoicms != null) {
+		resultado.motDesICMS = produto.motivodesoneracaoicms;
+	}
+
+	const cBenefProduto = produto.codigobeneficiofiscal?.trim();
+	if (cBenefProduto) {
+		if (!resultado.codigoBeneficioFiscal) {
+			resultado.codigoBeneficioFiscal = cBenefProduto;
+		}
+		if (!resultado.cBenef) {
+			resultado.cBenef = cBenefProduto;
+		}
+	}
+
 	const taxaResolvida = taxaUf
 		? resolverTributacaoTaxaUf(taxaUf, contexto)
 		: undefined;
+	const ehOperacaoInterna =
+		contexto?.idDest === 1 || !taxaResolvida?.ehInterestadual;
+	const priorizarCtributariaInterna =
+		produto.origemtributacao === "CTRIBUTARIA" && ehOperacaoInterna;
 	const aliquotaInterna = paraNumeroOpcional(produto.aliquotaicmsinterna);
-	const aliquotaResolvida = taxaResolvida?.aliquotaUf ?? aliquotaInterna;
+	const aliquotaResolvida = priorizarCtributariaInterna
+		? (aliquotaInterna ?? taxaResolvida?.aliquotaUf)
+		: (taxaResolvida?.aliquotaUf ?? aliquotaInterna);
 
 	if (aliquotaResolvida != null) {
 		if (resultado.aliquotaIcmsProprioSt == null) {
@@ -399,6 +426,8 @@ function aplicarIcmsETaxaUfDoProduto(
 			resultado.percentualReducaoBc ??
 			resultado.percentualReducaoBcIcms;
 
+		const reducaoProduto = paraNumeroOpcional(produto.percentualreducaoicms);
+
 		if (reducaoExplicita != null) {
 			if (reducaoExplicita > 0 && reducaoExplicita < 100) {
 				const reducaoNormalizada = round4(reducaoExplicita);
@@ -412,6 +441,20 @@ function aplicarIcmsETaxaUfDoProduto(
 					liquidoItem * ((100 - reducaoExplicita) / 100),
 				);
 			}
+		} else if (
+			priorizarCtributariaInterna &&
+			reducaoProduto != null &&
+			reducaoProduto > 0 &&
+			reducaoProduto < 100
+		) {
+			const reducaoCalculada = round4(reducaoProduto);
+			resultado.percentualReducaoBcIcms = reducaoCalculada;
+			if (resultado.pRedBC == null) {
+				resultado.pRedBC = reducaoCalculada;
+			}
+			resultado.baseIcms = round2(
+				liquidoItem * ((100 - reducaoProduto) / 100),
+			);
 		} else if (taxaResolvida?.percentualBaseBc != null) {
 			if (
 				taxaResolvida.percentualBaseBc > 0 &&
@@ -426,22 +469,19 @@ function aplicarIcmsETaxaUfDoProduto(
 					liquidoItem * (taxaResolvida.percentualBaseBc / 100),
 				);
 			}
-		} else {
-			const reducaoProduto = paraNumeroOpcional(produto.percentualreducaoicms);
-			if (
-				reducaoProduto != null &&
-				reducaoProduto > 0 &&
-				reducaoProduto < 100
-			) {
-				const reducaoCalculada = round4(reducaoProduto);
-				resultado.percentualReducaoBcIcms = reducaoCalculada;
-				if (resultado.pRedBC == null) {
-					resultado.pRedBC = reducaoCalculada;
-				}
-				resultado.baseIcms = round2(
-					liquidoItem * ((100 - reducaoProduto) / 100),
-				);
+		} else if (
+			reducaoProduto != null &&
+			reducaoProduto > 0 &&
+			reducaoProduto < 100
+		) {
+			const reducaoCalculada = round4(reducaoProduto);
+			resultado.percentualReducaoBcIcms = reducaoCalculada;
+			if (resultado.pRedBC == null) {
+				resultado.pRedBC = reducaoCalculada;
 			}
+			resultado.baseIcms = round2(
+				liquidoItem * ((100 - reducaoProduto) / 100),
+			);
 		}
 	}
 
@@ -635,6 +675,12 @@ function aplicarIbsCbsDoProduto(
 		return item;
 	}
 
+	const aliquotaIbsUf = paraNumeroOpcional(produto.aliquotaibsuf);
+	const aliquotaIbsMun = paraNumeroOpcional(produto.aliquotaibsmun);
+	const reducaoIbsUf = paraNumeroOpcional(produto.percentualreducaoibsuf);
+	const reducaoIbsMun = paraNumeroOpcional(produto.percentualreducaoibsmun);
+	const reducaoCbs = paraNumeroOpcional(produto.percentualreducaocbs);
+
 	return {
 		...item,
 		ibsCbs: {
@@ -645,6 +691,13 @@ function aplicarIbsCbsDoProduto(
 			...(item.ibsCbs?.aliquotaCbs != null
 				? { aliquotaCbs: item.ibsCbs.aliquotaCbs }
 				: {}),
+			...(aliquotaIbsUf != null ? { aliquotaIbsUf } : {}),
+			...(aliquotaIbsMun != null ? { aliquotaIbsMun } : {}),
+			...(reducaoIbsUf != null ? { percentualReducaoIbsUf: reducaoIbsUf } : {}),
+			...(reducaoIbsMun != null
+				? { percentualReducaoIbsMun: reducaoIbsMun }
+				: {}),
+			...(reducaoCbs != null ? { percentualReducaoCbs: reducaoCbs } : {}),
 		},
 	};
 }

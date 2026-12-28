@@ -18,7 +18,8 @@ import {
 	LIMITE_ALTERACAO_EM_MASSA_PRODUTOS,
 	prepararCamposAlteracaoEmMassaProduto,
 } from "@/util/campos-alteracao-em-massa-produto.js";
-import { httpBadRequest, httpOk, httpProibido } from "@/util/http-util.js";
+import { verificarBloqueioTributarioProduto } from "@/service/ctributaria/validar-bloqueio-tributario.js";
+import { httpBadRequest, httpConflito, httpOk, httpProibido } from "@/util/http-util.js";
 import { codigoCfopParaInteiro } from "@/util/preencher-tributacao-produto-cfop.js";
 
 export type AlterarProdutosEmMassaResposta = {
@@ -95,6 +96,33 @@ export async function alterarProdutosEmMassaService({
 
 	if (idsValidos.length === 0) {
 		return httpBadRequest("Nenhum dos produtos foi encontrado");
+	}
+
+	const camposBloqueadosSet = new Set<string>();
+	const produtosBloqueados: string[] = [];
+	for (const produto of produtosEncontrados) {
+		const bloqueados = verificarBloqueioTributarioProduto(
+			produto,
+			dadosPersistencia,
+		);
+		if (bloqueados.length > 0) {
+			produtosBloqueados.push(produto.id);
+			for (const campo of bloqueados) {
+				camposBloqueadosSet.add(campo);
+			}
+		}
+	}
+	if (produtosBloqueados.length > 0) {
+		return httpConflito(
+			"Não é possível alterar campos tributários de produtos bloqueados pela CTributária",
+			{
+				code: "PRODUTO_TRIBUTACAO_BLOQUEADA_CTRIBUTARIA",
+				detalhes: {
+					camposBloqueados: Array.from(camposBloqueadosSet),
+					produtosBloqueados,
+				},
+			},
+		);
 	}
 
 	const atualizados = await atualizarProdutosEmMassaComHistorico(

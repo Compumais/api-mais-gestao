@@ -133,9 +133,14 @@ export async function montarItensEmissaoPdv(
 		const cstDigitos = (cst ?? "").replace(/\D/g, "").slice(-2);
 		const cstComIcmsProprio =
 			!!cstDigitos && !["40", "41", "50", "60"].includes(cstDigitos);
+		const percentualReducaoIcms = Number(produto.percentualreducaoicms ?? 0);
+		const temReducaoBcIcms =
+			Number.isFinite(percentualReducaoIcms) && percentualReducaoIcms > 0;
 
 		// Simples (CRT 1/2/4): ICMS próprio não é destacado (CSOSN; BC/vICMS = 0).
 		// Lucro real/presumido (CRT 3): CST + base/alíquota; CST 40/41/50/60 sem BC própria.
+		// Quando há redução de BC no produto (ex: CST 20), deixa `baseIcms` indefinido
+		// para que `enriquecerItensEmissaoComProduto` aplique a redução corretamente.
 		itens.push({
 			idproduto: produto.id,
 			...(produto.codigo != null
@@ -162,7 +167,7 @@ export async function montarItensEmissaoPdv(
 						...(cst ? { cst } : {}),
 						...(cstComIcmsProprio
 							? {
-									baseIcms: vProd,
+									...(!temReducaoBcIcms ? { baseIcms: vProd } : {}),
 									...(aliquotaIcms != null
 										? { aliquotaIcms }
 										: {}),

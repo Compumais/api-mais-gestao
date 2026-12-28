@@ -44,6 +44,7 @@ import { contratosRotas } from "./controllers/http/contrato/rotas.js";
 import { contratoFaturamentoRotas } from "./controllers/http/contrato-faturamento/rotas.js";
 import { cotacoesCompraRotas } from "./controllers/http/cotacoes-compra/rotas.js";
 import { criterioRateioRotas } from "./controllers/http/criterio-rateio/rotas.js";
+import { ctributariaRotas } from "./controllers/http/ctributaria/rotas.js";
 import { custosProdutoRotas } from "./controllers/http/custo-produto/rotas.js";
 import { dashboardRotas } from "./controllers/http/dashboard/rotas.js";
 import { davsRotas } from "./controllers/http/dav/rotas.js";
@@ -229,6 +230,10 @@ await app.register(swagger, {
 			{
 				name: "dominio",
 				description: "Integração API Domínio / Onvio por empresa",
+			},
+			{
+				name: "CTributária",
+				description: "Integração CTributária V5 (saneamento tributário)",
 			},
 			{
 				name: "relatorios",
@@ -684,6 +689,7 @@ app.register(emailRotas);
 app.register(codigosReduzidosContaContabilRotas);
 app.register(contabilidadeRotas);
 app.register(dominioRotas);
+app.register(ctributariaRotas);
 app.register(automacaoRotas);
 app.register(sintegraRotas);
 app.register(efdRotas);

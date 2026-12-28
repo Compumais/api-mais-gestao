@@ -69,8 +69,11 @@ export type ItemPayloadNfe = {
 	percentualMvaSt?: number;
 	percentualReducaoBcSt?: number;
 	aliquotaIcmsSt?: number;
+	aliquotaFcp?: number;
 	aliquotaFcpSt?: number;
 	valorFcpSt?: number;
+	codigoBeneficioFiscal?: string;
+	cBenef?: string;
 	baseIcmsStRet?: number;
 	vBCSTRet?: number;
 	percentualSt?: number;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { NovoProduto, Produto } from "@/model/produto-model.js";
 import {
 	aplicarHerancaVariacao,
+	CAMPOS_TRIBUTACAO_VARIACAO,
 	extrairTributacaoProduto,
 	payloadAlteraTributacao,
 	tributacaoParaPropagar,
@@ -91,5 +92,50 @@ describe("aplicarHerancaVariacao", () => {
 			aliquotaicmsinterna: "18.00",
 		});
 		expect(extrairTributacaoProduto(pai).ncm).toBe("19059090");
+	});
+
+	it("herda novos campos tributários da CTributária e não propaga controle individual de envio", () => {
+		const camposTributacao = CAMPOS_TRIBUTACAO_VARIACAO as readonly string[];
+		expect(camposTributacao).toContain("aliquotaibsuf");
+		expect(camposTributacao).toContain("aliquotaibsmun");
+		expect(camposTributacao).toContain("cstis");
+		expect(camposTributacao).toContain("origemtributacao");
+		expect(camposTributacao).toContain("tributacaobloqueada");
+		expect(camposTributacao).not.toContain("ctributariapendenteenvio");
+		expect(camposTributacao).not.toContain("ctributariaultimoenvioem");
+
+		const pai = produtoPai({
+			codigobeneficiofiscal: "RJ800001",
+			aliquotaibsuf: "0.1000",
+			aliquotaibsmun: "0.0500",
+			aliquotais: "1.0000",
+			cstis: "001",
+			classtributariais: "000001",
+			origemtributacao: "CTRIBUTARIA",
+			tributacaobloqueada: true,
+			ctributariapendenteenvio: true,
+			ctributariaultimoenvioem: "2026-01-10T10:00:00.000Z",
+		});
+
+		const resultado = aplicarHerancaVariacao(
+			{
+				nome: "Pizza Família",
+				origemtributacao: "MANUAL",
+				tributacaobloqueada: false,
+			} as Partial<NovoProduto>,
+			pai,
+			"criar",
+		);
+
+		expect(resultado.codigobeneficiofiscal).toBe("RJ800001");
+		expect(resultado.aliquotaibsuf).toBe("0.1000");
+		expect(resultado.aliquotaibsmun).toBe("0.0500");
+		expect(resultado.aliquotais).toBe("1.0000");
+		expect(resultado.cstis).toBe("001");
+		expect(resultado.classtributariais).toBe("000001");
+		expect(resultado.origemtributacao).toBe("CTRIBUTARIA");
+		expect(resultado.tributacaobloqueada).toBe(true);
+		expect(resultado.ctributariapendenteenvio).toBeUndefined();
+		expect(resultado.ctributariaultimoenvioem).toBeUndefined();
 	});
 });

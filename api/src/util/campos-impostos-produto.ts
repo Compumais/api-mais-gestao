@@ -110,6 +110,16 @@ export const camposAliquotaProdutoSchema = {
 	aliquotapisconfinssaidapreco: campoPercentualOpcional(),
 	aliquotaiibs: campoPercentualOpcional(4),
 	aliquotacbs: campoPercentualOpcional(4),
+	percentualreducaoicms: campoPercentualOpcional(4),
+	aliquotaibsuf: campoPercentualOpcional(4),
+	percentualreducaoibsuf: campoPercentualOpcional(4),
+	aliquotaefetivaibsuf: campoPercentualOpcional(4),
+	aliquotaibsmun: campoPercentualOpcional(4),
+	percentualreducaoibsmun: campoPercentualOpcional(4),
+	aliquotaefetivaibsmun: campoPercentualOpcional(4),
+	percentualreducaocbs: campoPercentualOpcional(4),
+	aliquotaefetivacbs: campoPercentualOpcional(4),
+	aliquotais: campoPercentualOpcional(4),
 };
 
 const idOpcional = z
@@ -176,6 +186,66 @@ export const camposImpostosProdutoSchema = {
 			if (valor === undefined) return undefined;
 			if (valor === null || valor.trim() === "") return null;
 			return normalizarClassTribIbsCbs(valor);
+		}),
+	motivodesoneracaoicms: z
+		.union([z.number().int(), z.string()])
+		.optional()
+		.nullable()
+		.transform((valor) => {
+			if (valor === undefined) return undefined;
+			if (valor === null || valor === "") return null;
+			const num = typeof valor === "number" ? valor : Number.parseInt(valor.trim(), 10);
+			return Number.isFinite(num) ? num : null;
+		}),
+	codigobeneficiofiscal: z
+		.string()
+		.max(12)
+		.optional()
+		.nullable()
+		.transform((valor) => {
+			if (valor === undefined) return undefined;
+			const texto = valor?.trim();
+			return texto ? texto : null;
+		}),
+	codigobeneficiofiscalentrada: z
+		.string()
+		.max(12)
+		.optional()
+		.nullable()
+		.transform((valor) => {
+			if (valor === undefined) return undefined;
+			const texto = valor?.trim();
+			return texto ? texto : null;
+		}),
+	naturezareceitapiscofins: z
+		.string()
+		.max(10)
+		.optional()
+		.nullable()
+		.transform((valor) => {
+			if (valor === undefined) return undefined;
+			const texto = valor?.trim();
+			return texto ? texto : null;
+		}),
+	cstis: z
+		.string()
+		.max(3)
+		.optional()
+		.nullable()
+		.transform((valor) => {
+			if (valor === undefined) return undefined;
+			const texto = valor?.trim();
+			return texto ? texto : null;
+		}),
+	classtributariais: z
+		.string()
+		.max(6)
+		.optional()
+		.nullable()
+		.transform((valor) => {
+			if (valor === undefined) return undefined;
+			const texto = valor?.trim();
+			return texto ? texto : null;
 		}),
 	percentualmva: campoPercentualOpcional(),
 	...camposAliquotaProdutoSchema,
@@ -288,6 +358,22 @@ export type CamposImpostosProduto = {
 	aliquotapisconfinssaidapreco?: string | null | undefined;
 	aliquotaiibs?: string | null | undefined;
 	aliquotacbs?: string | null | undefined;
+	percentualreducaoicms?: string | null | undefined;
+	motivodesoneracaoicms?: number | null | undefined;
+	codigobeneficiofiscal?: string | null | undefined;
+	codigobeneficiofiscalentrada?: string | null | undefined;
+	naturezareceitapiscofins?: string | null | undefined;
+	aliquotaibsuf?: string | null | undefined;
+	percentualreducaoibsuf?: string | null | undefined;
+	aliquotaefetivaibsuf?: string | null | undefined;
+	aliquotaibsmun?: string | null | undefined;
+	percentualreducaoibsmun?: string | null | undefined;
+	aliquotaefetivaibsmun?: string | null | undefined;
+	percentualreducaocbs?: string | null | undefined;
+	aliquotaefetivacbs?: string | null | undefined;
+	cstis?: string | null | undefined;
+	classtributariais?: string | null | undefined;
+	aliquotais?: string | null | undefined;
 };
 
 export function montarCamposImpostosProduto(

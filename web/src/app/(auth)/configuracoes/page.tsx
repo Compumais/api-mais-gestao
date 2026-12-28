@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useConfiguracao } from "@/hooks/use-configuracao";
 import { useEmpresa } from "@/hooks/use-empresa";
 import { PageContainer } from "../components/page-container";
+import { CtributariaIntegracaoSection } from "./components/ctributaria-integracao-section";
 import { DominioIntegracaoSection } from "./components/dominio-integracao-section";
 import { DownloadPdvSection } from "./components/download-pdv-section";
 import { EmpresaFiscalForm } from "./components/empresa-fiscal-form";
@@ -87,6 +88,9 @@ export default function ConfiguracoesPage() {
 							<TabsTrigger value="integracoes-contabeis">
 								Integrações contábeis
 							</TabsTrigger>
+							<TabsTrigger value="integracoes-fiscais">
+								Integrações fiscais
+							</TabsTrigger>
 							<TabsTrigger value="relatorios">Relatórios</TabsTrigger>
 							<TabsTrigger value="impressao">Impressão</TabsTrigger>
 							<TabsTrigger value="estoque">Estoque</TabsTrigger>
@@ -155,6 +159,12 @@ export default function ConfiguracoesPage() {
 						<TabsContent value="integracoes-contabeis" className="mt-4">
 							{conteudoEmpresa ?? (
 								<DominioIntegracaoSection idempresa={empresa!.id} />
+							)}
+						</TabsContent>
+
+						<TabsContent value="integracoes-fiscais" className="mt-4">
+							{conteudoEmpresa ?? (
+								<CtributariaIntegracaoSection idempresa={empresa!.id} />
 							)}
 						</TabsContent>
 

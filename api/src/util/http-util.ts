@@ -55,6 +55,22 @@ export function httpRecursoExistente(error = "Recurso já existe") {
 	};
 }
 
+export function httpConflito(
+	error: string,
+	meta?: {
+		code?: string;
+		detalhes?: Record<string, unknown>;
+	},
+): HttpResponse<never> {
+	return {
+		success: false as const,
+		status: 409,
+		error,
+		code: meta?.code ?? "CONFLICT_ERROR",
+		...(meta?.detalhes !== undefined && { detalhes: meta.detalhes }),
+	};
+}
+
 export function httpLimiteExcedido() {
 	return {
 		success: false,

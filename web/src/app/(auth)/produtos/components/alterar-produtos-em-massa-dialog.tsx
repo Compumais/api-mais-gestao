@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import axios from "axios";
 import { type ReactNode, useEffect } from "react";
 import { Controller, type Resolver, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -243,8 +244,36 @@ export function AlterarProdutosEmMassaDialog({
 			onAbertoChange(false);
 			onSucesso();
 		},
-		onError: (error: Error) => {
-			toast.error(error.message || "Erro ao alterar produtos em massa");
+		onError: (error: unknown) => {
+			if (axios.isAxiosError(error)) {
+				const status = error.response?.status;
+				const data = error.response?.data as
+					| { code?: string; error?: string; message?: string }
+					| undefined;
+				if (
+					status === 409 ||
+					data?.code === "PRODUTO_TRIBUTACAO_BLOQUEADA_CTRIBUTARIA"
+				) {
+					toast.error("Alteração bloqueada pela CTributária", {
+						description:
+							data?.error ||
+							"Um ou mais produtos selecionados possuem tributação gerenciada e bloqueada pela CTributária. Desbloqueie-os individualmente antes de alterar campos fiscais em massa.",
+					});
+					return;
+				}
+				toast.error(
+					data?.error ||
+						data?.message ||
+						error.message ||
+						"Erro ao alterar produtos em massa",
+				);
+				return;
+			}
+			const msg =
+				error instanceof Error
+					? error.message
+					: "Erro ao alterar produtos em massa";
+			toast.error(msg);
 		},
 	});
 

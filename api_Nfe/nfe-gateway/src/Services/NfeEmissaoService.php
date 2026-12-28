@@ -345,6 +345,10 @@ final class NfeEmissaoService
 			if (is_string($cestDigitos) && strlen($cestDigitos) === 7) {
 				$prod->CEST = $cestDigitos;
 			}
+			$cBenefRaw = $item['cBenef'] ?? $item['codigoBeneficioFiscal'] ?? null;
+			if (is_string($cBenefRaw) && trim($cBenefRaw) !== '') {
+				$prod->cBenef = trim($cBenefRaw);
+			}
 			$mk->tagprod(self::anexarValoresComerciaisProd(
 				$prod,
 				$vFreteItem,

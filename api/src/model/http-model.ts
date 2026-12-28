@@ -16,4 +16,5 @@ export type HttpResponse<T> =
 				xMotivo?: string;
 			} | null;
 			relatorioFiscal?: import("./regra-fiscal-model.js").RelatorioAuditoriaFiscal;
+			detalhes?: Record<string, unknown>;
 	  };

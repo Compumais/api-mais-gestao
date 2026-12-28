@@ -61,6 +61,11 @@ export const movimentoestoque = pgTable(
 			"btree",
 			table.idoriginal.asc().nullsLast().op("text_ops"),
 		),
+		index("movimentoestoque_idempresa_idproduto_data_idx").on(
+			table.idempresa,
+			table.idproduto,
+			table.data,
+		),
 		index("movimentoestoque_iditemoriginal_idx").using(
 			"btree",
 			table.iditemoriginal.asc().nullsLast().op("text_ops"),

@@ -110,6 +110,7 @@ export interface Produto {
 	idbancoimagem?: string | null;
 	idprodutopai?: string | null;
 	nomepai?: string | null;
+	tributacaobloqueada?: boolean | null;
 }
 
 export interface ProdutoImagem {

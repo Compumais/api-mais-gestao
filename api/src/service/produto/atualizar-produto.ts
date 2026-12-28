@@ -17,7 +17,8 @@ import {
 } from "@/service/produto/aplicar-heranca-variacao.js";
 import { comCodigoUnidadeGravado } from "@/service/produto/preencher-sigla-unidade.js";
 import { validarUnidadeMedidaParaEmpresa } from "@/service/unidade-medida/validar-unidade-medida-empresa.js";
-import { httpBadRequest, httpNaoEncontrado, httpOk, httpProibido } from "@/util/http-util.js";
+import { verificarBloqueioTributarioProduto } from "@/service/ctributaria/validar-bloqueio-tributario.js";
+import { httpBadRequest, httpConflito, httpNaoEncontrado, httpOk, httpProibido } from "@/util/http-util.js";
 
 type AtualizarProdutoParametros = {
 	produtoId: string;
@@ -109,6 +110,37 @@ export async function atualizarProdutoService({
 		if (vinculo) {
 			dadosAtualizacao.idbancoimagem = vinculo.idbancoimagem;
 			dadosAtualizacao.caminhoimagem = vinculo.caminhoimagem;
+		}
+	}
+
+	const camposBloqueados = verificarBloqueioTributarioProduto(
+		registroExistente,
+		dadosAtualizacao,
+	);
+	if (camposBloqueados.length > 0) {
+		return httpConflito(
+			"Não é possível alterar campos tributários de um produto bloqueado pela CTributária",
+			{
+				code: "PRODUTO_TRIBUTACAO_BLOQUEADA_CTRIBUTARIA",
+				detalhes: { camposBloqueados },
+			},
+		);
+	}
+
+	const estaReativando =
+		registroExistente.inativo === 1 && dadosAtualizacao.inativo === 0;
+	const continuaAtivo =
+		(dadosAtualizacao.inativo ?? registroExistente.inativo ?? 0) === 0;
+	if (!registroExistente.idprodutopai && (estaReativando || continuaAtivo)) {
+		if (
+			estaReativando ||
+			dadosAtualizacao.nome !== undefined ||
+			dadosAtualizacao.descricao !== undefined ||
+			dadosAtualizacao.ean !== undefined ||
+			dadosAtualizacao.ncm !== undefined ||
+			dadosAtualizacao.idcest !== undefined
+		) {
+			dadosAtualizacao.ctributariapendenteenvio = true;
 		}
 	}
 

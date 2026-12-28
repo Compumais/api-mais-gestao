@@ -1,5 +1,6 @@
 import {
 	foreignKey,
+	index,
 	numeric,
 	pgTable,
 	smallint,
@@ -26,6 +27,10 @@ export const vendapdvitem = pgTable(
 		taxaservico: smallint().default(0), // 1=Sim, 0=Não
 	},
 	(table) => [
+		index("vendapdvitem_idempresa_idproduto_idx").on(
+			table.idempresa,
+			table.idproduto,
+		),
 		foreignKey({
 			columns: [table.idempresa],
 			foreignColumns: [empresa.id],

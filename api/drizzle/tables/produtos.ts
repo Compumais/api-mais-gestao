@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+	boolean,
 	char,
 	date,
 	foreignKey,
@@ -15,6 +16,7 @@ import {
 import { bancoimagemproduto } from "./banco-imagem-produto.js";
 import { cest } from "./cest.js";
 import { cfop } from "./cfop.js";
+import { ctributariaclassificacaomercadologica } from "./ctributaria-classificacao-mercadologica.js";
 import { empresa } from "./empresas.js";
 import { entidade } from "./entidade.js";
 import { grupogourmet } from "./grupo-gourmet.js";
@@ -23,7 +25,7 @@ import { localestoque } from "./local-estoque.js";
 import { marca } from "./marca.js";
 import { ncm } from "./ncm.js";
 import { planocontas } from "./plano-contas.js";
-import { receitasemcontribuicao } from "./receitasem-contribuicao.js";
+import { receitasemcontribuicao } from "./receita-sem-contribuicao.js";
 import { taxauf } from "./taxauf.js";
 import { unidademedida } from "./unidade-medida.js";
 
@@ -244,6 +246,35 @@ export const produtos = pgTable(
 		incentivofiscal: integer().default(0), // 0=Nao, 1=Sim
 		codigomunicipalservico: varchar({ length: 20 }),
 		tipoimpressaogourmet: varchar({ length: 40 }),
+		codigobeneficiofiscal: varchar({ length: 12 }),
+		codigobeneficiofiscalentrada: varchar({ length: 12 }),
+		aliquotaicmsdesonerado: numeric({ precision: 7, scale: 4 }),
+		naturezareceitapiscofins: varchar({ length: 10 }),
+		aliquotafot: numeric({ precision: 7, scale: 4 }),
+		cestabasica: boolean().default(false),
+		percentualreducaoentrada: numeric({ precision: 7, scale: 4 }),
+		percentualmvainterestadual: numeric({ precision: 7, scale: 4 }),
+		percentualreducaostsaida: numeric({ precision: 7, scale: 4 }),
+		ctributarialeifederal: text(),
+		ctributarialeiestadual: text(),
+		aliquotaibsuf: numeric({ precision: 7, scale: 4 }),
+		percentualreducaoibsuf: numeric({ precision: 7, scale: 4 }),
+		aliquotaefetivaibsuf: numeric({ precision: 7, scale: 4 }),
+		aliquotaibsmun: numeric({ precision: 7, scale: 4 }),
+		percentualreducaoibsmun: numeric({ precision: 7, scale: 4 }),
+		aliquotaefetivaibsmun: numeric({ precision: 7, scale: 4 }),
+		percentualreducaocbs: numeric({ precision: 7, scale: 4 }),
+		aliquotaefetivacbs: numeric({ precision: 7, scale: 4 }),
+		cstis: varchar({ length: 3 }),
+		classtributariais: varchar({ length: 6 }),
+		aliquotais: numeric({ precision: 7, scale: 4 }),
+		origemtributacao: varchar({ length: 20 }).default("MANUAL").notNull(),
+		tributacaobloqueada: boolean().default(false).notNull(),
+		ctributariapendenteenvio: boolean().default(false).notNull(),
+		ctributariaultimoenvioem: timestamp({ precision: 3, mode: "string" }),
+		ctributariaultimaatualizacaoem: timestamp({ precision: 3, mode: "string" }),
+		ctributariaultimolote: varchar({ length: 80 }),
+		idclassificacaomercadologica: text(),
 	},
 	(table) => [
 		index("produtos_idmarca_idx").on(table.idmarca),
@@ -421,5 +452,15 @@ export const produtos = pgTable(
 			.onUpdate("cascade")
 			.onDelete("set null"),
 		index("produtos_idlocalestoque_idx").on(table.idlocalestoque),
+		foreignKey({
+			columns: [table.idclassificacaomercadologica],
+			foreignColumns: [ctributariaclassificacaomercadologica.id],
+			name: "produtos_idclassificacaomercadologica_fkey",
+		})
+			.onUpdate("cascade")
+			.onDelete("set null"),
+		index("produtos_idempresa_ctrib_pendente_idx")
+			.on(table.idempresa, table.ctributariapendenteenvio)
+			.where(sql`${table.ctributariapendenteenvio} = true`),
 	],
 );

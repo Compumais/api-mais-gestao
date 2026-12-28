@@ -2,7 +2,10 @@ import { v4 as uuidv4 } from "uuid";
 import type { HttpResponse } from "@/model/http-model.js";
 import { verificarUsuarioPertenceEmpresa } from "@/repositories/entidade-repositories.js";
 import { persistirImportacaoProdutosComHistorico } from "@/repositories/produto-historico-repositories.js";
+import { buscarProdutosPorIds } from "@/repositories/produtos-repositories.js";
 import { criarAuditoriaService } from "@/service/auditoria/criar-auditoria.js";
+import { verificarBloqueioTributarioProduto } from "@/service/ctributaria/validar-bloqueio-tributario.js";
+import { httpConflito } from "@/util/http-util.js";
 import {
 	montarDadosProdutoImportacao,
 	resolverProdutosImportacao,
@@ -105,6 +108,43 @@ export async function importarProdutosService({
 				dados,
 			};
 		});
+
+	if (atualizar.length > 0) {
+		const existentes = await buscarProdutosPorIds(
+			atualizar.map((item) => item.id),
+		);
+		const mapaExistentes = new Map(existentes.map((p) => [p.id, p]));
+		const camposBloqueadosSet = new Set<string>();
+		const produtosBloqueados: string[] = [];
+
+		for (const item of atualizar) {
+			const existente = mapaExistentes.get(item.id);
+			if (!existente) continue;
+			const bloqueados = verificarBloqueioTributarioProduto(
+				existente,
+				item.dados,
+			);
+			if (bloqueados.length > 0) {
+				produtosBloqueados.push(existente.id);
+				for (const campo of bloqueados) {
+					camposBloqueadosSet.add(campo);
+				}
+			}
+		}
+
+		if (produtosBloqueados.length > 0) {
+			return httpConflito(
+				"A importação tenta alterar campos tributários de produtos bloqueados pela CTributária",
+				{
+					code: "PRODUTO_TRIBUTACAO_BLOQUEADA_CTRIBUTARIA",
+					detalhes: {
+						camposBloqueados: Array.from(camposBloqueadosSet),
+						produtosBloqueados,
+					},
+				},
+			);
+		}
+	}
 
 	const persistido = await persistirImportacaoProdutosComHistorico(
 		{ criar, atualizar },

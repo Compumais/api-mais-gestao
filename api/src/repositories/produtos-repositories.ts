@@ -1069,7 +1069,7 @@ export async function listarProdutosCatalogoPdv({
 				tributacaosn: produtos.tributacaosn,
 				situacaotributariasn: produtos.situacaotributariasn,
 				origem: produtos.origem,
-				aliquotaicms: produtos.icmssaida,
+				aliquotaicms: sql<string | null>`COALESCE(${produtos.icmssaida}, ${produtos.aliquotaicmsinterna})`,
 			})
 			.from(produtos)
 			.leftJoin(ncm, eq(produtos.idncm, ncm.id))
