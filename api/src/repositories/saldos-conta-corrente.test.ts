@@ -7,8 +7,27 @@ import { contacorrentelancamento } from "../../drizzle/schema.js";
 import {
 	alterarComSaldo,
 	inserirComSaldo,
+	movimentoSaldo,
 	recalcularSaldoDesdeInicio,
 } from "./saldos-conta-corrente.js";
+
+// Regra de sinal compartilhada pelos recálculos completo e incremental.
+it("normaliza tipo e usa magnitude do valor", () => {
+	expect(movimentoSaldo("c", "10.50")).toEqual({
+		movimento: 10.5,
+		ignorada: false,
+	});
+	expect(movimentoSaldo(" E ", -3)).toEqual({ movimento: 3, ignorada: false });
+	expect(movimentoSaldo("d", "7")).toEqual({ movimento: -7, ignorada: false });
+	// Saída com valor negativo continua subtraindo, não vira soma.
+	expect(movimentoSaldo("S", "-7.25")).toEqual({
+		movimento: -7.25,
+		ignorada: false,
+	});
+	expect(movimentoSaldo("X", 10)).toEqual({ movimento: 0, ignorada: true });
+	expect(movimentoSaldo(null, 10)).toEqual({ movimento: 0, ignorada: true });
+	expect(movimentoSaldo("C", null)).toEqual({ movimento: 0, ignorada: true });
+});
 
 // Banco de testes explícito. Cada execução cria um esquema isolado.
 it.runIf(process.env.TEST_SALDOS_URL)(
