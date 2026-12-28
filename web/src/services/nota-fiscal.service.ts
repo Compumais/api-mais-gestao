@@ -29,12 +29,20 @@ export interface NotaFiscal {
 	ipi: string | null;
 	pis: string | null;
 	cofins: string | null;
+	baseibscbs?: string | null;
+	valoribsuf?: string | null;
+	valoribsmun?: string | null;
+	valoribs?: string | null;
+	valorcbs?: string | null;
 	dadosimportacao?: {
 		cfopOperacaoXml?: string;
 		natOpXml?: string;
 		finNFe?: number;
 		chaveReferenciadaXml?: string;
 		ipiDevolvidoXml?: string;
+		baseibscbsXml?: string;
+		valoribsXml?: string;
+		valorcbsXml?: string;
 		idgrupoPadrao?: string;
 	} | null;
 }
@@ -140,6 +148,19 @@ export interface NotaFiscalItem {
 	ncm: string | null;
 	unidade: string | null;
 	contador: number | null;
+	cstibs?: string | null;
+	classtributariaibs?: string | null;
+	baseibscbs?: string | null;
+	aliquotibsuf?: string | null;
+	valoribsuf?: string | null;
+	aliquotibsmun?: string | null;
+	valoribsmun?: string | null;
+	valoribs?: string | null;
+	aliquotacbs?: string | null;
+	valorcbs?: string | null;
+	dadosimportacao?: {
+		tributacao?: TributacaoImportacaoItem;
+	} | null;
 }
 
 export interface ListarNotasFiscaisResponse {
@@ -248,6 +269,16 @@ export interface TributacaoImportacaoItem {
 	icmsst?: string;
 	fcpst?: string;
 	percentualdifericms?: string;
+	cstibs?: string;
+	classtributariaibs?: string;
+	baseibscbs?: string;
+	aliquotibsuf?: string;
+	valoribsuf?: string;
+	aliquotibsmun?: string;
+	valoribsmun?: string;
+	valoribs?: string;
+	aliquotacbs?: string;
+	valorcbs?: string;
 }
 
 export interface RateioCustoImportacaoItem {

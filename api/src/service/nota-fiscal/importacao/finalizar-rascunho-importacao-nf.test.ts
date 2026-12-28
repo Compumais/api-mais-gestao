@@ -597,4 +597,72 @@ describe("finalizarRascunhoImportacaoNfService", () => {
 			notaFiscalRepositories.finalizarRascunhoNotaFiscal,
 		).not.toHaveBeenCalled();
 	});
+
+	it("grava IBS, CBS e cClassTrib do item ao finalizar o rascunho", async () => {
+		prepararFinalizacao();
+		vi.mocked(produtosRepositories.buscarProdutoPorId).mockResolvedValue({
+			id: "produto-ibs",
+			idempresa: parametros.idempresa,
+			codigo: 30,
+			nome: "Produto IBS",
+			tipoproduto: "00",
+			situacaotributaria: "00",
+			controlalote: 0,
+		} as never);
+		vi.mocked(notaFiscalRepositories.listarItensPorNotaFiscal).mockResolvedValue([
+			{
+				id: "item-ibs",
+				idnotafiscal: parametros.idRascunho,
+				contador: 1,
+				cfop: "1102",
+				total: "100.00",
+				dadosimportacao: {
+					descricaoFornecedor: "PRODUTO COM IBS CBS",
+					statusVinculo: "vinculado",
+					idproduto: "produto-ibs",
+					idcfop: "cfop-1102",
+					quantidadeXml: "2",
+					quantidadeEstoque: "2",
+					precounitarioXml: "50",
+					precounitarioEstoque: "50",
+					fatorConversao: "1",
+					tributacao: {
+						situacaotributaria: "00",
+						cstibs: "000",
+						classtributariaibs: "000001",
+						baseibscbs: "100.00",
+						aliquotibsuf: "0.1000",
+						valoribsuf: "0.10",
+						aliquotibsmun: "0.0000",
+						valoribsmun: "0.00",
+						valoribs: "0.10",
+						aliquotacbs: "0.9000",
+						valorcbs: "0.90",
+					},
+				},
+			},
+		] as never);
+
+		const resultado = await finalizarRascunhoImportacaoNfService({
+			...parametros,
+			gerarCustos: false,
+		});
+
+		expect(resultado.success).toBe(true);
+		expect(
+			notaFiscalRepositories.finalizarRascunhoNotaFiscal,
+		).toHaveBeenCalledWith(
+			parametros.idRascunho,
+			expect.any(Object),
+			expect.arrayContaining([
+				expect.objectContaining({
+					id: "item-ibs",
+					cstibs: "000",
+					classtributariaibs: "000001",
+					valoribs: "0.10",
+					valorcbs: "0.90",
+				}),
+			]),
+		);
+	});
 });

@@ -654,6 +654,18 @@ export async function finalizarRascunhoImportacaoNfService({
 				basefcp: numeroOpcionalOuNulo(dados.tributacao.basefcp) ?? null,
 				valorfcp: numeroOpcionalOuNulo(dados.tributacao.valorfcp) ?? null,
 				valorfcpst: numeroOpcionalOuNulo(dados.tributacao.fcpst) ?? null,
+				cstibs: dados.tributacao.cstibs ?? null,
+				classtributariaibs: dados.tributacao.classtributariaibs ?? null,
+				baseibscbs: numeroOpcionalOuNulo(dados.tributacao.baseibscbs) ?? null,
+				aliquotibsuf:
+					numeroOpcionalOuNulo(dados.tributacao.aliquotibsuf) ?? null,
+				valoribsuf: numeroOpcionalOuNulo(dados.tributacao.valoribsuf) ?? null,
+				aliquotibsmun:
+					numeroOpcionalOuNulo(dados.tributacao.aliquotibsmun) ?? null,
+				valoribsmun: numeroOpcionalOuNulo(dados.tributacao.valoribsmun) ?? null,
+				valoribs: numeroOpcionalOuNulo(dados.tributacao.valoribs) ?? null,
+				aliquotacbs: numeroOpcionalOuNulo(dados.tributacao.aliquotacbs) ?? null,
+				valorcbs: numeroOpcionalOuNulo(dados.tributacao.valorcbs) ?? null,
 				cest: dados.cestXml?.replace(/\D/g, "").slice(0, 7) || null,
 				custoaquisicao:
 					dados.custoContabilCalculado ?? dados.precounitarioEstoque,

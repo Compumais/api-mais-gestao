@@ -43,6 +43,16 @@ const tributacaoSchema = z
 		icmsst: z.string().optional(),
 		fcpst: z.string().optional(),
 		percentualdifericms: z.string().optional(),
+		cstibs: z.string().optional(),
+		classtributariaibs: z.string().optional(),
+		baseibscbs: z.string().optional(),
+		aliquotibsuf: z.string().optional(),
+		valoribsuf: z.string().optional(),
+		aliquotibsmun: z.string().optional(),
+		valoribsmun: z.string().optional(),
+		valoribs: z.string().optional(),
+		aliquotacbs: z.string().optional(),
+		valorcbs: z.string().optional(),
 	})
 	.optional();
 

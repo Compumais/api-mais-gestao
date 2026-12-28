@@ -496,6 +496,22 @@ export async function atualizarItemRascunhoImportacaoNfService({
 		basefcp: numeroOpcionalOuNulo(dadosMesclados.tributacao.basefcp) ?? null,
 		valorfcp: numeroOpcionalOuNulo(dadosMesclados.tributacao.valorfcp) ?? null,
 		valorfcpst: numeroOpcionalOuNulo(dadosMesclados.tributacao.fcpst) ?? null,
+		cstibs: dadosMesclados.tributacao.cstibs ?? null,
+		classtributariaibs: dadosMesclados.tributacao.classtributariaibs ?? null,
+		baseibscbs:
+			numeroOpcionalOuNulo(dadosMesclados.tributacao.baseibscbs) ?? null,
+		aliquotibsuf:
+			numeroOpcionalOuNulo(dadosMesclados.tributacao.aliquotibsuf) ?? null,
+		valoribsuf:
+			numeroOpcionalOuNulo(dadosMesclados.tributacao.valoribsuf) ?? null,
+		aliquotibsmun:
+			numeroOpcionalOuNulo(dadosMesclados.tributacao.aliquotibsmun) ?? null,
+		valoribsmun:
+			numeroOpcionalOuNulo(dadosMesclados.tributacao.valoribsmun) ?? null,
+		valoribs: numeroOpcionalOuNulo(dadosMesclados.tributacao.valoribs) ?? null,
+		aliquotacbs:
+			numeroOpcionalOuNulo(dadosMesclados.tributacao.aliquotacbs) ?? null,
+		valorcbs: numeroOpcionalOuNulo(dadosMesclados.tributacao.valorcbs) ?? null,
 		cest: dadosMesclados.cestXml?.replace(/\D/g, "").slice(0, 7) || null,
 		dadosimportacao: dadosMesclados,
 	});

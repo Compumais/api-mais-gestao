@@ -19,7 +19,12 @@ type CampoTributoCabecalho =
 	| "icmsfundopobrezast"
 	| "basecalculoicmsdifal"
 	| "icmsdestino"
-	| "icmsremetente";
+	| "icmsremetente"
+	| "baseibscbs"
+	| "valoribsuf"
+	| "valoribsmun"
+	| "valoribs"
+	| "valorcbs";
 
 function tributoVazio(valor: string | null | undefined): boolean {
 	if (valor === null || valor === undefined || valor === "") {
@@ -67,6 +72,16 @@ function montarTributacaoItem(itemXml: ItemNFeXml) {
 		aliquotaicmsst: itemXml.aliquotaicmsst,
 		basefcp: itemXml.basefcp,
 		valorfcp: itemXml.valorfcp,
+		cstibs: itemXml.cstibs,
+		classtributariaibs: itemXml.classtributariaibs,
+		baseibscbs: itemXml.baseibscbs,
+		aliquotibsuf: itemXml.aliquotibsuf,
+		valoribsuf: itemXml.valoribsuf,
+		aliquotibsmun: itemXml.aliquotibsmun,
+		valoribsmun: itemXml.valoribsmun,
+		valoribs: itemXml.valoribs,
+		aliquotacbs: itemXml.aliquotacbs,
+		valorcbs: itemXml.valorcbs,
 	};
 }
 
@@ -82,7 +97,10 @@ function tributacaoItemVazia(
 		tributoVazio(tributacao.icms) &&
 		tributoVazio(tributacao.pis) &&
 		tributoVazio(tributacao.cofins) &&
-		tributoVazio(tributacao.ipi)
+		tributoVazio(tributacao.ipi) &&
+		tributoVazio(tributacao.valoribs) &&
+		tributoVazio(tributacao.valorcbs) &&
+		!tributacao.classtributariaibs
 	);
 }
 
@@ -131,6 +149,14 @@ export function reidratarTributosRascunhoImportacao(
 		icmsremetente:
 			mesclarTributo(nota.icmsremetente, dadosXml.icmsremetente) ??
 			nota.icmsremetente,
+		baseibscbs:
+			mesclarTributo(nota.baseibscbs, dadosXml.baseibscbs) ?? nota.baseibscbs,
+		valoribsuf:
+			mesclarTributo(nota.valoribsuf, dadosXml.valoribsuf) ?? nota.valoribsuf,
+		valoribsmun:
+			mesclarTributo(nota.valoribsmun, dadosXml.valoribsmun) ?? nota.valoribsmun,
+		valoribs: mesclarTributo(nota.valoribs, dadosXml.valoribs) ?? nota.valoribs,
+		valorcbs: mesclarTributo(nota.valorcbs, dadosXml.valorcbs) ?? nota.valorcbs,
 	};
 
 	const itensReidratados = itens.map((item, indice) => {
@@ -193,6 +219,45 @@ export function reidratarTributosRascunhoImportacao(
 									) ?? dadosAtuais.tributacao.ipi,
 								origem:
 									dadosAtuais.tributacao.origem ?? tributacaoXml.origem,
+								cstibs:
+									dadosAtuais.tributacao.cstibs ?? tributacaoXml.cstibs,
+								classtributariaibs:
+									dadosAtuais.tributacao.classtributariaibs ??
+									tributacaoXml.classtributariaibs,
+								baseibscbs:
+									mesclarTributo(
+										dadosAtuais.tributacao.baseibscbs,
+										tributacaoXml.baseibscbs,
+									) ?? dadosAtuais.tributacao.baseibscbs,
+								aliquotibsuf:
+									dadosAtuais.tributacao.aliquotibsuf ??
+									tributacaoXml.aliquotibsuf,
+								valoribsuf:
+									mesclarTributo(
+										dadosAtuais.tributacao.valoribsuf,
+										tributacaoXml.valoribsuf,
+									) ?? dadosAtuais.tributacao.valoribsuf,
+								aliquotibsmun:
+									dadosAtuais.tributacao.aliquotibsmun ??
+									tributacaoXml.aliquotibsmun,
+								valoribsmun:
+									mesclarTributo(
+										dadosAtuais.tributacao.valoribsmun,
+										tributacaoXml.valoribsmun,
+									) ?? dadosAtuais.tributacao.valoribsmun,
+								valoribs:
+									mesclarTributo(
+										dadosAtuais.tributacao.valoribs,
+										tributacaoXml.valoribs,
+									) ?? dadosAtuais.tributacao.valoribs,
+								aliquotacbs:
+									dadosAtuais.tributacao.aliquotacbs ??
+									tributacaoXml.aliquotacbs,
+								valorcbs:
+									mesclarTributo(
+										dadosAtuais.tributacao.valorcbs,
+										tributacaoXml.valorcbs,
+									) ?? dadosAtuais.tributacao.valorcbs,
 							},
 				}
 			: {
@@ -238,6 +303,20 @@ export function reidratarTributosRascunhoImportacao(
 			basefcp: mesclarTributo(item.basefcp, itemXml.basefcp) ?? item.basefcp,
 			valorfcp: mesclarTributo(item.valorfcp, itemXml.valorfcp) ?? item.valorfcp,
 			valorfcpst: mesclarTributo(item.valorfcpst, itemXml.fcpst) ?? item.valorfcpst,
+			cstibs: item.cstibs ?? itemXml.cstibs ?? null,
+			classtributariaibs:
+				item.classtributariaibs ?? itemXml.classtributariaibs ?? null,
+			baseibscbs:
+				mesclarTributo(item.baseibscbs, itemXml.baseibscbs) ?? item.baseibscbs,
+			aliquotibsuf: item.aliquotibsuf ?? itemXml.aliquotibsuf ?? null,
+			valoribsuf:
+				mesclarTributo(item.valoribsuf, itemXml.valoribsuf) ?? item.valoribsuf,
+			aliquotibsmun: item.aliquotibsmun ?? itemXml.aliquotibsmun ?? null,
+			valoribsmun:
+				mesclarTributo(item.valoribsmun, itemXml.valoribsmun) ?? item.valoribsmun,
+			valoribs: mesclarTributo(item.valoribs, itemXml.valoribs) ?? item.valoribs,
+			aliquotacbs: item.aliquotacbs ?? itemXml.aliquotacbs ?? null,
+			valorcbs: mesclarTributo(item.valorcbs, itemXml.valorcbs) ?? item.valorcbs,
 			cest: item.cest ?? itemXml.cest?.replace(/\D/g, "").slice(0, 7) ?? null,
 			dadosimportacao,
 		};
@@ -265,5 +344,10 @@ export function extrairTributosCabecalhoXml(
 		basecalculoicmsdifal: dadosXml.basecalculoicmsdifal ?? null,
 		icmsdestino: dadosXml.icmsdestino ?? null,
 		icmsremetente: dadosXml.icmsremetente ?? null,
+		baseibscbs: dadosXml.baseibscbs ?? null,
+		valoribsuf: dadosXml.valoribsuf ?? null,
+		valoribsmun: dadosXml.valoribsmun ?? null,
+		valoribs: dadosXml.valoribs ?? null,
+		valorcbs: dadosXml.valorcbs ?? null,
 	};
 }

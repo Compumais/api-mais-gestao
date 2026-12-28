@@ -142,6 +142,16 @@ export const itemImportacaoSchema = z.object({
 	aliquotacofins: z.string().optional(),
 	valorcofins: z.string().optional(),
 	ipi: z.string().optional(),
+	cstibs: z.string().optional(),
+	classtributariaibs: z.string().optional(),
+	baseibscbs: z.string().optional(),
+	aliquotibsuf: z.string().optional(),
+	valoribsuf: z.string().optional(),
+	aliquotibsmun: z.string().optional(),
+	valoribsmun: z.string().optional(),
+	valoribs: z.string().optional(),
+	aliquotacbs: z.string().optional(),
+	valorcbs: z.string().optional(),
 });
 
 export type ItemImportacaoFormData = z.infer<typeof itemImportacaoSchema>;

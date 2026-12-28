@@ -960,6 +960,13 @@
                         "when":  1797529792489,
                         "tag":  "0134_configuracao_google_maps",
                         "breakpoints":  true
+                    },
+                    {
+                        "idx":  136,
+                        "version":  "7",
+                        "when":  1797600000000,
+                        "tag":  "0135_notafiscal_ibs_cbs",
+                        "breakpoints":  true
                     }
                 ]
 }

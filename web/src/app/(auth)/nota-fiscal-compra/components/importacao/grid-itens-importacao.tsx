@@ -270,6 +270,9 @@ export function GridItensImportacao({ idempresa, idRascunho, itens, idgrupoPadra
 							<TableHead>Local estoque</TableHead>
 							<TableHead>CFOP entrada</TableHead>
 							<TableHead className="hidden md:table-cell">NCM</TableHead>
+							<TableHead className="hidden lg:table-cell">cClassTrib</TableHead>
+							<TableHead className="hidden lg:table-cell">IBS</TableHead>
+							<TableHead className="hidden lg:table-cell">CBS</TableHead>
 							<TableHead>Qtd NF</TableHead>
 							<TableHead className="w-24">Fator</TableHead>
 							<TableHead>Unit. estoque</TableHead>
@@ -285,7 +288,7 @@ export function GridItensImportacao({ idempresa, idRascunho, itens, idgrupoPadra
 								<TableRow key={item.id}>
 									<TableCell />
 									<TableCell className="text-muted-foreground text-xs">{item.contador}</TableCell>
-									<TableCell colSpan={11}><span className="text-destructive text-sm">Sem dados de importação</span></TableCell>
+									<TableCell colSpan={14}><span className="text-destructive text-sm">Sem dados de importação</span></TableCell>
 								</TableRow>
 							);
 
@@ -330,6 +333,21 @@ export function GridItensImportacao({ idempresa, idRascunho, itens, idgrupoPadra
 										/>
 									</TableCell>
 									<TableCell className="hidden md:table-cell">{dados.ncmXml ?? item.ncm ?? "-"}</TableCell>
+									<TableCell className="hidden lg:table-cell font-mono text-xs">
+										{dados.tributacao.classtributariaibs ??
+											item.classtributariaibs ??
+											"-"}
+									</TableCell>
+									<TableCell className="hidden whitespace-nowrap lg:table-cell">
+										{formatCurrency(
+											dados.tributacao.valoribs ?? item.valoribs,
+										)}
+									</TableCell>
+									<TableCell className="hidden whitespace-nowrap lg:table-cell">
+										{formatCurrency(
+											dados.tributacao.valorcbs ?? item.valorcbs,
+										)}
+									</TableCell>
 									<TableCell>{dados.quantidadeXml ?? item.quantidade}</TableCell>
 									<TableCell>
 										<CelulaFatorConversaoImportacao

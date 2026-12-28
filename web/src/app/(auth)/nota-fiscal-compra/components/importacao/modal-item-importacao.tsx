@@ -123,6 +123,27 @@ function montarDefaultValues(
 		valorcofins: trib.cofins ?? "",
 
 		ipi: trib.ipi ?? "",
+
+		cstibs: trib.cstibs ?? item.cstibs ?? "",
+
+		classtributariaibs:
+			trib.classtributariaibs ?? item.classtributariaibs ?? "",
+
+		baseibscbs: trib.baseibscbs ?? item.baseibscbs ?? "",
+
+		aliquotibsuf: trib.aliquotibsuf ?? item.aliquotibsuf ?? "",
+
+		valoribsuf: trib.valoribsuf ?? item.valoribsuf ?? "",
+
+		aliquotibsmun: trib.aliquotibsmun ?? item.aliquotibsmun ?? "",
+
+		valoribsmun: trib.valoribsmun ?? item.valoribsmun ?? "",
+
+		valoribs: trib.valoribs ?? item.valoribs ?? "",
+
+		aliquotacbs: trib.aliquotacbs ?? item.aliquotacbs ?? "",
+
+		valorcbs: trib.valorcbs ?? item.valorcbs ?? "",
 	};
 }
 
@@ -255,6 +276,26 @@ export function ModalItemImportacao({
 					ipi: formData.ipi,
 
 					origem: Number.isNaN(origemNum ?? NaN) ? undefined : origemNum,
+
+					cstibs: formData.cstibs,
+
+					classtributariaibs: formData.classtributariaibs,
+
+					baseibscbs: formData.baseibscbs,
+
+					aliquotibsuf: formData.aliquotibsuf,
+
+					valoribsuf: formData.valoribsuf,
+
+					aliquotibsmun: formData.aliquotibsmun,
+
+					valoribsmun: formData.valoribsmun,
+
+					valoribs: formData.valoribs,
+
+					aliquotacbs: formData.aliquotacbs,
+
+					valorcbs: formData.valorcbs,
 				},
 			};
 
@@ -630,6 +671,70 @@ export function ModalItemImportacao({
 
 										<Input id="ipi" {...register("ipi")} />
 									</Field>
+
+									<h4 className="text-sm font-semibold">IBS / CBS</h4>
+
+									<div className="grid grid-cols-2 gap-3">
+										<Field>
+											<FieldLabel htmlFor="cstibs">CST IBS/CBS</FieldLabel>
+											<Input id="cstibs" {...register("cstibs")} />
+										</Field>
+										<Field>
+											<FieldLabel htmlFor="classtributariaibs">
+												cClassTrib
+											</FieldLabel>
+											<Input
+												id="classtributariaibs"
+												{...register("classtributariaibs")}
+											/>
+										</Field>
+									</div>
+
+									<div className="grid grid-cols-3 gap-3">
+										<Field>
+											<FieldLabel htmlFor="baseibscbs">Base IBS/CBS</FieldLabel>
+											<Input id="baseibscbs" {...register("baseibscbs")} />
+										</Field>
+										<Field>
+											<FieldLabel htmlFor="valoribs">Valor IBS</FieldLabel>
+											<Input id="valoribs" {...register("valoribs")} />
+										</Field>
+										<Field>
+											<FieldLabel htmlFor="valorcbs">Valor CBS</FieldLabel>
+											<Input id="valorcbs" {...register("valorcbs")} />
+										</Field>
+									</div>
+
+									<div className="grid grid-cols-3 gap-3">
+										<Field>
+											<FieldLabel htmlFor="aliquotibsuf">% IBS UF</FieldLabel>
+											<Input id="aliquotibsuf" {...register("aliquotibsuf")} />
+										</Field>
+										<Field>
+											<FieldLabel htmlFor="valoribsuf">Valor IBS UF</FieldLabel>
+											<Input id="valoribsuf" {...register("valoribsuf")} />
+										</Field>
+										<Field>
+											<FieldLabel htmlFor="aliquotibsmun">% IBS Mun</FieldLabel>
+											<Input
+												id="aliquotibsmun"
+												{...register("aliquotibsmun")}
+											/>
+										</Field>
+									</div>
+
+									<div className="grid grid-cols-3 gap-3">
+										<Field>
+											<FieldLabel htmlFor="valoribsmun">
+												Valor IBS Mun
+											</FieldLabel>
+											<Input id="valoribsmun" {...register("valoribsmun")} />
+										</Field>
+										<Field>
+											<FieldLabel htmlFor="aliquotacbs">% CBS</FieldLabel>
+											<Input id="aliquotacbs" {...register("aliquotacbs")} />
+										</Field>
+									</div>
 								</FieldGroup>
 							</TabsContent>
 						</Tabs>

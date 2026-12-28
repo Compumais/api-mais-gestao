@@ -28,6 +28,16 @@ export type TributacaoImportacaoItem = {
 	aliquotaicmsst?: string | undefined;
 	basefcp?: string | undefined;
 	valorfcp?: string | undefined;
+	cstibs?: string | undefined;
+	classtributariaibs?: string | undefined;
+	baseibscbs?: string | undefined;
+	aliquotibsuf?: string | undefined;
+	valoribsuf?: string | undefined;
+	aliquotibsmun?: string | undefined;
+	valoribsmun?: string | undefined;
+	valoribs?: string | undefined;
+	aliquotacbs?: string | undefined;
+	valorcbs?: string | undefined;
 };
 
 export type RateioCustoImportacaoItem = {
@@ -122,6 +132,9 @@ export type DadosImportacaoNota = {
 	finNFe?: number | undefined;
 	chaveReferenciadaXml?: string | undefined;
 	ipiDevolvidoXml?: string | undefined;
+	baseibscbsXml?: string | undefined;
+	valoribsXml?: string | undefined;
+	valorcbsXml?: string | undefined;
 	duplicatas?: DuplicataImportacaoNf[] | undefined;
 	idgrupoPadrao?: string | undefined;
 	finalizadoEm?: string | undefined;

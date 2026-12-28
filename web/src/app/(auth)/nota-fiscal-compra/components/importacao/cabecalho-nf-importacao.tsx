@@ -308,6 +308,39 @@ export function CabecalhoNfImportacao({
 								<span className="text-muted-foreground">COFINS</span>
 								<p>{formatCurrency(nota.cofins)}</p>
 							</div>
+							{(nota.valoribs ||
+								nota.valorcbs ||
+								nota.baseibscbs ||
+								nota.dadosimportacao?.valoribsXml ||
+								nota.dadosimportacao?.valorcbsXml) && (
+								<>
+									<div>
+										<span className="text-muted-foreground">Base IBS/CBS</span>
+										<p>
+											{formatCurrency(
+												nota.baseibscbs ??
+													nota.dadosimportacao?.baseibscbsXml,
+											)}
+										</p>
+									</div>
+									<div>
+										<span className="text-muted-foreground">IBS</span>
+										<p>
+											{formatCurrency(
+												nota.valoribs ?? nota.dadosimportacao?.valoribsXml,
+											)}
+										</p>
+									</div>
+									<div>
+										<span className="text-muted-foreground">CBS</span>
+										<p>
+											{formatCurrency(
+												nota.valorcbs ?? nota.dadosimportacao?.valorcbsXml,
+											)}
+										</p>
+									</div>
+								</>
+							)}
 						</div>
 					</div>
 				</div>
