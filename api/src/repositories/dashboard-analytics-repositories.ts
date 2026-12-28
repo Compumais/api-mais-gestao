@@ -178,6 +178,50 @@ export type FluxoCaixaResposta = {
 	dias: FluxoCaixaDia[];
 };
 
+export type MovimentoDiarioFluxoCaixa = {
+	date: string;
+	entradas: number;
+	saidas: number;
+};
+
+/**
+ * Acumula o saldo dia a dia a partir do saldo inicial, preenchendo os dias
+ * sem movimento. As datas são datas puras (YYYY-MM-DD) e iteradas como texto,
+ * sem conversão de fuso: o movimento de um dia fica naquele dia, inclusive
+ * na virada de mês. No histórico, `saldoInicial` é o saldo anterior ao
+ * período; no projetado, o saldo atual.
+ */
+export function montarDiasFluxoCaixa(
+	saldoInicial: number,
+	movimentos: Iterable<MovimentoDiarioFluxoCaixa>,
+	dataInicioStr: string,
+	dataFimStr: string,
+): FluxoCaixaDia[] {
+	const mapa = new Map(
+		[...movimentos].map((m) => [
+			m.date,
+			{ entradas: m.entradas, saidas: m.saidas },
+		]),
+	);
+	let saldo = saldoInicial;
+	const dias: FluxoCaixaDia[] = [];
+	for (
+		let dateStr = dataInicioStr;
+		dateStr <= dataFimStr;
+		dateStr = adicionarDiasIso(dateStr, 1)
+	) {
+		const movimento = mapa.get(dateStr) ?? { entradas: 0, saidas: 0 };
+		saldo = saldo + movimento.entradas - movimento.saidas;
+		dias.push({
+			date: dateStr,
+			entradas: movimento.entradas,
+			saidas: movimento.saidas,
+			saldo,
+		});
+	}
+	return dias;
+}
+
 export type DreAvancadoLinha = {
 	id: string;
 	nome: string;
@@ -406,6 +450,34 @@ async function buscarSaldoAtualCaixa(idempresa: string): Promise<number> {
 		.where(eq(schema.contacorrente.idempresa, idempresa));
 
 	return buscarUltimosSaldos(contas.map((c) => c.id));
+}
+
+/**
+ * Saldo de abertura do fluxo realizado: por conta, o `saldoatual` da última
+ * movimentação ANTES do início do período (mesma ordenação do recálculo:
+ * datahora, currenttimemillis, id), somando as contas. Conta sem
+ * movimentação anterior entra com zero. Usar o saldo atual aqui contava o
+ * período em dobro, porque o acumulado soma as movimentações do período.
+ */
+async function buscarSaldoInicialCaixa(
+	idempresa: string,
+	dataInicioStr: string,
+): Promise<number> {
+	const result = await db.execute(sql`
+		SELECT COALESCE(SUM(COALESCE(ult.saldoatual::numeric, 0)), 0) as total
+		FROM contacorrente cc
+		LEFT JOIN LATERAL (
+			SELECT ccl.saldoatual
+			FROM contacorrentelancamento ccl
+			WHERE ccl.idcontacorrente = cc.id
+				AND ccl.datahora IS NOT NULL
+				AND ccl.datahora < ${dataInicioStr}::date
+			ORDER BY ccl.datahora DESC, ccl.currenttimemillis DESC NULLS LAST, ccl.id DESC
+			LIMIT 1
+		) ult ON true
+		WHERE cc.idempresa = ${idempresa}
+	`);
+	return toNumber(rowsOf<{ total: string | number }>(result)[0]?.total);
 }
 
 async function buscarExtratoContasPeriodo(
@@ -1271,9 +1343,8 @@ export async function buscarFluxoCaixa({
 	modo?: "historico" | "projetado";
 	horizonteDias?: number;
 }): Promise<FluxoCaixaResposta> {
-	const saldoInicial = await buscarSaldoAtualCaixa(idempresa);
-
 	if (modo === "projetado") {
+		const saldoInicial = await buscarSaldoAtualCaixa(idempresa);
 		const hoje = hojeBrasiliaIsoDate();
 
 		const result = await db.execute(sql`
@@ -1291,82 +1362,63 @@ export async function buscarFluxoCaixa({
 			ORDER BY vencimento
 		`);
 
-		const mapa = new Map(
-			rowsOf<{
-				date: string;
-				entradas: string | number;
-				saidas: string | number;
-			}>(result).map((row) => [
-				toDateString(row.date),
-				{
-					entradas: toNumber(row.entradas),
-					saidas: toNumber(row.saidas),
-				},
-			]),
-		);
+		const movimentos = rowsOf<{
+			date: string;
+			entradas: string | number;
+			saidas: string | number;
+		}>(result).map((row) => ({
+			date: toDateString(row.date),
+			entradas: toNumber(row.entradas),
+			saidas: toNumber(row.saidas),
+		}));
 
-		let saldo = saldoInicial;
-		const dias: FluxoCaixaDia[] = [];
-		for (let i = 0; i <= horizonteDias; i++) {
-			const dateStr = adicionarDiasIso(hoje, i);
-			const movimento = mapa.get(dateStr) ?? { entradas: 0, saidas: 0 };
-			saldo = saldo + movimento.entradas - movimento.saidas;
-			dias.push({
-				date: dateStr,
-				entradas: movimento.entradas,
-				saidas: movimento.saidas,
-				saldo,
-			});
-		}
+		const dias = montarDiasFluxoCaixa(
+			saldoInicial,
+			movimentos,
+			hoje,
+			adicionarDiasIso(hoje, horizonteDias),
+		);
 
 		return { modo, saldoInicial, dias };
 	}
 
+	const saldoInicial = await buscarSaldoInicialCaixa(idempresa, dataInicioStr);
+
+	// datahora é coluna date (data pura): comparar e agrupar direto, sem
+	// AT TIME ZONE, que deslocava cada movimentação para o dia anterior.
+	// Sinal igual ao movimentoSaldo do recálculo: tipo normalizado com
+	// UPPER/BTRIM e valor como magnitude (ABS), para saída com valor
+	// negativo continuar subtraindo e tipo minúsculo não ficar de fora.
 	const result = await db.execute(sql`
 		SELECT
-			DATE(ccl.datahora AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo') as date,
-			COALESCE(SUM(CASE WHEN TRIM(ccl.tipo) IN ('E', 'C') THEN ccl.valor::numeric ELSE 0 END), 0) as entradas,
-			COALESCE(SUM(CASE WHEN TRIM(ccl.tipo) IN ('S', 'D') THEN ccl.valor::numeric ELSE 0 END), 0) as saidas
+			ccl.datahora as date,
+			COALESCE(SUM(CASE WHEN UPPER(BTRIM(ccl.tipo::text)) IN ('E', 'C') THEN ABS(COALESCE(ccl.valor::numeric, 0)) ELSE 0 END), 0) as entradas,
+			COALESCE(SUM(CASE WHEN UPPER(BTRIM(ccl.tipo::text)) IN ('S', 'D') THEN ABS(COALESCE(ccl.valor::numeric, 0)) ELSE 0 END), 0) as saidas
 		FROM contacorrentelancamento ccl
 		JOIN contacorrente cc ON cc.id = ccl.idcontacorrente
 		WHERE cc.idempresa = ${idempresa}
-			AND (ccl.datahora AT TIME ZONE 'UTC') >= (${dataInicioStr}::timestamp AT TIME ZONE 'America/Sao_Paulo')
-			AND (ccl.datahora AT TIME ZONE 'UTC') < ((${dataFimStr}::date + interval '1 day') AT TIME ZONE 'America/Sao_Paulo')
-		GROUP BY DATE(ccl.datahora AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')
-		ORDER BY DATE(ccl.datahora AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo')
+			AND ccl.datahora >= ${dataInicioStr}::date
+			AND ccl.datahora <= ${dataFimStr}::date
+		GROUP BY ccl.datahora
+		ORDER BY ccl.datahora
 	`);
 
-	const mapa = new Map(
-		rowsOf<{
-			date: string;
-			entradas: string | number;
-			saidas: string | number;
-		}>(result).map((row) => [
-			toDateString(row.date),
-			{
-				entradas: toNumber(row.entradas),
-				saidas: toNumber(row.saidas),
-			},
-		]),
+	const movimentos = rowsOf<{
+		date: string;
+		entradas: string | number;
+		saidas: string | number;
+	}>(result).map((row) => ({
+		date: toDateString(row.date),
+		entradas: toNumber(row.entradas),
+		saidas: toNumber(row.saidas),
+	}));
+
+	const dias = montarDiasFluxoCaixa(
+		saldoInicial,
+		movimentos,
+		dataInicioStr,
+		dataFimStr,
 	);
-
-	let saldo = saldoInicial;
-	const dias: FluxoCaixaDia[] = [];
-
-	for (
-		let dateStr = dataInicioStr;
-		dateStr <= dataFimStr;
-		dateStr = adicionarDiasIso(dateStr, 1)
-	) {
-		const movimento = mapa.get(dateStr) ?? { entradas: 0, saidas: 0 };
-		saldo = saldo + movimento.entradas - movimento.saidas;
-		dias.push({
-			date: dateStr,
-			entradas: movimento.entradas,
-			saidas: movimento.saidas,
-			saldo,
-		});
-	}
 
 	return { modo: "historico", saldoInicial, dias };
 }
