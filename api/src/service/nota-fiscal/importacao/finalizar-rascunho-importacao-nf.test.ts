@@ -11,6 +11,7 @@ vi.mock("@/repositories/produto-fornecedor-repositories.js");
 vi.mock("@/service/nota-fiscal/importacao/resolver-referencias-importacao.js");
 vi.mock("@/service/nota-fiscal/vincular-ou-criar-fornecedor-nf.js");
 vi.mock("@/service/nota-fiscal/registrar-movimentos-estoque-nf.js");
+vi.mock("@/service/nota-fiscal/arquivar-xml-nota-fiscal.js");
 vi.mock("@/service/auditoria/criar-auditoria.js");
 vi.mock(
 	"@/service/parametrizacao-tributos/aplicar-parametrizacao-tributos-produto.js",
@@ -25,6 +26,7 @@ import * as resolverReferencias from "@/service/nota-fiscal/importacao/resolver-
 import * as fornecedorService from "@/service/nota-fiscal/vincular-ou-criar-fornecedor-nf.js";
 import * as parametrizacaoService from "@/service/parametrizacao-tributos/aplicar-parametrizacao-tributos-produto.js";
 import * as movimentosEstoqueNf from "@/service/nota-fiscal/registrar-movimentos-estoque-nf.js";
+import * as arquivarXml from "@/service/nota-fiscal/arquivar-xml-nota-fiscal.js";
 
 const parametros = {
 	idusuario: "usuario-1",
@@ -33,6 +35,18 @@ const parametros = {
 	gerarCustos: true,
 	gerarFinanceiro: false,
 };
+
+const xmlDestinatarioEmpresa = `<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc>
+  <NFe>
+    <infNFe>
+      <ide><nNF>1</nNF></ide>
+      <emit><CNPJ>12345678000190</CNPJ><xNome>FORNECEDOR</xNome></emit>
+      <dest><CNPJ>98765432000111</CNPJ></dest>
+      <det nItem="1"><prod><xProd>ITEM</xProd></prod></det>
+    </infNFe>
+  </NFe>
+</nfeProc>`;
 
 describe("finalizarRascunhoImportacaoNfService", () => {
 	beforeEach(() => {
@@ -51,6 +65,7 @@ describe("finalizarRascunhoImportacaoNfService", () => {
 			cnpjemissor: null,
 			totalproduto: "263.18",
 			valortotalnota: "302.71",
+			arquivoxmlnotaoriginal: xmlDestinatarioEmpresa,
 		} as never);
 		vi.mocked(
 			notaFiscalRepositories.listarItensPorNotaFiscal,
@@ -78,9 +93,11 @@ describe("finalizarRascunhoImportacaoNfService", () => {
 		vi.mocked(fornecedorService.vincularOuCriarFornecedorNf).mockResolvedValue(
 			null,
 		);
-		vi.mocked(empresaRepositories.buscarEmpresaPorId).mockResolvedValue(
-			undefined,
-		);
+		vi.mocked(empresaRepositories.buscarEmpresaPorId).mockResolvedValue({
+			id: parametros.idempresa,
+			cnpj: "98765432000111",
+		} as never);
+		vi.mocked(arquivarXml.arquivarXmlNotaFiscal).mockResolvedValue(null);
 		vi.mocked(
 			localEstoqueRepositories.garantirLocalEstoqueEmpresa,
 		).mockResolvedValue(undefined);
@@ -93,6 +110,68 @@ describe("finalizarRascunhoImportacaoNfService", () => {
 		vi.mocked(produtosRepositories.buscarProdutoPorId).mockResolvedValue(
 			undefined,
 		);
+	});
+
+	it("bloqueia a finalização quando há sugestão de baixa confiança não revisada", async () => {
+		vi.mocked(
+			notaFiscalRepositories.listarItensPorNotaFiscal,
+		).mockResolvedValue([
+			{
+				id: "item-1",
+				idnotafiscal: parametros.idRascunho,
+				contador: 1,
+				cfop: "1102",
+				total: "10.00",
+				dadosimportacao: {
+					descricaoFornecedor: "BATATA MAIS BATATA 2KG",
+					statusVinculo: "pendente",
+					confiancaVinculo: "baixa",
+					vinculoRevisado: false,
+					produtoSugerido: {
+						id: "prod-tonica",
+						nome: "TONICA ANTARCTICA LATA 350ML",
+						codigo: 9,
+					},
+					quantidadeXml: "1",
+					quantidadeEstoque: "1",
+					precounitarioXml: "10.00",
+					precounitarioEstoque: "10.00",
+					tributacao: {},
+				},
+			},
+		] as never);
+
+		const resultado = await finalizarRascunhoImportacaoNfService(parametros);
+
+		expect(resultado.success).toBe(false);
+		expect(resultado.status).toBe(400);
+		expect(resultado).toMatchObject({
+			error: expect.stringContaining("pendente"),
+		});
+	});
+
+	it("bloqueia a finalização quando o destinatário da nota é de outra empresa", async () => {
+		vi.mocked(empresaRepositories.buscarEmpresaPorId).mockResolvedValue({
+			id: parametros.idempresa,
+			cnpj: "12345678000190",
+		} as never);
+
+		const resultado = await finalizarRascunhoImportacaoNfService(parametros);
+
+		expect(resultado).toMatchObject({
+			success: false,
+			status: 400,
+			error: expect.stringContaining("98.765.432/0001-11"),
+		});
+		expect(resultado).toMatchObject({
+			error: expect.stringContaining("12.345.678/0001-90"),
+		});
+		expect(
+			notaFiscalRepositories.listarItensPorNotaFiscal,
+		).not.toHaveBeenCalled();
+		expect(
+			notaFiscalRepositories.finalizarRascunhoNotaFiscal,
+		).not.toHaveBeenCalled();
 	});
 
 	it("retorna 400 quando o vínculo aponta para produto inexistente", async () => {
@@ -339,6 +418,7 @@ describe("finalizarRascunhoImportacaoNfService", () => {
 			cnpjemissor: null,
 			totalproduto: "10.00",
 			valortotalnota: "10.00",
+			arquivoxmlnotaoriginal: xmlDestinatarioEmpresa,
 		} as never);
 		vi.mocked(produtosRepositories.criarProduto).mockResolvedValue({
 			id: "produto-obs-teste",
@@ -405,6 +485,7 @@ describe("finalizarRascunhoImportacaoNfService", () => {
 			cnpjemissor: null,
 			totalproduto: "10.00",
 			valortotalnota: "10.00",
+			arquivoxmlnotaoriginal: xmlDestinatarioEmpresa,
 		} as never);
 		vi.mocked(produtosRepositories.criarProduto).mockResolvedValue({
 			id: "produto-obs-teste-2",
@@ -596,5 +677,73 @@ describe("finalizarRascunhoImportacaoNfService", () => {
 		expect(
 			notaFiscalRepositories.finalizarRascunhoNotaFiscal,
 		).not.toHaveBeenCalled();
+	});
+
+	it("grava IBS, CBS e cClassTrib do item ao finalizar o rascunho", async () => {
+		prepararFinalizacao();
+		vi.mocked(produtosRepositories.buscarProdutoPorId).mockResolvedValue({
+			id: "produto-ibs",
+			idempresa: parametros.idempresa,
+			codigo: 30,
+			nome: "Produto IBS",
+			tipoproduto: "00",
+			situacaotributaria: "00",
+			controlalote: 0,
+		} as never);
+		vi.mocked(notaFiscalRepositories.listarItensPorNotaFiscal).mockResolvedValue([
+			{
+				id: "item-ibs",
+				idnotafiscal: parametros.idRascunho,
+				contador: 1,
+				cfop: "1102",
+				total: "100.00",
+				dadosimportacao: {
+					descricaoFornecedor: "PRODUTO COM IBS CBS",
+					statusVinculo: "vinculado",
+					idproduto: "produto-ibs",
+					idcfop: "cfop-1102",
+					quantidadeXml: "2",
+					quantidadeEstoque: "2",
+					precounitarioXml: "50",
+					precounitarioEstoque: "50",
+					fatorConversao: "1",
+					tributacao: {
+						situacaotributaria: "00",
+						cstibs: "000",
+						classtributariaibs: "000001",
+						baseibscbs: "100.00",
+						aliquotibsuf: "0.1000",
+						valoribsuf: "0.10",
+						aliquotibsmun: "0.0000",
+						valoribsmun: "0.00",
+						valoribs: "0.10",
+						aliquotacbs: "0.9000",
+						valorcbs: "0.90",
+					},
+				},
+			},
+		] as never);
+
+		const resultado = await finalizarRascunhoImportacaoNfService({
+			...parametros,
+			gerarCustos: false,
+		});
+
+		expect(resultado.success).toBe(true);
+		expect(
+			notaFiscalRepositories.finalizarRascunhoNotaFiscal,
+		).toHaveBeenCalledWith(
+			parametros.idRascunho,
+			expect.any(Object),
+			expect.arrayContaining([
+				expect.objectContaining({
+					id: "item-ibs",
+					cstibs: "000",
+					classtributariaibs: "000001",
+					valoribs: "0.10",
+					valorcbs: "0.90",
+				}),
+			]),
+		);
 	});
 });

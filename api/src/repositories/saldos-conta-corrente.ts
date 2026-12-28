@@ -11,6 +11,34 @@ import type { db } from "./connection.js";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+/**
+ * Regra única de sinal do saldo, usada pelo recálculo completo, pelo
+ * incremental e pelos testes. O sinal vem do tipo (C/E entrada, D/S saída),
+ * normalizado com trim + maiúsculas; `valor` é magnitude, por isso ABS:
+ * saída gravada com valor negativo continua subtraindo (antes virava soma
+ * e inflava o saldo no dobro). Tipo fora de C/E/D/S ou valor nulo entra
+ * como zero e é reportado como linha ignorada, sem derrubar as demais.
+ * A coluna `debito` é legada: nenhum fluxo grava saída nela (só CRUD
+ * genérico a expõe), então ela NÃO entra na soma para não duplicar com
+ * `valor`; linhas com debito preenchido e valor zerado são apenas
+ * contadas no resultado do recálculo completo para diagnóstico.
+ */
+export function movimentoSaldo(
+	tipo: string | null | undefined,
+	valor: string | number | null | undefined,
+): { movimento: number; ignorada: boolean } {
+	const normalizado = (tipo ?? "").trim().toUpperCase();
+	const numero = valor == null ? Number.NaN : Number(valor);
+	if (!["C", "E", "D", "S"].includes(normalizado) || !Number.isFinite(numero))
+		return { movimento: 0, ignorada: true };
+	const magnitude = Math.abs(numero);
+	return {
+		movimento:
+			normalizado === "C" || normalizado === "E" ? magnitude : -magnitude,
+		ignorada: false,
+	};
+}
+
 // Serializa as escritas por conta, inclusive quando ainda não existem movimentos.
 async function bloquearConta(tx: Tx, conta: string, empresa?: string) {
 	const [registro] = await tx
@@ -48,13 +76,13 @@ async function recalcular(
 	await tx.execute(sql`
     WITH valores AS (
       SELECT id, datahora, currenttimemillis,
-        CASE WHEN tipo IN ('C','E') THEN valor
-             WHEN tipo IN ('D','S') THEN -valor END AS movimento
+        CASE WHEN UPPER(BTRIM(tipo::text)) IN ('C','E') THEN ABS(COALESCE(valor, 0))
+             WHEN UPPER(BTRIM(tipo::text)) IN ('D','S') THEN -ABS(COALESCE(valor, 0))
+             ELSE 0 END AS movimento
       FROM contacorrentelancamento
       WHERE idcontacorrente = ${conta}
     ), acumulados AS (
-      SELECT *, CASE WHEN COUNT(*) OVER ordem = COUNT(movimento) OVER ordem
-        THEN ${abertura}::numeric + SUM(movimento) OVER ordem END AS saldo
+      SELECT *, ${abertura}::numeric + SUM(movimento) OVER ordem AS saldo
       FROM valores
       WINDOW ordem AS (
         ORDER BY datahora, currenttimemillis NULLS FIRST, id ROWS UNBOUNDED PRECEDING
@@ -146,6 +174,8 @@ export type RecalculoSaldoDesdeInicio = {
 	linhas: number;
 	linhasIgnoradas: number;
 	linhasAlteradas: number;
+	linhasFuturas: number;
+	linhasComDebitoSemValor: number;
 	saldoInicial: string;
 	saldoFinal: string | null;
 };
@@ -189,14 +219,17 @@ export async function recalcularSaldoDesdeInicio(
 				datahora,
 				currenttimemillis,
 				CASE
-					WHEN UPPER(BTRIM(tipo::text)) IN ('C', 'E') THEN COALESCE(valor, 0)
-					WHEN UPPER(BTRIM(tipo::text)) IN ('D', 'S') THEN -COALESCE(valor, 0)
+					WHEN UPPER(BTRIM(tipo::text)) IN ('C', 'E') THEN ABS(COALESCE(valor, 0))
+					WHEN UPPER(BTRIM(tipo::text)) IN ('D', 'S') THEN -ABS(COALESCE(valor, 0))
 					ELSE 0
 				END AS movimento,
 				(
 					UPPER(BTRIM(COALESCE(tipo::text, ''))) NOT IN ('C', 'E', 'D', 'S')
 					OR valor IS NULL
-				) AS ignorada
+				) AS ignorada,
+				(datahora IS NOT NULL AND datahora > CURRENT_DATE) AS futura,
+				(debito IS NOT NULL AND debito <> 0 AND COALESCE(valor, 0) = 0)
+					AS debito_sem_valor
 			FROM contacorrentelancamento
 			WHERE idcontacorrente = ${conta}
 		),
@@ -226,6 +259,9 @@ export async function recalcularSaldoDesdeInicio(
 			(SELECT COUNT(*) FROM valores)::int AS linhas,
 			(SELECT COUNT(*) FROM valores WHERE ignorada)::int AS linhas_ignoradas,
 			(SELECT COUNT(*) FROM gravados)::int AS linhas_alteradas,
+			(SELECT COUNT(*) FROM valores WHERE futura)::int AS linhas_futuras,
+			(SELECT COUNT(*) FROM valores WHERE debito_sem_valor)::int
+				AS linhas_com_debito_sem_valor,
 			COALESCE((SELECT saldoanterior FROM primeiro), 0)::text AS saldo_inicial,
 			(
 				SELECT a.saldo
@@ -241,6 +277,8 @@ export async function recalcularSaldoDesdeInicio(
 		linhas: numeroSql(linha.linhas),
 		linhasIgnoradas: numeroSql(linha.linhas_ignoradas),
 		linhasAlteradas: numeroSql(linha.linhas_alteradas),
+		linhasFuturas: numeroSql(linha.linhas_futuras),
+		linhasComDebitoSemValor: numeroSql(linha.linhas_com_debito_sem_valor),
 		saldoInicial: String(linha.saldo_inicial ?? "0"),
 		saldoFinal: linha.saldo_final == null ? null : String(linha.saldo_final),
 	};

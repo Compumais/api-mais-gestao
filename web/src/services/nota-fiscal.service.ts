@@ -29,12 +29,20 @@ export interface NotaFiscal {
 	ipi: string | null;
 	pis: string | null;
 	cofins: string | null;
+	baseibscbs?: string | null;
+	valoribsuf?: string | null;
+	valoribsmun?: string | null;
+	valoribs?: string | null;
+	valorcbs?: string | null;
 	dadosimportacao?: {
 		cfopOperacaoXml?: string;
 		natOpXml?: string;
 		finNFe?: number;
 		chaveReferenciadaXml?: string;
 		ipiDevolvidoXml?: string;
+		baseibscbsXml?: string;
+		valoribsXml?: string;
+		valorcbsXml?: string;
 		idgrupoPadrao?: string;
 	} | null;
 }
@@ -140,6 +148,19 @@ export interface NotaFiscalItem {
 	ncm: string | null;
 	unidade: string | null;
 	contador: number | null;
+	cstibs?: string | null;
+	classtributariaibs?: string | null;
+	baseibscbs?: string | null;
+	aliquotibsuf?: string | null;
+	valoribsuf?: string | null;
+	aliquotibsmun?: string | null;
+	valoribsmun?: string | null;
+	valoribs?: string | null;
+	aliquotacbs?: string | null;
+	valorcbs?: string | null;
+	dadosimportacao?: {
+		tributacao?: TributacaoImportacaoItem;
+	} | null;
 }
 
 export interface ListarNotasFiscaisResponse {
@@ -248,6 +269,16 @@ export interface TributacaoImportacaoItem {
 	icmsst?: string;
 	fcpst?: string;
 	percentualdifericms?: string;
+	cstibs?: string;
+	classtributariaibs?: string;
+	baseibscbs?: string;
+	aliquotibsuf?: string;
+	valoribsuf?: string;
+	aliquotibsmun?: string;
+	valoribsmun?: string;
+	valoribs?: string;
+	aliquotacbs?: string;
+	valorcbs?: string;
 }
 
 export interface RateioCustoImportacaoItem {
@@ -265,6 +296,16 @@ export interface DadosImportacaoItem {
 	idproduto?: string;
 	idlocalestoque?: string | null;
 	produtoEncontrado?: { id: string; nome: string; codigo?: number };
+	produtoSugerido?: { id: string; nome: string; codigo?: number };
+	motivoVinculo?:
+		| "vinculo-fornecedor"
+		| "ean"
+		| "codigo"
+		| "descricao"
+		| "ambiguo";
+	motivoVinculoTexto?: string;
+	confiancaVinculo?: "alta" | "baixa";
+	vinculoRevisado?: boolean;
 	confirmarCadastro: boolean;
 	idgrupo?: string;
 	unidadeXml?: string;
@@ -452,6 +493,35 @@ export const notaFiscalService = {
 		const { data } = await api.post<
 			CriarRascunhoImportacaoResponse & { mensagem?: string }
 		>("/notas-fiscais/importar-xml", payload);
+		return data;
+	},
+
+	async consultarDuplicidadeImportacao(params: {
+		idempresa: string;
+		chave?: string;
+		xml?: string;
+	}): Promise<{
+		duplicada: boolean;
+		mensagem?: string;
+		notaExistente: {
+			id: string;
+			status: number | null;
+			url: string;
+			numero?: string | null;
+			serie?: string | null;
+		} | null;
+	}> {
+		if (params.xml) {
+			const { data } = await api.post(
+				"/notas-fiscais/importar-xml/duplicidade",
+				params,
+			);
+			return data;
+		}
+
+		const { data } = await api.get("/notas-fiscais/importar-xml/duplicidade", {
+			params,
+		});
 		return data;
 	},
 

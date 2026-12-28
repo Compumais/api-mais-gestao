@@ -121,6 +121,16 @@ const COLUNAS_ITEM_NF = [
 	"valoricmsst",
 	"aliquotaicmsst",
 	"valorfcpst",
+	"cstibs",
+	"classtributariaibs",
+	"baseibscbs",
+	"aliquotibsuf",
+	"valoribsuf",
+	"aliquotibsmun",
+	"valoribsmun",
+	"valoribs",
+	"aliquotacbs",
+	"valorcbs",
 	"cest",
 	"ipi",
 	"inss",
@@ -914,6 +924,76 @@ export async function buscarNotaFiscalPorChaveNfe(
 		.select()
 		.from(notafiscal)
 		.where(and(...where))
+		.limit(1);
+
+	return registro;
+}
+
+/**
+ * Nota de compra da empresa com a mesma chave, ou com o mesmo
+ * número + série + emitente. Inclui rascunho; ignora compra cancelada.
+ */
+export async function buscarNotaFiscalEntradaDuplicada({
+	idempresa,
+	chavenfe,
+	numero,
+	serie,
+	cnpjemissor,
+}: {
+	idempresa: string;
+	chavenfe?: string | null | undefined;
+	numero?: string | null | undefined;
+	serie?: string | null | undefined;
+	cnpjemissor?: string | null | undefined;
+}) {
+	const chave = chavenfe?.replace(/\D/g, "") ?? "";
+	const numeroNormalizado = (numero ?? "").trim();
+	const serieNormalizada = (serie ?? "").trim();
+	const cnpjNormalizado = (cnpjemissor ?? "").replace(/\D/g, "");
+
+	const alternativas: SQL[] = [];
+
+	if (chave.length === 44) {
+		alternativas.push(eq(notafiscal.chavenfe, chave));
+	}
+
+	if (numeroNormalizado && cnpjNormalizado) {
+		const numeroSemZeros = numeroNormalizado.replace(/^0+/, "") || "0";
+		alternativas.push(
+			and(
+				sql`regexp_replace(coalesce(${notafiscal.cnpjemissor}, ''), '[^0-9]', '', 'g') = ${cnpjNormalizado}`,
+				sql`regexp_replace(trim(coalesce(${notafiscal.serie}, '')), '^0+', '') = ${serieNormalizada.replace(/^0+/, "") || "0"}`,
+				or(
+					sql`trim(coalesce(${notafiscal.numeronotafiscal}, ${notafiscal.numero}, '')) = ${numeroNormalizado}`,
+					sql`regexp_replace(trim(coalesce(${notafiscal.numeronotafiscal}, ${notafiscal.numero}, '')), '^0+', '') = ${numeroSemZeros}`,
+				),
+			) as SQL,
+		);
+	}
+
+	if (alternativas.length === 0) {
+		return undefined;
+	}
+
+	const condicaoDuplicidade = or(...alternativas);
+	if (!condicaoDuplicidade) {
+		return undefined;
+	}
+
+	const [registro] = await db
+		.select()
+		.from(notafiscal)
+		.where(
+			and(
+				eq(notafiscal.idempresa, idempresa),
+				or(eq(notafiscal.tipoorigem, 0), isNull(notafiscal.tipoorigem)),
+				or(
+					isNull(notafiscal.status),
+					ne(notafiscal.status, 2),
+				),
+				condicaoDuplicidade,
+			),
+		)
 		.limit(1);
 
 	return registro;

@@ -3,9 +3,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconFileUpload } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
 	FieldGroup,
@@ -30,6 +32,8 @@ export function FormImportarXmlNotaFiscalCompra() {
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [nomeArquivo, setNomeArquivo] = useState<string | null>(null);
 	const [conteudoXml, setConteudoXml] = useState<string>("");
+	const [erroImportacao, setErroImportacao] = useState<string | null>(null);
+	const [urlNotaExistente, setUrlNotaExistente] = useState<string | null>(null);
 
 	const form = useForm<ImportarXmlNfFormData>({
 		resolver: zodResolver(importarXmlNfSchema),
@@ -58,13 +62,20 @@ export function FormImportarXmlNotaFiscalCompra() {
 			});
 		},
 		onSuccess: (data) => {
+			setErroImportacao(null);
 			toast.success("Rascunho criado. Revise os itens antes de finalizar.");
 			queryClient.invalidateQueries({ queryKey: ["notas-fiscais-compra"] });
 			queryClient.invalidateQueries({ queryKey: ["rascunhos-importacao-nf"] });
 			fecharAposSalvar(`/nota-fiscal-compra/rascunho/${data.idRascunho}`);
 		},
 		onError: (error: Error) => {
-			toast.error(error.message || "Erro ao importar XML");
+			const mensagem = error.message || "Erro ao importar XML";
+			const notaExistente = (
+				error as Error & { notaExistente?: { url: string } }
+			).notaExistente;
+			setErroImportacao(mensagem);
+			setUrlNotaExistente(notaExistente?.url ?? null);
+			toast.error(mensagem);
 		},
 	});
 
@@ -80,6 +91,30 @@ export function FormImportarXmlNotaFiscalCompra() {
 		const texto = await arquivo.text();
 		setConteudoXml(texto);
 		setNomeArquivo(arquivo.name);
+		setErroImportacao(null);
+		setUrlNotaExistente(null);
+
+		if (!empresa) return;
+
+		try {
+			const consulta = await notaFiscalService.consultarDuplicidadeImportacao({
+				idempresa: empresa.id,
+				xml: texto,
+			});
+			if (consulta.duplicada) {
+				setErroImportacao(
+					consulta.mensagem ??
+						"Já existe uma nota de entrada com esta chave ou com o mesmo número, série e emitente.",
+				);
+				setUrlNotaExistente(consulta.notaExistente?.url ?? null);
+			}
+		} catch (error) {
+			toast.error(
+				error instanceof Error
+					? error.message
+					: "Não foi possível conferir duplicidade na base local",
+			);
+		}
 	};
 
 	if (!empresa) {
@@ -133,6 +168,26 @@ export function FormImportarXmlNotaFiscalCompra() {
 				</div>
 			</FieldGroup>
 
+			{erroImportacao ? (
+				<Alert variant="destructive">
+					<AlertTitle>A nota não foi gravada</AlertTitle>
+					<AlertDescription>
+						{erroImportacao}
+						{urlNotaExistente ? (
+							<>
+								{" "}
+								<Link
+									href={urlNotaExistente}
+									className="font-medium underline underline-offset-4"
+								>
+									Abrir nota existente
+								</Link>
+							</>
+						) : null}
+					</AlertDescription>
+				</Alert>
+			) : null}
+
 			<FieldGroup>
 				<h2 className="text-lg font-semibold">Complementos (opcional)</h2>
 				<div className="grid gap-4 md:grid-cols-2">
@@ -162,7 +217,7 @@ export function FormImportarXmlNotaFiscalCompra() {
 				>
 					Cancelar
 				</Button>
-				<Button type="submit" disabled={isPending || !conteudoXml}>
+				<Button type="submit" disabled={isPending || !conteudoXml || Boolean(urlNotaExistente)}>
 					{isPending ? "Processando..." : "Continuar para revisão"}
 				</Button>
 			</div>

@@ -52,3 +52,29 @@ export async function vincularProdutoFornecedorSeNaoExistir(
 
 	return criarProdutoFornecedor(dados);
 }
+
+export async function salvarVinculoProdutoFornecedor(
+	dados: NovoProdutoFornecedor,
+) {
+	const existente = await buscarProdutoFornecedorPorCodigo(
+		dados.idempresa,
+		dados.identidade ?? undefined,
+		dados.codigofornecedor,
+	);
+
+	if (!existente) {
+		return criarProdutoFornecedor(dados);
+	}
+
+	const [registro] = await db
+		.update(produtofornecedor)
+		.set({
+			idproduto: dados.idproduto,
+			descricaofornecedor: dados.descricaofornecedor ?? existente.descricaofornecedor,
+			cnpjfornecedor: dados.cnpjfornecedor ?? existente.cnpjfornecedor,
+		})
+		.where(eq(produtofornecedor.id, existente.id))
+		.returning();
+
+	return registro ?? existente;
+}

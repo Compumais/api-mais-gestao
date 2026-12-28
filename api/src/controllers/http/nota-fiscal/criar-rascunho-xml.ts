@@ -37,6 +37,12 @@ export async function criarRascunhoImportacaoXml(
 			return reply.status(resultado.status).send({
 				error: resultado.error,
 				code: resultado.code,
+				...(resultado.codigoErro !== undefined && {
+					codigoErro: resultado.codigoErro,
+				}),
+				...(resultado.notaExistente !== undefined && {
+					notaExistente: resultado.notaExistente,
+				}),
 			});
 		}
 

@@ -147,6 +147,12 @@ export type DiagnosticarChaveNfeResposta = {
 		xMotivo?: string;
 		quantidadeDocumentos?: number;
 	} | null;
+	notaExistente?: {
+		id: string;
+		status: number | null;
+		url: string;
+		mensagem: string;
+	} | null;
 };
 
 export async function manifestarCienciaNfeInbound(

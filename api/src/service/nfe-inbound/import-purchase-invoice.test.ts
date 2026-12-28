@@ -26,7 +26,7 @@ describe("importPurchaseInvoiceService", () => {
 			xml: XML_PROC_NFE,
 			idrascunho: null,
 		} as never);
-		vi.mocked(notaFiscalRepo.buscarNotaFiscalPorChaveNfe).mockResolvedValue(
+		vi.mocked(notaFiscalRepo.buscarNotaFiscalEntradaDuplicada).mockResolvedValue(
 			undefined,
 		);
 		vi.mocked(criarRascunho.criarRascunhoImportacaoNfService).mockResolvedValue({
@@ -59,9 +59,10 @@ describe("importPurchaseInvoiceService", () => {
 			xml: XML_PROC_NFE,
 			idrascunho: null,
 		} as never);
-		vi.mocked(notaFiscalRepo.buscarNotaFiscalPorChaveNfe).mockResolvedValue({
+		vi.mocked(notaFiscalRepo.buscarNotaFiscalEntradaDuplicada).mockResolvedValue({
 			id: "nf-1",
 			status: 1,
+			chavenfe: CHAVE_NFE,
 		} as never);
 		vi.mocked(nfeInboundRepo.atualizarNfeInboundDocumento).mockResolvedValue(
 			{} as never,
@@ -94,7 +95,7 @@ describe("importPurchaseInvoiceService", () => {
 		vi.mocked(notaFiscalRepo.buscarNotaFiscalRascunhoPorId).mockResolvedValue(
 			undefined,
 		);
-		vi.mocked(notaFiscalRepo.buscarNotaFiscalPorChaveNfe).mockResolvedValue(
+		vi.mocked(notaFiscalRepo.buscarNotaFiscalEntradaDuplicada).mockResolvedValue(
 			undefined,
 		);
 		vi.mocked(criarRascunho.criarRascunhoImportacaoNfService).mockResolvedValue({
@@ -134,7 +135,7 @@ describe("importPurchaseInvoiceService", () => {
 			idrascunho: null,
 		} as never);
 		// Repository já filtra canceladas; retorno undefined simula chave liberada
-		vi.mocked(notaFiscalRepo.buscarNotaFiscalPorChaveNfe).mockResolvedValue(
+		vi.mocked(notaFiscalRepo.buscarNotaFiscalEntradaDuplicada).mockResolvedValue(
 			undefined,
 		);
 		vi.mocked(criarRascunho.criarRascunhoImportacaoNfService).mockResolvedValue({

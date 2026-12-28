@@ -28,6 +28,16 @@ export type TributacaoImportacaoItem = {
 	aliquotaicmsst?: string | undefined;
 	basefcp?: string | undefined;
 	valorfcp?: string | undefined;
+	cstibs?: string | undefined;
+	classtributariaibs?: string | undefined;
+	baseibscbs?: string | undefined;
+	aliquotibsuf?: string | undefined;
+	valoribsuf?: string | undefined;
+	aliquotibsmun?: string | undefined;
+	valoribsmun?: string | undefined;
+	valoribs?: string | undefined;
+	aliquotacbs?: string | undefined;
+	valorcbs?: string | undefined;
 };
 
 export type RateioCustoImportacaoItem = {
@@ -42,6 +52,13 @@ export type ProdutoEncontradoImportacao = {
 	nome: string;
 	codigo?: number | undefined;
 };
+
+export type MotivoVinculoImportacao =
+	| "vinculo-fornecedor"
+	| "ean"
+	| "codigo"
+	| "descricao"
+	| "ambiguo";
 
 export type RastroImportacaoItem = {
 	numeroLote?: string | undefined;
@@ -66,6 +83,11 @@ export type DadosImportacaoItem = {
 	idproduto?: string | undefined;
 	idlocalestoque?: string | undefined;
 	produtoEncontrado?: ProdutoEncontradoImportacao | undefined;
+	produtoSugerido?: ProdutoEncontradoImportacao | undefined;
+	motivoVinculo?: MotivoVinculoImportacao | undefined;
+	motivoVinculoTexto?: string | undefined;
+	confiancaVinculo?: "alta" | "baixa" | undefined;
+	vinculoRevisado?: boolean | undefined;
 	confirmarCadastro: boolean;
 	idgrupo?: string | undefined;
 	unidadeXml?: string | undefined;
@@ -122,6 +144,9 @@ export type DadosImportacaoNota = {
 	finNFe?: number | undefined;
 	chaveReferenciadaXml?: string | undefined;
 	ipiDevolvidoXml?: string | undefined;
+	baseibscbsXml?: string | undefined;
+	valoribsXml?: string | undefined;
+	valorcbsXml?: string | undefined;
 	duplicatas?: DuplicataImportacaoNf[] | undefined;
 	idgrupoPadrao?: string | undefined;
 	finalizadoEm?: string | undefined;

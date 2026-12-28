@@ -1,8 +1,8 @@
 import { manifestarCienciaOperacaoGateway } from "@/lib/nfe-gateway-client.js";
 import type { HttpResponse } from "@/model/http-model.js";
 import { verificarUsuarioPertenceEmpresa } from "@/repositories/entidade-repositories.js";
-import { buscarNotaFiscalPorChaveNfe } from "@/repositories/nota-fiscal-repositories.js";
 import { montarCredenciaisGatewayNfe } from "@/service/nfe-emissao/montar-credenciais-gateway-nfe.js";
+import { garantirNotaEntradaNaoDuplicada } from "@/service/nota-fiscal/garantir-nota-entrada-nao-duplicada.js";
 import { criarRascunhoImportacaoNfService } from "@/service/nota-fiscal/importacao/criar-rascunho-importacao-nf.js";
 import {
 	httpBadRequest,
@@ -147,13 +147,13 @@ export async function importarNotaPorChaveService({
 		return httpProibido();
 	}
 
-	const notaExistente = await buscarNotaFiscalPorChaveNfe(
+	const duplicada = await garantirNotaEntradaNaoDuplicada({
 		idempresa,
-		validacao.chave,
-	);
+		chavenfe: validacao.chave,
+	});
 
-	if (notaExistente) {
-		return httpBadRequest("Esta NF-e já foi importada no sistema");
+	if (duplicada) {
+		return duplicada;
 	}
 
 	let xmlProcNFe: string;

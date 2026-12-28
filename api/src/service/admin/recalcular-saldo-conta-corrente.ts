@@ -29,6 +29,8 @@ export type RecalculoSaldoAdmin = {
 	linhas: number;
 	linhasIgnoradas: number;
 	linhasAlteradas: number;
+	linhasFuturas: number;
+	linhasComDebitoSemValor: number;
 	saldoInicial: string;
 	saldoFinal: string | null;
 };

@@ -5,9 +5,10 @@ import { IconKey, IconSearch, IconUpload } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
 	Field,
@@ -84,6 +85,8 @@ export function FormImportarChaveNotaFiscalCompra() {
 	const [ultimoErro, setUltimoErro] = useState<ErroImportarChaveDetalhe | null>(
 		null,
 	);
+	const [urlNotaExistente, setUrlNotaExistente] = useState<string | null>(null);
+	const [avisoDuplicidade, setAvisoDuplicidade] = useState<string | null>(null);
 
 	const form = useForm<ImportarChaveNfFormData>({
 		resolver: zodResolver(importarChaveNfSchema),
@@ -93,6 +96,7 @@ export function FormImportarChaveNotaFiscalCompra() {
 	});
 
 	const { handleSubmit, setValue, watch, register, formState, getValues } = form;
+	const chaveDigitada = watch("chaveNfe");
 	const idplanocontas = watch("idplanocontas");
 	const idcondicaopagto = watch("idcondicaopagto");
 	const idtipodocumento = watch("idtipodocumento");
@@ -112,6 +116,8 @@ export function FormImportarChaveNotaFiscalCompra() {
 		},
 		onSuccess: (data) => {
 			setUltimoErro(null);
+			setAvisoDuplicidade(null);
+			setUrlNotaExistente(null);
 			toast.success("Rascunho criado a partir da chave NF-e.");
 			queryClient.invalidateQueries({ queryKey: ["notas-fiscais-compra"] });
 			queryClient.invalidateQueries({ queryKey: ["rascunhos-importacao-nf"] });
@@ -119,7 +125,11 @@ export function FormImportarChaveNotaFiscalCompra() {
 		},
 		onError: (error: unknown) => {
 			const detalhe = extrairErroImportarChave(error);
+			const notaExistente = (
+				error as Error & { notaExistente?: { url: string } }
+			).notaExistente;
 			setUltimoErro(detalhe);
+			setUrlNotaExistente(notaExistente?.url ?? null);
 			toast.error(detalhe.mensagem);
 		},
 	});
@@ -137,6 +147,13 @@ export function FormImportarChaveNotaFiscalCompra() {
 			});
 		},
 		onSuccess: (resultado) => {
+			if (resultado.notaExistente) {
+				setAvisoDuplicidade(resultado.notaExistente.mensagem);
+				setUrlNotaExistente(resultado.notaExistente.url);
+				toast.warning(resultado.notaExistente.mensagem);
+				return;
+			}
+
 			const partes = [
 				`Ambiente: ${resultado.empresa.ambienteDescricao ?? "não configurado"}`,
 				resultado.sefaz?.consultado
@@ -170,7 +187,64 @@ export function FormImportarChaveNotaFiscalCompra() {
 		const conteudo = await arquivo.text();
 		setXmlOpcional(conteudo);
 		setNomeArquivoXml(arquivo.name);
+
+		if (!empresa) return;
+		try {
+			const consulta = await notaFiscalService.consultarDuplicidadeImportacao({
+				idempresa: empresa.id,
+				xml: conteudo,
+			});
+			if (consulta.duplicada) {
+				setAvisoDuplicidade(
+					consulta.mensagem ??
+						"Já existe uma nota de entrada com esta chave ou com o mesmo número, série e emitente.",
+				);
+				setUrlNotaExistente(consulta.notaExistente?.url ?? null);
+			}
+		} catch (error) {
+			toast.error(
+				error instanceof Error
+					? error.message
+					: "Não foi possível conferir duplicidade na base local",
+			);
+		}
 	}
+
+	useEffect(() => {
+		const chave = chaveDigitada.replace(/\D/g, "");
+		if (!empresa || chave.length !== 44) {
+			return;
+		}
+
+		let cancelado = false;
+		notaFiscalService
+			.consultarDuplicidadeImportacao({
+				idempresa: empresa.id,
+				chave,
+			})
+			.then((consulta) => {
+				if (cancelado) return;
+				if (consulta.duplicada) {
+					setAvisoDuplicidade(
+						consulta.mensagem ??
+							"Já existe uma nota de entrada com esta chave ou com o mesmo número, série e emitente.",
+					);
+					setUrlNotaExistente(consulta.notaExistente?.url ?? null);
+				} else {
+					setAvisoDuplicidade(null);
+					setUrlNotaExistente(null);
+				}
+			})
+			.catch(() => {
+				if (!cancelado) {
+					setAvisoDuplicidade(null);
+				}
+			});
+
+		return () => {
+			cancelado = true;
+		};
+	}, [chaveDigitada, empresa]);
 
 	if (!empresa) {
 		return (
@@ -263,6 +337,46 @@ export function FormImportarChaveNotaFiscalCompra() {
 				</Field>
 			</FieldGroup>
 
+			{avisoDuplicidade ? (
+				<Alert variant="destructive">
+					<AlertTitle>Nota já existente na base local</AlertTitle>
+					<AlertDescription>
+						{avisoDuplicidade}
+						{urlNotaExistente ? (
+							<>
+								{" "}
+								<Link
+									href={urlNotaExistente}
+									className="font-medium underline underline-offset-4"
+								>
+									Abrir nota existente
+								</Link>
+							</>
+						) : null}
+					</AlertDescription>
+				</Alert>
+			) : null}
+
+			{ultimoErro && !mensagemIndicaErroDistribuicaoDfe(ultimoErro.mensagem) ? (
+				<Alert variant="destructive">
+					<AlertTitle>A nota não foi gravada</AlertTitle>
+					<AlertDescription>
+						{ultimoErro.mensagem}
+						{urlNotaExistente ? (
+							<>
+								{" "}
+								<Link
+									href={urlNotaExistente}
+									className="font-medium underline underline-offset-4"
+								>
+									Abrir nota existente
+								</Link>
+							</>
+						) : null}
+					</AlertDescription>
+				</Alert>
+			) : null}
+
 			{ultimoErro && mensagemIndicaErroDistribuicaoDfe(ultimoErro.mensagem) ? (
 				<div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
 					{notaAutorizadaNaSefaz ? (
@@ -323,7 +437,7 @@ export function FormImportarChaveNotaFiscalCompra() {
 				>
 					Cancelar
 				</Button>
-				<Button type="submit" disabled={isPending}>
+				<Button type="submit" disabled={isPending || Boolean(avisoDuplicidade)}>
 					<IconKey className="size-4" />
 					{isPending ? "Consultando SEFAZ..." : "Buscar e importar"}
 				</Button>

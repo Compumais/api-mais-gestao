@@ -44,6 +44,9 @@ export async function importarNotaFiscalPorChave(
 				...(resultado.consultaSituacao !== undefined && {
 					consultaSituacao: resultado.consultaSituacao,
 				}),
+				...(resultado.notaExistente !== undefined && {
+					notaExistente: resultado.notaExistente,
+				}),
 			});
 		}
 

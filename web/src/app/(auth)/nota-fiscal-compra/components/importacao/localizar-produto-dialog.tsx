@@ -18,6 +18,15 @@ import {
 	notaFiscalService,
 } from "@/services/nota-fiscal.service";
 
+function termoUtilBusca(texto: string): string {
+	const tokens = texto
+		.normalize("NFD")
+		.replace(/\p{M}/gu, "")
+		.split(/[^a-zA-Z0-9]+/)
+		.filter((token) => token.length >= 3);
+	return tokens.slice(0, 3).join(" ") || texto.trim();
+}
+
 type LocalizarProdutoDialogProps = {
 	idempresa: string;
 	idRascunho: string;
@@ -64,20 +73,43 @@ export function LocalizarProdutoDialog({
 			return;
 		}
 
-		setBusca(item?.dadosimportacao?.descricaoFornecedor ?? item?.descricao ?? "");
-
-		if (!eanXml) return;
+		const descricao =
+			item?.dadosimportacao?.descricaoFornecedor ?? item?.descricao ?? "";
+		const termoInicial = termoUtilBusca(descricao);
+		setBusca(termoInicial);
 
 		let cancelado = false;
 
-		notaFiscalService
-			.buscarProduto({ idempresa, ean: eanXml })
-			.then((data) => {
-				if (!cancelado) setResultado(data);
-			})
-			.catch((error: Error) => {
-				if (!cancelado) toast.error(error.message);
-			});
+		const buscarInicial = async () => {
+			try {
+				if (eanXml) {
+					const porEan = await notaFiscalService.buscarProduto({
+						idempresa,
+						ean: eanXml,
+					});
+					if (!cancelado && porEan.produtos.length > 0) {
+						setResultado(porEan);
+						return;
+					}
+				}
+
+				if (!termoInicial) return;
+
+				const porNome = await notaFiscalService.buscarProduto({
+					idempresa,
+					q: termoInicial,
+				});
+				if (!cancelado) setResultado(porNome);
+			} catch (error) {
+				if (!cancelado) {
+					toast.error(
+						error instanceof Error ? error.message : "Erro ao buscar produto",
+					);
+				}
+			}
+		};
+
+		void buscarInicial();
 
 		return () => {
 			cancelado = true;
@@ -128,14 +160,14 @@ export function LocalizarProdutoDialog({
 			return;
 		}
 
-		buscar({ q: termo });
+		buscar({ q: termoUtilBusca(termo) || termo });
 	};
 
 	const produtos = resultado?.produtos ?? [];
 
 	return (
 		<Dialog open={aberto} onOpenChange={onAbertoChange}>
-			<DialogContent className="max-h-[90vh] w-[95vw] max-w-3xl sm:max-w-3xl overflow-y-auto">
+			<DialogContent className="max-h-[90vh] w-[95vw] max-w-6xl sm:max-w-6xl overflow-y-auto">
 				<DialogHeader>
 					<DialogTitle>
 						{isBulk ? "Vincular produtos em massa" : "Localizar produto"}
@@ -184,7 +216,7 @@ export function LocalizarProdutoDialog({
 					</Button>
 				</div>
 				{resultado?.encontrado && produtos.length > 0 ? (
-					<div className="max-h-72 space-y-2 overflow-y-auto">
+					<div className="max-h-[min(60vh,520px)] space-y-2 overflow-y-auto">
 						{produtos.map((produto) => {
 							const eanProduto = produto.ean != null ? String(produto.ean) : "";
 							const eanDivergente =

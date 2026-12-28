@@ -317,6 +317,28 @@ export default function EditarNotaFiscalCompraPage() {
 						</FieldGroup>
 					</section>
 
+					{(data.notaFiscal.valoribs ||
+						data.notaFiscal.valorcbs ||
+						data.notaFiscal.baseibscbs) && (
+						<section className="rounded-lg border bg-card p-4">
+							<h2 className="mb-4 text-lg font-semibold">IBS / CBS</h2>
+							<div className="grid gap-3 text-sm sm:grid-cols-3">
+								<div>
+									<span className="text-muted-foreground">Base IBS/CBS</span>
+									<p>{data.notaFiscal.baseibscbs ?? "-"}</p>
+								</div>
+								<div>
+									<span className="text-muted-foreground">IBS</span>
+									<p>{data.notaFiscal.valoribs ?? "-"}</p>
+								</div>
+								<div>
+									<span className="text-muted-foreground">CBS</span>
+									<p>{data.notaFiscal.valorcbs ?? "-"}</p>
+								</div>
+							</div>
+						</section>
+					)}
+
 					<section className="rounded-lg border bg-card p-4">
 						<h2 className="mb-4 text-lg font-semibold">Itens</h2>
 						<div className="flex flex-col gap-4">
@@ -381,6 +403,41 @@ export default function EditarNotaFiscalCompraPage() {
 											{...register(`itens.${index}.unidade`)}
 										/>
 									</Field>
+									{(data.itens[index]?.classtributariaibs ||
+										data.itens[index]?.valoribs ||
+										data.itens[index]?.valorcbs ||
+										data.itens[index]?.dadosimportacao?.tributacao
+											?.classtributariaibs) && (
+										<>
+											<Field>
+												<FieldLabel>cClassTrib</FieldLabel>
+												<p className="text-sm font-mono">
+													{data.itens[index]?.classtributariaibs ??
+														data.itens[index]?.dadosimportacao?.tributacao
+															?.classtributariaibs ??
+														"-"}
+												</p>
+											</Field>
+											<Field>
+												<FieldLabel>IBS</FieldLabel>
+												<p className="text-sm">
+													{data.itens[index]?.valoribs ??
+														data.itens[index]?.dadosimportacao?.tributacao
+															?.valoribs ??
+														"-"}
+												</p>
+											</Field>
+											<Field>
+												<FieldLabel>CBS</FieldLabel>
+												<p className="text-sm">
+													{data.itens[index]?.valorcbs ??
+														data.itens[index]?.dadosimportacao?.tributacao
+															?.valorcbs ??
+														"-"}
+												</p>
+											</Field>
+										</>
+									)}
 								</div>
 							))}
 						</div>

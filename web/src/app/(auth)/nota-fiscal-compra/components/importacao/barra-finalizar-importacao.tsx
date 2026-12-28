@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -63,6 +64,7 @@ export function BarraFinalizarImportacao({
 	const [modalPendenciasAberto, setModalPendenciasAberto] = useState(false);
 	const [formDataPendente, setFormDataPendente] =
 		useState<FinalizarRascunhoFormData | null>(null);
+	const [erroFinalizacao, setErroFinalizacao] = useState<string | null>(null);
 
 	const form = useForm<FinalizarRascunhoFormData>({
 		resolver: zodResolver(finalizarRascunhoSchema),
@@ -100,6 +102,7 @@ export function BarraFinalizarImportacao({
 				gerarFinanceiro: formData.gerarFinanceiro,
 			}),
 		onSuccess: (resultado) => {
+			setErroFinalizacao(null);
 			toast.success("Nota fiscal confirmada com sucesso");
 			for (const aviso of resultado.avisos ?? []) {
 				toast.warning(aviso);
@@ -108,7 +111,11 @@ export function BarraFinalizarImportacao({
 			queryClient.invalidateQueries({ queryKey: ["rascunhos-importacao-nf"] });
 			fecharAposSalvar("/nota-fiscal-compra");
 		},
-		onError: (error: Error) => toast.error(error.message),
+		onError: (error: Error) => {
+			const mensagem = error.message || "Erro ao finalizar a importação";
+			setErroFinalizacao(mensagem);
+			toast.error(mensagem);
+		},
 	});
 
 	const executarFinalizacao = (formData: FinalizarRascunhoFormData) => {
@@ -245,6 +252,13 @@ export function BarraFinalizarImportacao({
 						</Label>
 					</div>
 				</div>
+
+				{erroFinalizacao ? (
+					<Alert variant="destructive" className="mb-4">
+						<AlertTitle>A nota não foi confirmada</AlertTitle>
+						<AlertDescription>{erroFinalizacao}</AlertDescription>
+					</Alert>
+				) : null}
 
 				{alertasCfop.length > 0 ? (
 					<p className="mb-3 text-sm text-amber-700 dark:text-amber-400">

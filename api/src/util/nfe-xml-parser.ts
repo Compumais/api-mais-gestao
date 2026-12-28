@@ -43,6 +43,16 @@ export type ItemNFeXml = {
 	aliquotaicmsst?: string | undefined;
 	basefcp?: string | undefined;
 	valorfcp?: string | undefined;
+	cstibs?: string | undefined;
+	classtributariaibs?: string | undefined;
+	baseibscbs?: string | undefined;
+	aliquotibsuf?: string | undefined;
+	valoribsuf?: string | undefined;
+	aliquotibsmun?: string | undefined;
+	valoribsmun?: string | undefined;
+	valoribs?: string | undefined;
+	aliquotacbs?: string | undefined;
+	valorcbs?: string | undefined;
 	referenciafornecedor?: string | undefined;
 	informacaoadicional?: string | undefined;
 	rastros?: RastroNFeXml[] | undefined;
@@ -74,6 +84,7 @@ export type NFeXmlParsed = {
 	datahoraentradasaida?: string | undefined;
 	tipodocumento?: string | undefined;
 	cnpjemissor?: string | undefined;
+	cnpjdestinatario?: string | undefined;
 	ufemitente?: string | undefined;
 	razaosocial?: string | undefined;
 	inscricaoestadual?: string | undefined;
@@ -101,6 +112,11 @@ export type NFeXmlParsed = {
 	basecalculoicmsdifal?: string | undefined;
 	icmsdestino?: string | undefined;
 	icmsremetente?: string | undefined;
+	baseibscbs?: string | undefined;
+	valoribsuf?: string | undefined;
+	valoribsmun?: string | undefined;
+	valoribs?: string | undefined;
+	valorcbs?: string | undefined;
 	pesobruto?: string | undefined;
 	pesoliquido?: string | undefined;
 	observacao?: string | undefined;
@@ -134,7 +150,12 @@ type CampoTributoItem =
 	| "icmsst"
 	| "basepis"
 	| "basecofins"
-	| "valorfcp";
+	| "valorfcp"
+	| "baseibscbs"
+	| "valoribsuf"
+	| "valoribsmun"
+	| "valoribs"
+	| "valorcbs";
 
 function somarTributosItens(
 	itens: ItemNFeXml[],
@@ -181,6 +202,31 @@ function toNumber(valor: unknown): number | undefined {
 	if (valor === undefined || valor === null) return undefined;
 	const n = Number(valor);
 	return Number.isNaN(n) ? undefined : n;
+}
+
+function comoRegistro(valor: unknown): Record<string, unknown> | undefined {
+	if (!valor || typeof valor !== "object" || Array.isArray(valor)) {
+		return undefined;
+	}
+
+	return valor as Record<string, unknown>;
+}
+
+function somarValoresXml(
+	...valores: Array<string | undefined>
+): string | undefined {
+	let total = 0;
+	let encontrouValor = false;
+
+	for (const bruto of valores) {
+		if (bruto === undefined) continue;
+		const valor = Number(String(bruto).replace(",", "."));
+		if (Number.isNaN(valor)) continue;
+		total += valor;
+		encontrouValor = true;
+	}
+
+	return encontrouValor ? total.toFixed(2) : undefined;
 }
 
 function extrairRastrosItem(prod: Record<string, unknown>): RastroNFeXml[] {
@@ -351,6 +397,84 @@ function extrairIpiItem(imposto: Record<string, unknown>): {
 			};
 }
 
+function extrairIbsCbsItem(imposto: Record<string, unknown>): {
+	cstibs?: string | undefined;
+	classtributariaibs?: string | undefined;
+	baseibscbs?: string | undefined;
+	aliquotibsuf?: string | undefined;
+	valoribsuf?: string | undefined;
+	aliquotibsmun?: string | undefined;
+	valoribsmun?: string | undefined;
+	valoribs?: string | undefined;
+	aliquotacbs?: string | undefined;
+	valorcbs?: string | undefined;
+} {
+	const ibsCbs = comoRegistro(imposto.IBSCBS);
+	if (!ibsCbs) return {};
+
+	const grupo = comoRegistro(ibsCbs.gIBSCBS);
+	const grupoUf = comoRegistro(grupo?.gIBSUF);
+	const grupoMun = comoRegistro(grupo?.gIBSMun);
+	const grupoCbs = comoRegistro(grupo?.gCBS);
+	const grupoMono = comoRegistro(ibsCbs.gIBSCBSMono);
+
+	const valorIbsUf = paraStr(grupoUf?.vIBSUF);
+	const valorIbsMun = paraStr(grupoMun?.vIBSMun);
+	const valorIbs =
+		paraStr(grupo?.vIBS) ??
+		somarValoresXml(valorIbsUf, valorIbsMun) ??
+		paraStr(grupoMono?.vTotIBSMonoItem ?? grupoMono?.vIBSMono);
+	const valorCbs = paraStr(grupoCbs?.vCBS) ?? paraStr(grupoMono?.vCBSMono);
+
+	return {
+		cstibs: paraStr(ibsCbs.CST),
+		classtributariaibs: paraStr(ibsCbs.cClassTrib),
+		baseibscbs: paraStr(grupo?.vBC ?? grupoMono?.vBCMono ?? grupoMono?.qBCMono),
+		aliquotibsuf: paraStr(grupoUf?.pIBSUF),
+		valoribsuf: valorIbsUf,
+		aliquotibsmun: paraStr(grupoMun?.pIBSMun),
+		valoribsmun: valorIbsMun,
+		valoribs: valorIbs,
+		aliquotacbs: paraStr(grupoCbs?.pCBS),
+		valorcbs: valorCbs,
+	};
+}
+
+function extrairIbsCbsTotais(
+	total: Record<string, unknown> | undefined,
+	itens: ItemNFeXml[],
+): {
+	baseibscbs?: string | undefined;
+	valoribsuf?: string | undefined;
+	valoribsmun?: string | undefined;
+	valoribs?: string | undefined;
+	valorcbs?: string | undefined;
+} {
+	const ibsCbsTot = comoRegistro(total?.IBSCBSTot);
+	const grupoIbs = comoRegistro(ibsCbsTot?.gIBS);
+	const grupoIbsUf = comoRegistro(grupoIbs?.gIBSUF);
+	const grupoIbsMun = comoRegistro(grupoIbs?.gIBSMun);
+	const grupoCbs = comoRegistro(ibsCbsTot?.gCBS);
+	const grupoMono = comoRegistro(ibsCbsTot?.gMono);
+
+	return {
+		baseibscbs:
+			paraStr(ibsCbsTot?.vBCIBSCBS) ?? somarTributosItens(itens, "baseibscbs"),
+		valoribsuf:
+			paraStr(grupoIbsUf?.vIBSUF) ?? somarTributosItens(itens, "valoribsuf"),
+		valoribsmun:
+			paraStr(grupoIbsMun?.vIBSMun) ?? somarTributosItens(itens, "valoribsmun"),
+		valoribs:
+			paraStr(grupoIbs?.vIBS) ??
+			paraStr(grupoMono?.vIBSMono) ??
+			somarTributosItens(itens, "valoribs"),
+		valorcbs:
+			paraStr(grupoCbs?.vCBS) ??
+			paraStr(grupoMono?.vCBSMono) ??
+			somarTributosItens(itens, "valorcbs"),
+	};
+}
+
 function extrairIpiDevolItem(det: Record<string, unknown>): {
 	ipiDevolvido?: string | undefined;
 } {
@@ -445,6 +569,7 @@ export function parseNFeXml(xmlString: string): NFeXmlParsed {
 
 	const ide = infNFe.ide as Record<string, unknown>;
 	const emit = infNFe.emit as Record<string, unknown>;
+	const dest = infNFe.dest as Record<string, unknown> | undefined;
 	const enderEmit = emit?.enderEmit as Record<string, unknown> | undefined;
 	const total = infNFe.total as Record<string, unknown>;
 	const icmsTot = total?.ICMSTot as Record<string, unknown> | undefined;
@@ -474,6 +599,7 @@ export function parseNFeXml(xmlString: string): NFeXmlParsed {
 		const cofinsItem = extrairCofinsItem(imposto);
 		const ipiItem = extrairIpiItem(imposto);
 		const ipiDevolItem = extrairIpiDevolItem(det);
+		const ibsCbsItem = extrairIbsCbsItem(imposto);
 
 		const codigoBarras = (valor: unknown) => {
 			const bruto = paraStr(valor);
@@ -509,8 +635,11 @@ export function parseNFeXml(xmlString: string): NFeXmlParsed {
 			...cofinsItem,
 			...ipiItem,
 			...ipiDevolItem,
+			...ibsCbsItem,
 		};
 	});
+
+	const ibsCbsTotais = extrairIbsCbsTotais(total, itens);
 
 	const dupArray = (infNFe.cobr as Record<string, unknown> | undefined)?.dup;
 	const dupNormalizado = Array.isArray(dupArray)
@@ -555,6 +684,7 @@ export function parseNFeXml(xmlString: string): NFeXmlParsed {
 		datahoraentradasaida: dhEntrada,
 		tipodocumento: paraStr(ide?.mod),
 		cnpjemissor: paraStr(emit?.CNPJ ?? emit?.CPF),
+		cnpjdestinatario: paraStr(dest?.CNPJ ?? dest?.CPF),
 		ufemitente: paraStr(enderEmit?.UF)?.toUpperCase(),
 		razaosocial: paraStr(emit?.xNome),
 		inscricaoestadual: paraStr(emit?.IE),
@@ -586,6 +716,11 @@ export function parseNFeXml(xmlString: string): NFeXmlParsed {
 		basecalculoicmsdifal: paraStr(icmsTot?.vBCUFDest),
 		icmsdestino: paraStr(icmsTot?.vICMSUFDest),
 		icmsremetente: paraStr(icmsTot?.vICMSUFRemet),
+		baseibscbs: ibsCbsTotais.baseibscbs,
+		valoribsuf: ibsCbsTotais.valoribsuf,
+		valoribsmun: ibsCbsTotais.valoribsmun,
+		valoribs: ibsCbsTotais.valoribs,
+		valorcbs: ibsCbsTotais.valorcbs,
 		valortotalnota: paraStr(icmsTot?.vNF),
 		pesobruto: paraStr(vol?.pesoB),
 		pesoliquido: paraStr(vol?.pesoL),
