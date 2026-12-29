@@ -132,6 +132,39 @@ describe("cadastrarItensEmMassaRascunhoImportacaoNfService", () => {
 		);
 	});
 
+	it("ao cadastrar pendente com sugestão antiga marca o vínculo como revisado", async () => {
+		vi.mocked(notaRepositories.listarItensPorNotaFiscal).mockResolvedValue([
+			itemPendente({
+				dados: {
+					produtoSugerido: {
+						id: "prod-sugerido",
+						nome: "Batata Mais Batata",
+						codigo: 82,
+					},
+					motivoVinculo: "descricao",
+					confiancaVinculo: "baixa",
+					vinculoRevisado: false,
+				},
+			}),
+		] as never);
+
+		const resultado =
+			await cadastrarItensEmMassaRascunhoImportacaoNfService(parametrosBase);
+
+		expect(resultado.success).toBe(true);
+		expect(notaRepositories.atualizarItemNotaFiscal).toHaveBeenCalledWith(
+			"item-1",
+			expect.objectContaining({
+				dadosimportacao: expect.objectContaining({
+					statusVinculo: "novo",
+					vinculoRevisado: true,
+					produtoSugerido: undefined,
+					confiancaVinculo: undefined,
+				}),
+			}),
+		);
+	});
+
 	it("usa o grupo padrão quando o item não tem grupo", async () => {
 		vi.mocked(notaRepositories.listarItensPorNotaFiscal).mockResolvedValue([
 			itemPendente({ dados: { idgrupo: undefined } }),

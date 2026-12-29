@@ -78,7 +78,7 @@ function dadosSemPreco(): BuscarRascunhoImportacaoResponse {
 	} as BuscarRascunhoImportacaoResponse;
 }
 
-function renderBarra() {
+function renderBarra(dados: BuscarRascunhoImportacaoResponse = dadosSemPreco()) {
 	const client = new QueryClient({
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
@@ -89,10 +89,42 @@ function renderBarra() {
 		<BarraFinalizarImportacao
 			idempresa="empresa-1"
 			idRascunho="rascunho-1"
-			dados={dadosSemPreco()}
+			dados={dados}
 		/>,
 		{ wrapper },
 	);
+}
+
+function dadosComItem(
+	dadosimportacao: Partial<
+		NonNullable<
+			BuscarRascunhoImportacaoResponse["itens"][number]["dadosimportacao"]
+		>
+	>,
+): BuscarRascunhoImportacaoResponse {
+	const base = dadosSemPreco();
+	const item = base.itens[0];
+	if (!item?.dadosimportacao) {
+		throw new Error("Fixture sem item");
+	}
+	return {
+		...base,
+		itens: [
+			{
+				...item,
+				dadosimportacao: {
+					...item.dadosimportacao,
+					fatorConversao: "1",
+					quantidadeXml: "1",
+					quantidadeEstoque: "1",
+					precounitarioXml: "10",
+					precounitarioEstoque: "10",
+					confirmarCadastro: false,
+					...dadosimportacao,
+				},
+			},
+		],
+	};
 }
 
 describe("BarraFinalizarImportacao preço de venda", () => {
@@ -126,5 +158,62 @@ describe("BarraFinalizarImportacao preço de venda", () => {
 		await vi.waitFor(() => {
 			expect(atualizarRascunhoMock).toHaveBeenCalled();
 		});
+	});
+});
+
+describe("BarraFinalizarImportacao pendências de vínculo", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		precoObrigatorioMock.mockReturnValue(false);
+		atualizarRascunhoMock.mockResolvedValue({});
+		finalizarMock.mockResolvedValue({ avisos: [] });
+	});
+
+	it("libera a finalização quando o pendente já foi cadastrado, mesmo com sugestão antiga", () => {
+		renderBarra(
+			dadosComItem({
+				descricaoFornecedor: "OLEO DE SOJA",
+				statusVinculo: "novo",
+				idcfop: "cfop-1",
+				idgrupo: "grupo-1",
+				idunidademedida: "un-1",
+				confirmarCadastro: true,
+				confiancaVinculo: "baixa",
+				vinculoRevisado: false,
+				produtoSugerido: { id: "prod-sugerido", nome: "Óleo" },
+				tributacao: {},
+			}),
+		);
+
+		expect(
+			screen.queryByText(/produto\(s\) pendente\(s\) de vínculo ou cadastro/),
+		).toBeNull();
+		expect(
+			screen.getByText("Todos os itens estão prontos para finalização."),
+		).toBeTruthy();
+		expect(
+			screen.getByRole("button", { name: "Finalizar importação" }),
+		).not.toBeDisabled();
+	});
+
+	it("mantém o bloqueio quando ainda existe produto pendente de verdade", () => {
+		renderBarra(
+			dadosComItem({
+				descricaoFornecedor: "OLEO DE SOJA",
+				statusVinculo: "pendente",
+				confiancaVinculo: "baixa",
+				vinculoRevisado: false,
+				tributacao: {},
+			}),
+		);
+
+		expect(
+			screen.getByText(
+				"1 produto(s) pendente(s) de vínculo ou cadastro. Resolva antes de finalizar.",
+			),
+		).toBeTruthy();
+		expect(
+			screen.getByRole("button", { name: "Finalizar importação" }),
+		).toBeDisabled();
 	});
 });

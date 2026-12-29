@@ -341,6 +341,11 @@ export async function atualizarItemRascunhoImportacaoNfService({
 			statusVinculo: "novo",
 			idproduto: undefined,
 			produtoEncontrado: undefined,
+			produtoSugerido: undefined,
+			motivoVinculo: undefined,
+			motivoVinculoTexto: undefined,
+			confiancaVinculo: undefined,
+			vinculoRevisado: true,
 			confirmarCadastro: true,
 			codigoProduto,
 		};

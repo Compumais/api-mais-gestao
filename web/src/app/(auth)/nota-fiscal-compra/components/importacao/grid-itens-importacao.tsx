@@ -50,11 +50,11 @@ import {
 } from "@/hooks/use-preferencias-ui-usuario";
 import { cn } from "@/lib/utils";
 import {
-	type BuscarRascunhoImportacaoResponse,
 	type DadosImportacaoItem,
 	type NotaFiscalItemImportacao,
 	notaFiscalService,
 } from "@/services/nota-fiscal.service";
+import { contarPendenciasItens } from "@/util/contar-pendencias-vinculo-importacao-nf";
 import { listarPendenciasCamposImportacao } from "@/util/pendencias-finalizacao-importacao-nf";
 import { itemTemSugestaoVinculo } from "@/util/sugestao-vinculo-importacao-nf";
 import { CelulaCfopEntradaImportacao } from "./celula-cfop-entrada-importacao";
@@ -1102,26 +1102,4 @@ export function GridItensImportacao({
 	);
 }
 
-export function contarPendenciasItens(
-	itens: BuscarRascunhoImportacaoResponse["itens"],
-): string[] {
-	const pendencias: string[] = [];
-	for (const item of itens) {
-		const dados = item.dadosimportacao;
-		if (!dados) {
-			pendencias.push(`Item ${item.contador}: sem dados de importação`);
-			continue;
-		}
-		if (dados.statusVinculo === "pendente") {
-			pendencias.push(
-				`Item ${item.contador}: ${dados.descricaoFornecedor} — produto pendente`,
-			);
-		}
-		if (dados.confiancaVinculo === "baixa" && dados.vinculoRevisado !== true) {
-			pendencias.push(
-				`Item ${item.contador}: ${dados.descricaoFornecedor} — sugestão de baixa confiança não revisada`,
-			);
-		}
-	}
-	return pendencias;
-}
+export { contarPendenciasItens };

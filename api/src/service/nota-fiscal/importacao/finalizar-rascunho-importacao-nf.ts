@@ -235,7 +235,11 @@ async function validarItensRascunho(
 			continue;
 		}
 
-		if (dados.confiancaVinculo === "baixa" && dados.vinculoRevisado !== true) {
+		if (
+			dados.statusVinculo !== "novo" &&
+			dados.confiancaVinculo === "baixa" &&
+			dados.vinculoRevisado !== true
+		) {
 			pendencias.push(
 				`Item ${item.contador ?? "?"} (${dados.descricaoFornecedor}): sugestão de baixa confiança ainda não revisada`,
 			);

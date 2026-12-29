@@ -19,6 +19,7 @@ import {
 	type BuscarRascunhoImportacaoResponse,
 	notaFiscalService,
 } from "@/services/nota-fiscal.service";
+import { contarPendenciasItens } from "@/util/contar-pendencias-vinculo-importacao-nf";
 import {
 	listarAlertasCfopImportacao,
 	listarPendenciasCamposImportacao,
@@ -30,7 +31,6 @@ import {
 	CampoFormaPagamentoCompra,
 	CampoPlanoContasDespesa,
 } from "../campos-financeiros-nf-compra";
-import { contarPendenciasItens } from "./grid-itens-importacao";
 import { ModalPrecoVendaImportacao } from "./modal-preco-venda-importacao";
 import { ModalResolverPendenciasImportacao } from "./modal-resolver-pendencias-importacao";
 

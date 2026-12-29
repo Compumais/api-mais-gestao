@@ -131,6 +131,73 @@ describe("finalizarRascunhoImportacaoNfService", () => {
 		);
 	});
 
+	it("não bloqueia a finalização quando o pendente já foi cadastrado, mesmo com sugestão antiga", async () => {
+		prepararFinalizacao();
+		vi.mocked(produtosRepositories.criarProduto).mockImplementation(
+			async (dados) =>
+				({
+					id: "produto-novo",
+					idempresa: dados.idempresa,
+					codigo: dados.codigo,
+					nome: dados.nome,
+					controlalote: 0,
+					tipoproduto: "00",
+				}) as never,
+		);
+		vi.mocked(produtosRepositories.buscarProdutoPorId).mockImplementation(
+			async (id) => {
+				if (id !== "produto-novo") return undefined;
+				return {
+					id: "produto-novo",
+					idempresa: parametros.idempresa,
+					codigo: 15,
+					nome: "BATATA MAIS BATATA 2KG",
+					controlalote: 0,
+					tipoproduto: "00",
+				} as never;
+			},
+		);
+		vi.mocked(
+			notaFiscalRepositories.listarItensPorNotaFiscal,
+		).mockResolvedValue([
+			{
+				id: "item-1",
+				idnotafiscal: parametros.idRascunho,
+				contador: 1,
+				cfop: "1102",
+				total: "10.00",
+				dadosimportacao: {
+					descricaoFornecedor: "BATATA MAIS BATATA 2KG",
+					statusVinculo: "novo",
+					codigoProduto: 15,
+					idcfop: "cfop-entrada-1",
+					idgrupo: "grupo-1",
+					idunidademedida: "un-1",
+					confiancaVinculo: "baixa",
+					vinculoRevisado: false,
+					produtoSugerido: {
+						id: "prod-tonica",
+						nome: "TONICA ANTARCTICA LATA 350ML",
+						codigo: 9,
+					},
+					quantidadeXml: "1",
+					quantidadeEstoque: "1",
+					precounitarioXml: "10.00",
+					precounitarioEstoque: "10.00",
+					fatorConversao: "1",
+					tributacao: {},
+				},
+			},
+		] as never);
+
+		const resultado = await finalizarRascunhoImportacaoNfService({
+			...parametros,
+			gerarCustos: false,
+		});
+
+		expect(resultado.success).toBe(true);
+	});
+
 	it("bloqueia a finalização quando há sugestão de baixa confiança não revisada", async () => {
 		vi.mocked(
 			notaFiscalRepositories.listarItensPorNotaFiscal,
