@@ -1016,6 +1016,13 @@
                         "when": 1798218400000,
                         "tag": "0142_configuracao_nota_entrada_preco_venda",
                         "breakpoints": true
+                    },
+                    {
+                        "idx": 144,
+                        "version": "7",
+                        "when": 1798391200000,
+                        "tag": "0143_configuracao_nota_entrada_exigir_lote",
+                        "breakpoints": true
                     }
                     ]
 }

@@ -32,6 +32,13 @@ export function usePrecoVendaObrigatorio(
 	return data?.obrigatoriedade_preco_venda !== "0";
 }
 
+export function useExigirLoteNotaEntrada(
+	idempresa: string | null | undefined,
+) {
+	const { data } = useConfiguracaoNotaEntrada(idempresa);
+	return data?.exigir_lote_entrada !== "0";
+}
+
 export function useSalvarConfiguracaoNotaEntrada() {
 	const queryClient = useQueryClient();
 

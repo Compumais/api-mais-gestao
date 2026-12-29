@@ -19,6 +19,10 @@ vi.mock(
 vi.mock(
 	"@/service/configuracao-nota-entrada/empresa-exige-preco-venda-produto.js",
 );
+vi.mock(
+	"@/service/configuracao-nota-entrada/empresa-exige-lote-nota-entrada.js",
+);
+vi.mock("@/service/lote/persistir-lotes-entrada-item-nf.js");
 vi.mock("@/service/produto/valor-total-ibs-cbs-produto.js", async () => {
 	const actual = await vi.importActual<
 		typeof import("@/service/produto/valor-total-ibs-cbs-produto.js")
@@ -35,6 +39,8 @@ import * as localEstoqueRepositories from "@/repositories/local-estoque-reposito
 import * as notaFiscalRepositories from "@/repositories/nota-fiscal-repositories.js";
 import * as produtosRepositories from "@/repositories/produtos-repositories.js";
 import * as precoVendaFlag from "@/service/configuracao-nota-entrada/empresa-exige-preco-venda-produto.js";
+import * as loteFlag from "@/service/configuracao-nota-entrada/empresa-exige-lote-nota-entrada.js";
+import * as persistirLotes from "@/service/lote/persistir-lotes-entrada-item-nf.js";
 import * as arquivarXml from "@/service/nota-fiscal/arquivar-xml-nota-fiscal.js";
 import * as resolverReferencias from "@/service/nota-fiscal/importacao/resolver-referencias-importacao.js";
 import * as movimentosEstoqueNf from "@/service/nota-fiscal/registrar-movimentos-estoque-nf.js";
@@ -70,6 +76,8 @@ describe("finalizarRascunhoImportacaoNfService", () => {
 		vi.mocked(precoVendaFlag.empresaExigePrecoVendaProduto).mockResolvedValue(
 			false,
 		);
+		vi.mocked(loteFlag.empresaExigeLoteNotaEntrada).mockResolvedValue(true);
+		vi.mocked(persistirLotes.persistirLotesEntradaItemNf).mockResolvedValue([]);
 		vi.mocked(
 			notaFiscalRepositories.buscarNotaFiscalEntradaDuplicada,
 		).mockResolvedValue(undefined);
@@ -1018,5 +1026,143 @@ describe("finalizarRascunhoImportacaoNfService", () => {
 				cnpjemissor: "12345678000190",
 			}),
 		);
+	});
+
+	function itemPresuntoSemLote(rastrosXml?: Array<{ numeroLote?: string }>) {
+		return [
+			{
+				id: "item-presunto",
+				idnotafiscal: parametros.idRascunho,
+				contador: 1,
+				cfop: "1102",
+				total: "40.00",
+				dadosimportacao: {
+					descricaoFornecedor: "PRESUNTO FAT VACUO PT 200G PERD CX 4,0KG",
+					statusVinculo: "vinculado",
+					idproduto: "produto-presunto",
+					idcfop: "cfop-entrada-1",
+					quantidadeXml: "1",
+					quantidadeEstoque: "1",
+					precounitarioXml: "40.00",
+					precounitarioEstoque: "40.00",
+					fatorConversao: "1",
+					tributacao: {},
+					...(rastrosXml ? { rastrosXml } : {}),
+				},
+			},
+		] as never;
+	}
+
+	it("confirma produto que controla lote sem nLote no XML quando o lote foi informado no item", async () => {
+		prepararFinalizacao();
+		vi.mocked(produtosRepositories.buscarProdutoPorId).mockResolvedValue({
+			id: "produto-presunto",
+			idempresa: parametros.idempresa,
+			codigo: 88,
+			nome: "PRESUNTO FAT VACUO PT 200G PERD CX 4,0KG",
+			tipoproduto: "00",
+			controlalote: 1,
+		} as never);
+		vi.mocked(
+			notaFiscalRepositories.listarItensPorNotaFiscal,
+		).mockResolvedValue(
+			itemPresuntoSemLote([
+				{
+					numeroLote: "L2026-01",
+					quantidadeLote: "1",
+					dataValidade: "2026-12-31",
+				},
+			]),
+		);
+		vi.mocked(persistirLotes.persistirLotesEntradaItemNf).mockResolvedValue([
+			{
+				idlote: "lote-1",
+				numero: "L2026-01",
+				quantidade: "1",
+				datafabricacao: null,
+				datavalidade: "2026-12-31",
+				codigoagregacao: null,
+			},
+		]);
+
+		const resultado = await finalizarRascunhoImportacaoNfService({
+			...parametros,
+			gerarCustos: false,
+		});
+
+		expect(resultado.success).toBe(true);
+		expect(persistirLotes.persistirLotesEntradaItemNf).toHaveBeenCalledWith(
+			expect.objectContaining({
+				idproduto: "produto-presunto",
+				controlaLote: true,
+				rastros: [
+					expect.objectContaining({
+						numeroLote: "L2026-01",
+					}),
+				],
+			}),
+		);
+	});
+
+	it("confirma produto que controla lote sem lote quando a exigência está desligada", async () => {
+		prepararFinalizacao();
+		vi.mocked(loteFlag.empresaExigeLoteNotaEntrada).mockResolvedValue(false);
+		vi.mocked(produtosRepositories.buscarProdutoPorId).mockResolvedValue({
+			id: "produto-presunto",
+			idempresa: parametros.idempresa,
+			codigo: 88,
+			nome: "PRESUNTO FAT VACUO PT 200G PERD CX 4,0KG",
+			tipoproduto: "00",
+			controlalote: 1,
+		} as never);
+		vi.mocked(
+			notaFiscalRepositories.listarItensPorNotaFiscal,
+		).mockResolvedValue(itemPresuntoSemLote());
+
+		const resultado = await finalizarRascunhoImportacaoNfService({
+			...parametros,
+			gerarCustos: false,
+		});
+
+		expect(resultado.success).toBe(true);
+		expect(
+			movimentosEstoqueNf.registrarMovimentosEstoqueNf,
+		).toHaveBeenCalledWith(
+			expect.objectContaining({
+				permitirSemLote: true,
+			}),
+		);
+	});
+
+	it("bloqueia produto que controla lote sem nLote e aponta onde informar o lote", async () => {
+		vi.mocked(produtosRepositories.buscarProdutoPorId).mockResolvedValue({
+			id: "produto-presunto",
+			idempresa: parametros.idempresa,
+			codigo: 88,
+			nome: "PRESUNTO FAT VACUO PT 200G PERD CX 4,0KG",
+			tipoproduto: "00",
+			controlalote: 1,
+		} as never);
+		vi.mocked(
+			notaFiscalRepositories.listarItensPorNotaFiscal,
+		).mockResolvedValue(itemPresuntoSemLote());
+
+		const resultado = await finalizarRascunhoImportacaoNfService(parametros);
+
+		expect(resultado.success).toBe(false);
+		expect(resultado.status).toBe(400);
+		expect(resultado).toMatchObject({
+			error: expect.stringContaining(
+				'Produto "PRESUNTO FAT VACUO PT 200G PERD CX 4,0KG" controla lote e o XML não informou rastro (nLote).',
+			),
+		});
+		expect(resultado).toMatchObject({
+			error: expect.stringContaining("Informe o número do lote no item da nota"),
+		});
+		expect(resultado).toMatchObject({
+			error: expect.stringContaining(
+				"Configurações → Configurações de nota de entrada",
+			),
+		});
 	});
 });

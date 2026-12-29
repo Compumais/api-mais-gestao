@@ -10,7 +10,7 @@ Pedido e cotação de compra, importação de XML de entrada (rascunho, vínculo
 - `src/controllers/http/pedidos-compra/rotas.ts` — `/pedidos-compra`, converter cotação, cancelar.
 - `src/controllers/http/cotacoes-compra/rotas.ts` — `/cotacoes-compra`. Sem JWT: `GET /cotacoes-compra/publico/:token` e `POST /cotacoes-compra/publico/:token/propostas`. O restante está num `app.register` interno com `verifyJwt` (criar, listar, comparativo, `POST /cotacoes-compra/:id/gerar-pedidos`, abrir, encerrar, cancelar, buscar, atualizar, excluir).
 - `src/controllers/http/nfe-inbound/rotas.ts` — `/nfe-inbound/sync-status`, `/documentos`, `/sincronizar`, diagnosticar chave, manifestar ciência, importar, baixar XML.
-- `src/controllers/http/configuracao-nota-entrada/rotas.ts` — `GET/PUT /configuracao-nota-entrada`. Flags por empresa: `sugestoesvinculoproduto` e `obrigatoriedadeprecovenda` (ambas padrão ligadas).
+- `src/controllers/http/configuracao-nota-entrada/rotas.ts` — `GET/PUT /configuracao-nota-entrada`. Flags por empresa: `sugestoesvinculoproduto`, `obrigatoriedadeprecovenda` e `exigirloteentrada` (padrão ligadas).
 
 Services: `src/service/nota-fiscal/` (inclui `importacao/`), `pedidos-compra/`, `cotacoes-compra/`, `nfe-inbound/`.
 
@@ -40,6 +40,7 @@ Certificado e configuração de NF-e da empresa estão no módulo de emissão. I
 - Rascunho tem ciclo próprio (criar, item, grupo padrão, cadastrar em massa, finalizar, excluir). Finalizar é o ponto que efetiva cadastro/estoque/custo.
 - Vínculo automático certo (de-para memorizado coerente e EAN/DUN exato coerente) permanece mesmo com sugestões desligadas. Sugestão por nome, código, EAN ambíguo ou de-para/EAN incoerente só aparece com `sugestoes_vinculo_produto = 1`. Sem registro de configuração, a flag vale ligada. Item pendente sem vínculo continua bloqueando a finalização.
 - Preço de venda continua obrigatório no cadastro e na finalização da importação enquanto `obrigatoriedade_preco_venda = 1` (padrão). Com a flag desligada, produto novo ou vinculado pode seguir sem preço de venda.
+- Produto com `controlalote = 1` continua exigindo rastro (`nLote` no XML ou lote informado no item) enquanto `exigirloteentrada = 1` (padrão). Com a flag desligada, a finalização e o estoque da entrada seguem sem lote.
 - Abrir rascunho cuja chave ou emitente+número+série já existe confirmada devolve `notaExistenteConfirmada` (aviso + URL). Finalizar esse rascunho é bloqueado, mesmo sem chave, pelo mesmo critério.
 - Chave de acesso identifica documento inbound. Manifestação de ciência altera estado na SEFAZ; não repetir sem ler `manifestar-ciencia`.
 - NSU de sincronização fica em `empresa-nfe-sync`. Zerar NSU rebusca ou perde o ponto de leitura (efeito colateral não detalhado aqui: não apagar a tabela).

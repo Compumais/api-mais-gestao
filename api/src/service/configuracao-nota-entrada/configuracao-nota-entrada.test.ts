@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as configuracaoRepository from "@/repositories/configuracao-nota-entrada-repositories.js";
 import * as entidadeRepository from "@/repositories/entidade-repositories.js";
 import { buscarConfiguracaoNotaEntradaService } from "./buscar-configuracao-nota-entrada.js";
+import { empresaExigeLoteNotaEntrada } from "./empresa-exige-lote-nota-entrada.js";
 import { empresaExigePrecoVendaProduto } from "./empresa-exige-preco-venda-produto.js";
 import { empresaUsaSugestoesVinculoProdutoImportacao } from "./empresa-usa-sugestoes-vinculo-produto-importacao.js";
 import { salvarConfiguracaoNotaEntradaService } from "./salvar-configuracao-nota-entrada.js";
@@ -48,6 +49,7 @@ describe("configuracao nota entrada", () => {
 			expect(resultado.body).toEqual({
 				sugestoes_vinculo_produto: "1",
 				obrigatoriedade_preco_venda: "1",
+				exigir_lote_entrada: "1",
 			});
 		}
 		await expect(
@@ -56,6 +58,7 @@ describe("configuracao nota entrada", () => {
 		await expect(empresaExigePrecoVendaProduto("empresa-1")).resolves.toBe(
 			true,
 		);
+		await expect(empresaExigeLoteNotaEntrada("empresa-1")).resolves.toBe(true);
 	});
 
 	it("persiste a flag desligada só na empresa informada", async () => {
@@ -182,5 +185,62 @@ describe("configuracao nota entrada", () => {
 		await expect(empresaExigePrecoVendaProduto("empresa-2")).resolves.toBe(
 			true,
 		);
+	});
+
+	it("persiste a exigência de lote desligada só na empresa informada", async () => {
+		vi.mocked(
+			entidadeRepository.verificarUsuarioPertenceEmpresa,
+		).mockResolvedValue(true);
+		vi.mocked(
+			configuracaoRepository.buscarConfiguracaoNotaEntradaPorEmpresa,
+		).mockResolvedValue({
+			id: "cfg-1",
+			idempresa: "empresa-1",
+			sugestoesvinculoproduto: 1,
+			obrigatoriedadeprecovenda: 1,
+			exigirloteentrada: 1,
+			atualizadoem: "2026-01-01T00:00:00.000Z",
+		});
+		vi.mocked(
+			configuracaoRepository.salvarConfiguracaoNotaEntrada,
+		).mockImplementation(async (dados) => dados);
+
+		const resultado = await salvarConfiguracaoNotaEntradaService({
+			idusuario: "usuario",
+			idempresa: "empresa-1",
+			dados: { exigir_lote_entrada: "0" },
+		});
+
+		expect(resultado.success).toBe(true);
+		if (resultado.success) {
+			expect(resultado.body?.exigir_lote_entrada).toBe("0");
+		}
+		expect(
+			configuracaoRepository.salvarConfiguracaoNotaEntrada,
+		).toHaveBeenCalledWith(
+			expect.objectContaining({
+				idempresa: "empresa-1",
+				exigirloteentrada: 0,
+			}),
+		);
+
+		vi.mocked(
+			configuracaoRepository.buscarConfiguracaoNotaEntradaPorEmpresa,
+		).mockImplementation(async (idempresa) => {
+			if (idempresa === "empresa-1") {
+				return {
+					id: "cfg-1",
+					idempresa: "empresa-1",
+					sugestoesvinculoproduto: 1,
+					obrigatoriedadeprecovenda: 1,
+					exigirloteentrada: 0,
+					atualizadoem: "2026-01-01T00:00:00.000Z",
+				};
+			}
+			return undefined;
+		});
+
+		await expect(empresaExigeLoteNotaEntrada("empresa-1")).resolves.toBe(false);
+		await expect(empresaExigeLoteNotaEntrada("empresa-2")).resolves.toBe(true);
 	});
 });

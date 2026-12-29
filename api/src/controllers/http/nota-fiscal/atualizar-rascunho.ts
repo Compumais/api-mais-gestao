@@ -79,6 +79,17 @@ const itemBodySchema = z.object({
 	unidadeEstoque: z.string().optional(),
 	codigoProduto: z.number().int().positive().optional(),
 	tributacao: tributacaoSchema,
+	rastrosXml: z
+		.array(
+			z.object({
+				numeroLote: z.string().optional(),
+				quantidadeLote: z.string().optional(),
+				dataFabricacao: z.string().optional(),
+				dataValidade: z.string().optional(),
+				codigoAgregacao: z.string().optional(),
+			}),
+		)
+		.optional(),
 });
 
 export async function atualizarRascunhoImportacao(
@@ -183,6 +194,7 @@ export async function atualizarItemRascunhoImportacao(
 					codigoProduto: dados.codigoProduto,
 				}),
 				...(dados.tributacao !== undefined && { tributacao: dados.tributacao }),
+				...(dados.rastrosXml !== undefined && { rastrosXml: dados.rastrosXml }),
 			},
 		});
 

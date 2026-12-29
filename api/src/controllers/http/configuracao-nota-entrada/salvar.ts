@@ -8,6 +8,7 @@ const bodySchema = z.object({
 	idempresa: z.string().uuid(),
 	sugestoes_vinculo_produto: z.enum(["0", "1"]).optional(),
 	obrigatoriedade_preco_venda: z.enum(["0", "1"]).optional(),
+	exigir_lote_entrada: z.enum(["0", "1"]).optional(),
 });
 
 export async function salvarConfiguracaoNotaEntrada(
@@ -26,6 +27,9 @@ export async function salvarConfiguracaoNotaEntrada(
 		}
 		if (body.obrigatoriedade_preco_venda !== undefined) {
 			dados.obrigatoriedade_preco_venda = body.obrigatoriedade_preco_venda;
+		}
+		if (body.exigir_lote_entrada !== undefined) {
+			dados.exigir_lote_entrada = body.exigir_lote_entrada;
 		}
 
 		const resultado = await salvarConfiguracaoNotaEntradaService({

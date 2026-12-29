@@ -24,6 +24,7 @@ import {
 	buscarProdutoPorId,
 } from "@/repositories/produtos-repositories.js";
 import { criarAuditoriaService } from "@/service/auditoria/criar-auditoria.js";
+import { empresaExigeLoteNotaEntrada } from "@/service/configuracao-nota-entrada/empresa-exige-lote-nota-entrada.js";
 import { empresaExigePrecoVendaProduto } from "@/service/configuracao-nota-entrada/empresa-exige-preco-venda-produto.js";
 import { precoVendaProdutoInformado } from "@/service/configuracao-nota-entrada/mapear-configuracao-nota-entrada.js";
 import { registrarCustosNfService } from "@/service/custo-produto/registrar-custos-nf.js";
@@ -620,6 +621,8 @@ export async function finalizarRascunhoImportacaoNfService({
 		}
 	}
 
+	const exigeLote = await empresaExigeLoteNotaEntrada(idempresa);
+
 	for (const item of itensComDados) {
 		const idproduto = produtosResolvidos.get(item.id);
 		const dados = item.dadosimportacao;
@@ -630,9 +633,9 @@ export async function finalizarRascunhoImportacaoNfService({
 			rastro.numeroLote?.trim(),
 		);
 
-		if (produto?.controlalote === 1 && !temRastro) {
+		if (exigeLote && produto?.controlalote === 1 && !temRastro) {
 			return httpBadRequest(
-				`Produto "${produto.nome}" controla lote e o XML não informou rastro (nLote).`,
+				`Produto "${produto.nome}" controla lote e o XML não informou rastro (nLote). Informe o número do lote no item da nota (lápis) ou desligue "Exigir lote na nota de entrada" em Configurações → Configurações de nota de entrada.`,
 			);
 		}
 	}
@@ -865,6 +868,7 @@ export async function finalizarRascunhoImportacaoNfService({
 			idlocalestoque,
 			dataMovimento: dataEntrada,
 			sentido: "entrada",
+			permitirSemLote: !exigeLote,
 			itens: itensComDados
 				.filter((item) => produtosResolvidos.has(item.id))
 				.flatMap((item) => {

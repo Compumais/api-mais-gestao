@@ -16,6 +16,7 @@ export const configuracaonotaentrada = pgTable(
 		idempresa: text().notNull(),
 		sugestoesvinculoproduto: smallint().default(1).notNull(),
 		obrigatoriedadeprecovenda: smallint().default(1).notNull(),
+		exigirloteentrada: smallint().default(1).notNull(),
 		atualizadoem: timestamp({ precision: 3, mode: "string" })
 			.default(sql`CURRENT_TIMESTAMP`)
 			.notNull(),

@@ -6,4 +6,5 @@ export type ConfiguracaoNotaEntrada =
 export type ConfiguracaoNotaEntradaResposta = {
 	sugestoes_vinculo_produto: "0" | "1";
 	obrigatoriedade_preco_venda: "0" | "1";
+	exigir_lote_entrada: "0" | "1";
 };

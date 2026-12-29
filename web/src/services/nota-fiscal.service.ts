@@ -330,7 +330,13 @@ export interface DadosImportacaoItem {
 	unidadeTributavelXml?: string;
 	quantidadeTributavelXml?: string;
 	precounitarioTributavelXml?: string;
-	rastrosXml?: Array<{ numeroLote?: string }>;
+	rastrosXml?: Array<{
+		numeroLote?: string;
+		quantidadeLote?: string;
+		dataFabricacao?: string;
+		dataValidade?: string;
+		codigoAgregacao?: string;
+	}>;
 	tributacao: TributacaoImportacaoItem;
 	rateio?: RateioCustoImportacaoItem;
 }

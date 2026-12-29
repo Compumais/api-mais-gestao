@@ -27,7 +27,7 @@ Tributos — `src/app/(auth)/tributos` (layout só com `PageContainer`):
 
 Certificado A1 usado na emissão: `/certificados-digitais` (menu Administração).
 
-Configuração de série/ambiente: abas `nfe`, `nfce`, `nfse` e `empresa-fiscal` em `/configuracoes` ([configuracoes.md](configuracoes.md)). Sugestões de vínculo e obrigatoriedade de preço de venda na importação de compra: aba `nota-entrada`. A grade de itens do rascunho tem **Personalizar Colunas** e **Retornar ao padrão**; o padrão mantém as colunas atuais e a escolha fica em `preferencias-ui` na chave `itens-nota-entrada`.
+Configuração de série/ambiente: abas `nfe`, `nfce`, `nfse` e `empresa-fiscal` em `/configuracoes` ([configuracoes.md](configuracoes.md)). Sugestões de vínculo, obrigatoriedade de preço de venda e exigência de lote na entrada na importação de compra: aba `nota-entrada`. Sem lote no XML, o item da nota permite informar número, quantidade e validade. A grade de itens do rascunho tem **Personalizar Colunas** e **Retornar ao padrão**; o padrão mantém as colunas atuais e a escolha fica em `preferencias-ui` na chave `itens-nota-entrada`.
 
 Relatórios fiscais: [relatorios.md](relatorios.md). Arquivos SINTEGRA/EFD: [contabilidade.md](contabilidade.md).
 

@@ -43,6 +43,7 @@ export async function salvarConfiguracaoNotaEntradaService({
 		sugestoesvinculoproduto: mesclado.sugestoes_vinculo_produto === "0" ? 0 : 1,
 		obrigatoriedadeprecovenda:
 			mesclado.obrigatoriedade_preco_venda === "0" ? 0 : 1,
+		exigirloteentrada: mesclado.exigir_lote_entrada === "0" ? 0 : 1,
 		atualizadoem: new Date().toISOString(),
 	});
 

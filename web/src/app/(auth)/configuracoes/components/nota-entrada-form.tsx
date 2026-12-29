@@ -23,6 +23,7 @@ export function NotaEntradaForm({ idempresa }: NotaEntradaFormProps) {
 	const salvar = useSalvarConfiguracaoNotaEntrada();
 	const sugestoesLigadas = data?.sugestoes_vinculo_produto !== "0";
 	const precoObrigatorio = data?.obrigatoriedade_preco_venda !== "0";
+	const exigirLote = data?.exigir_lote_entrada !== "0";
 
 	return (
 		<div className="space-y-4">
@@ -84,6 +85,37 @@ export function NotaEntradaForm({ idempresa }: NotaEntradaFormProps) {
 						/>
 						<Label htmlFor="obrigatoriedade-preco-venda">
 							Exigir preço de venda nos produtos
+						</Label>
+					</div>
+				</CardContent>
+			</Card>
+			<Card>
+				<CardHeader>
+					<CardTitle>Lote na nota de entrada</CardTitle>
+					<CardDescription>
+						Quando ligada, produto que controla lote só confirma a entrada
+						se o XML trouxer o rastro (nLote) ou se o lote for informado no
+						item. Quando desligada, a nota confirma sem lote. O padrão é
+						ligada.
+					</CardDescription>
+				</CardHeader>
+				<CardContent>
+					<div className="flex items-center gap-3">
+						<Switch
+							id="exigir-lote-entrada"
+							checked={exigirLote}
+							disabled={isLoading || salvar.isPending}
+							onCheckedChange={(checked) =>
+								salvar.mutate({
+									idempresa,
+									dados: {
+										exigir_lote_entrada: checked ? "1" : "0",
+									},
+								})
+							}
+						/>
+						<Label htmlFor="exigir-lote-entrada">
+							Exigir lote na nota de entrada
 						</Label>
 					</div>
 				</CardContent>

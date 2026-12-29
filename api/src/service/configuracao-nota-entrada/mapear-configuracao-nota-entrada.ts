@@ -11,6 +11,7 @@ export function paraResposta(
 			configuracao?.sugestoesvinculoproduto === 0 ? "0" : "1",
 		obrigatoriedade_preco_venda:
 			configuracao?.obrigatoriedadeprecovenda === 0 ? "0" : "1",
+		exigir_lote_entrada: configuracao?.exigirloteentrada === 0 ? "0" : "1",
 	};
 }
 
@@ -24,6 +25,12 @@ export function obrigatoriedadePrecoVendaHabilitada(
 	configuracao: ConfiguracaoNotaEntrada | undefined,
 ): boolean {
 	return configuracao?.obrigatoriedadeprecovenda !== 0;
+}
+
+export function exigenciaLoteEntradaHabilitada(
+	configuracao: ConfiguracaoNotaEntrada | undefined,
+): boolean {
+	return configuracao?.exigirloteentrada !== 0;
 }
 
 export function precoVendaProdutoInformado(
