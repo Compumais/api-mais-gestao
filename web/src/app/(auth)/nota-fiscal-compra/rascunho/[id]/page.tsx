@@ -11,6 +11,7 @@ import { TableCell } from "@/components/ui/table";
 import { useEmpresa } from "@/hooks/use-empresa";
 import { useTituloAba } from "@/hooks/use-titulo-aba";
 import { notaFiscalService } from "@/services/nota-fiscal.service";
+import { AvisoNotaEntradaJaExistente } from "../../components/importacao/aviso-nota-entrada-ja-existente";
 import { BarraFinalizarImportacao } from "../../components/importacao/barra-finalizar-importacao";
 import { CabecalhoNfImportacao } from "../../components/importacao/cabecalho-nf-importacao";
 import { CampoGrupoPadraoImportacao } from "../../components/importacao/campo-grupo-padrao-importacao";
@@ -33,7 +34,7 @@ export default function RascunhoImportacaoPage() {
 	useTituloAba(
 		data?.nota?.numeronotafiscal != null
 			? `NF ${data.nota.numeronotafiscal}`
-			: data?.nota?.chavenfe ?? undefined,
+			: (data?.nota?.chavenfe ?? undefined),
 	);
 
 	if (!empresa) {
@@ -69,9 +70,16 @@ export default function RascunhoImportacaoPage() {
 							<TableCell>Item</TableCell>
 						</TableSkeleton>
 					) : isError || !data ? (
-						<p className="text-destructive">Rascunho não encontrado ou indisponível.</p>
+						<p className="text-destructive">
+							Rascunho não encontrado ou indisponível.
+						</p>
 					) : (
 						<>
+							{data.notaExistenteConfirmada ? (
+								<AvisoNotaEntradaJaExistente
+									notaExistente={data.notaExistenteConfirmada}
+								/>
+							) : null}
 							<CabecalhoNfImportacao
 								idempresa={empresa.id}
 								idRascunho={idRascunho}
@@ -96,11 +104,17 @@ export default function RascunhoImportacaoPage() {
 									XML → entrada). O CFOP do cabeçalho deve ser escolhido
 									manualmente.{" "}
 									<span className="inline-flex flex-wrap gap-x-2 gap-y-1">
-										<span className="text-green-700 dark:text-green-400">Verde: vinculado</span>
+										<span className="text-green-700 dark:text-green-400">
+											Verde: vinculado
+										</span>
 										<span>·</span>
-										<span className="text-red-700 dark:text-red-400">Vermelho: pendente</span>
+										<span className="text-red-700 dark:text-red-400">
+											Vermelho: pendente
+										</span>
 										<span>·</span>
-										<span className="text-amber-700 dark:text-amber-400">Amarelo: novo</span>
+										<span className="text-amber-700 dark:text-amber-400">
+											Amarelo: novo
+										</span>
 									</span>
 								</p>
 								<div className="mb-4">

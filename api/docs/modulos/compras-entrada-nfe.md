@@ -37,6 +37,7 @@ Certificado e configuração de NF-e da empresa estão no módulo de emissão. I
 
 - Nota e itens são da empresa. Importação não autoriza nota de saída; emissão é outro módulo.
 - Rascunho tem ciclo próprio (criar, item, grupo padrão, cadastrar em massa, finalizar, excluir). Finalizar é o ponto que efetiva cadastro/estoque/custo.
+- Abrir rascunho cuja chave ou emitente+número+série já existe confirmada devolve `notaExistenteConfirmada` (aviso + URL). Finalizar esse rascunho é bloqueado, mesmo sem chave, pelo mesmo critério.
 - Chave de acesso identifica documento inbound. Manifestação de ciência altera estado na SEFAZ; não repetir sem ler `manifestar-ciencia`.
 - NSU de sincronização fica em `empresa-nfe-sync`. Zerar NSU rebusca ou perde o ponto de leitura (efeito colateral não detalhado aqui: não apagar a tabela).
 - Cotação pública autentica pelo token da URL, não pela sessão. Não colocar `verifyJwt` nessas duas rotas.

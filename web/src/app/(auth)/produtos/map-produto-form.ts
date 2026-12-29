@@ -1,6 +1,10 @@
 import type { ProdutoFormData } from "@/schemas/produtos.schema";
 import type { produtosService } from "@/services/produtos.service";
 import { formatarCstProduto } from "@/util/cst-produto-util";
+import {
+	mapearAliquotaCbsFormulario,
+	mapearAliquotaIbsUfFormulario,
+} from "./reforma-tributaria-form";
 
 type ProdutoDetalhe = Awaited<ReturnType<typeof produtosService.buscar>>;
 
@@ -80,7 +84,15 @@ export function mapProdutoToForm(
 		aliquotapisconfinsentradapreco: data.aliquotapisconfinsentradapreco ?? null,
 		aliquotaiss: data.aliquotaiss ?? null,
 		aliquotaiibs: data.aliquotaiibs ?? null,
-		aliquotacbs: data.aliquotacbs ?? null,
+		aliquotacbs: mapearAliquotaCbsFormulario(data),
+		aliquotibsuf: mapearAliquotaIbsUfFormulario(data),
+		aliquotibsmun: data.aliquotibsmun ?? null,
+		percentualreducaoibs: data.percentualreducaoibs ?? null,
+		percentualreducaocbs: data.percentualreducaocbs ?? null,
+		percentualdiferimentoibs: data.percentualdiferimentoibs ?? null,
+		percentualdiferimentocbs: data.percentualdiferimentocbs ?? null,
+		percentualcreditopresumidoibs: data.percentualcreditopresumidoibs ?? null,
+		percentualcreditopresumidocbs: data.percentualcreditopresumidocbs ?? null,
 		observacoes: data.observacoes,
 		enviamobile: data.enviamobile === 1,
 		quantidadepadrao: data.quantidadepadrao ?? 0,

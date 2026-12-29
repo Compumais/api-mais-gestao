@@ -115,6 +115,7 @@ export function DialogPagamentoMisto({
 	onCancelar,
 	onConfirmar,
 }: DialogPagamentoMistoProps) {
+	const [emitirNfe55Cnpj, setEmitirNfe55Cnpj] = useState(false);
 	const [lancamentos, setLancamentos] = useState<LancamentoPagamento[]>([]);
 	const [digitos, setDigitos] = useState("0");
 	const [sitef, setSitef] = useState<SitefStatus | null>(null);
@@ -200,6 +201,9 @@ export function DialogPagamentoMisto({
 		void pdvInvoke<BandeiraCartaoLocal[]>("listarBandeirasCartao")
 			.then(setBandeiras)
 			.catch(() => setBandeiras([]));
+		void pdvInvoke<string>("buscarEmitirNfe55Cnpj")
+			.then((valor) => setEmitirNfe55Cnpj(valor === "1"))
+			.catch(() => setEmitirNfe55Cnpj(false));
 	}, [aberto, iniciarComDesconto, nomeClienteHint, permitirDesconto, total]);
 
 	useEffect(() => {
@@ -700,6 +704,14 @@ export function DialogPagamentoMisto({
 											<div className="text-xs text-muted-foreground">
 												{cliente.cnpjcpf}
 											</div>
+										) : null}
+										{(cliente.cnpjcpf ?? "").replace(/\D/g, "").length ===
+										14 ? (
+											<p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
+												{emitirNfe55Cnpj
+													? "Esta venda sairá em NF-e 55. O DANFE será aberto após a autorização."
+													: "Cliente com CNPJ exige NF-e 55. Ative a opção nas configurações do PDV ou remova o cliente para vender como consumidor."}
+											</p>
 										) : null}
 									</div>
 									<Button

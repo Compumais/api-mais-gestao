@@ -5,6 +5,7 @@ import {
 	buscarProdutoPorId,
 	criarProduto,
 } from "@/repositories/produtos-repositories.js";
+import { persistirValorTotalIbsCbsProduto } from "@/service/produto/valor-total-ibs-cbs-produto.js";
 import { buscarProximoCodigoProduto } from "@/repositories/proximo-codigo-repositories.js";
 import { buscarProdutoFornecedorPorCodigo } from "@/repositories/produto-fornecedor-repositories.js";
 import {
@@ -136,7 +137,7 @@ export async function criarProdutoParaNf(
 			? codigoInformado
 			: Number(await buscarProximoCodigoProduto(dados.idempresa));
 
-	return (
+	const criado =
 		(await criarProduto({
 			id: uuidv4(),
 			idempresa: dados.idempresa,
@@ -198,8 +199,10 @@ export async function criarProdutoParaNf(
 				}),
 			);
 			return null;
-		})) ?? null
-	);
+		})) ?? null;
+
+	if (!criado) return null;
+	return persistirValorTotalIbsCbsProduto(criado);
 }
 
 export function montarAtualizacaoProdutoNf(

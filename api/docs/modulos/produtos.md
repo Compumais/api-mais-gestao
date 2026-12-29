@@ -45,6 +45,11 @@ Grupo gourmet não usa `requireModulo(gourmet)` no `rotas.ts` lido. Conta mesa u
 - Produto é da empresa. Inativar não é o mesmo que excluir (`PATCH /produtos/inativar/:id`).
 - Custo (`custoaquisicao`, `customedioinicial`, `precoultimacompra`) é lido na movimentação de estoque da nota quando o item não traz custo.
 - Tributação por CFOP e NCM/CEST do produto alimentam emissão. Não zerar campos fiscais “não usados” sem ler `tributacao-por-cfop`.
+- Reforma tributária do produto grava CST, cClassTrib, alíquotas nominais CBS/IBS UF/IBS Municipal, redução, diferimento e crédito presumido (`0139_produtos_reforma_tributaria`). `aliquotacbs` e `aliquotaiibs` continuam sendo as alíquotas efetivas da emissão. A simulação de preço com IBS/CBS continua em `POST /calculadora-rtc/precificacao`; o cadastro reusa esse cálculo.
+- `valortotalibscbs` (`0140_produtos_valor_total_ibscbs`) guarda o total da mercadoria com IBS/CBS. Recalcula com a mesma simulação RTC ao criar o produto e ao alterar preço ou tributação IBS/CBS. Falha da calculadora não impede gravar o cadastro; o campo fica nulo. Backfill: `backfill:valor-total-ibs-cbs`.
+- CEST global (`idempresa` nulo) vem do Convênio ICMS 142/2018 consolidado no CONFAZ até o Convênio 107/26 (`drizzle/seeds/cest-seed.data.json`). `garantirCestsGlobais()` sincroniza por código, preserva `id` já existente e inativa código que saiu da tabela, sem remapear `produtos.idcest`.
+- Grade, filtro, ordenação e exportação de produtos usam o mesmo CEST da edição: `idcest` → `cest.codigo` (`cestCodigo`, 7 dígitos). O inteiro `produtos.cest` é legado e só entra se não houver cadastro.
+- NCM global (`idempresa` nulo) vem de `drizzle/seeds/ncm-vigente-20261229.json` (15.157 registros, Resolução Gecex 948/2026). `garantirNcmsGlobais()` / `seed:ncm` sincronizam por código normalizado, preservam `id` e não reescrevem `produtos.ncm`. Importação de produto recusa NCM fora da tabela vigente. Produto já cadastrado com NCM inválido aparece no relatório de qualidade (`pendencia=ncm_invalido`); a emissão não é bloqueada por isso.
 - Importação tem preview separado do commit.
 - Fator de conversão entra na entrada de NF (unidade do fornecedor versus estoque).
 - Zod/schemas em `doc-schema/schema.ts` do controller. Services de custo validam acesso ao produto (`validar-acesso-produto.ts`).
@@ -64,6 +69,11 @@ Empresas, hierarquia/grupo, unidades, fatores, estoque/lotes, fiscal (CFOP, NCM,
 ## Testes relacionados
 
 - `src/service/produto/listar-produtos.test.ts`
+- `src/service/produto/exportar-produtos.test.ts`
+- `src/util/resolver-cest-produto.test.ts`
+- `src/util/simular-valor-reforma-tributaria.test.ts`
+- `src/util/campos-impostos-produto.test.ts`
+- `src/service/fiscal/simular-preco-mercadoria-rtc.test.ts`
 - `src/service/produto/exportar-produtos-mgv.test.ts`
 - `src/repositories/produto-historico-repositories.test.ts`
 - `src/repositories/relatorio-produtos-repositories.test.ts`

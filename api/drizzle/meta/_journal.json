@@ -972,8 +972,36 @@
                         "idx": 137,
                         "version": "7",
                         "when": 1797700000000,
-                        "tag":  "0136_ctributaria_fundacao",
+                        "tag": "0136_ctributaria_fundacao",
+                        "breakpoints": true
+                    },
+                    {
+                        "idx": 138,
+                        "version": "7",
+                        "when": 1797786400000,
+                        "tag": "0137_ncm_catalogo_global",
+                        "breakpoints": true
+                    },
+                    {
+                        "idx": 139,
+                        "version": "7",
+                        "when": 1797872800000,
+                        "tag": "0138_nfe55_pdv",
+                        "breakpoints": true
+                    },
+                    {
+                        "idx": 140,
+                        "version": "7",
+                        "when": 1797959200000,
+                        "tag": "0139_produtos_reforma_tributaria",
+                        "breakpoints": true
+                    },
+                    {
+                        "idx": 141,
+                        "version": "7",
+                        "when": 1798045600000,
+                        "tag": "0140_produtos_valor_total_ibscbs",
                         "breakpoints": true
                     }
-                ]
+                    ]
 }

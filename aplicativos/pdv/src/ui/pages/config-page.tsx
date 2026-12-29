@@ -337,6 +337,8 @@ export function ConfigPage() {
 	);
 	const [vendaSemEstoque, setVendaSemEstoque] = useState("0");
 	const [salvandoVendaSemEstoque, setSalvandoVendaSemEstoque] = useState(false);
+	const [emitirNfe55Cnpj, setEmitirNfe55Cnpj] = useState("0");
+	const [salvandoEmitirNfe55Cnpj, setSalvandoEmitirNfe55Cnpj] = useState(false);
 	const [testeEtiqueta, setTesteEtiqueta] = useState("");
 	const [resultadoTesteEtiqueta, setResultadoTesteEtiqueta] = useState("");
 	const rotulo = rotuloModelo(
@@ -373,6 +375,12 @@ export function ConfigPage() {
 				setVendaSemEstoque(venda === "1" ? "1" : "0");
 			} catch {
 				setVendaSemEstoque("0");
+			}
+			try {
+				const nfe55 = await pdvInvoke<string>("buscarEmitirNfe55Cnpj");
+				setEmitirNfe55Cnpj(nfe55 === "1" ? "1" : "0");
+			} catch {
+				setEmitirNfe55Cnpj("0");
 			}
 			try {
 				setImpressoras(await pdvInvoke("listarImpressoras"));
@@ -482,6 +490,31 @@ export function ConfigPage() {
 			);
 		} finally {
 			setSalvandoVendaSemEstoque(false);
+		}
+	}
+
+	async function alterarEmitirNfe55Cnpj(valor: string) {
+		const anterior = emitirNfe55Cnpj;
+		const habilitada = valor === "1";
+		setEmitirNfe55Cnpj(habilitada ? "1" : "0");
+		setSalvandoEmitirNfe55Cnpj(true);
+		setMsg("");
+		try {
+			await pdvInvoke("salvarEmitirNfe55Cnpj", habilitada);
+			setMsg(
+				habilitada
+					? "NF-e 55 para CNPJ habilitada"
+					: "NF-e 55 para CNPJ desabilitada",
+			);
+		} catch (err) {
+			setEmitirNfe55Cnpj(anterior);
+			setMsg(
+				err instanceof Error
+					? err.message
+					: "Erro ao salvar emissão de NF-e 55",
+			);
+		} finally {
+			setSalvandoEmitirNfe55Cnpj(false);
 		}
 	}
 
@@ -1246,6 +1279,30 @@ export function ConfigPage() {
 											Com a opção ligada, o PDV web, o gourmet e o garçom não
 											bloqueiam produto sem saldo. A baixa continua e o estoque
 											pode ficar negativo.
+										</p>
+									</div>
+									<div className="space-y-2">
+										<Label htmlFor="emitir_nfe55_cnpj">
+											NF-e 55 para cliente com CNPJ
+										</Label>
+										<Select
+											id="emitir_nfe55_cnpj"
+											value={emitirNfe55Cnpj}
+											disabled={salvandoEmitirNfe55Cnpj}
+											onChange={(e) =>
+												void alterarEmitirNfe55Cnpj(e.target.value)
+											}
+										>
+											<option value="0">Desligada</option>
+											<option value="1">
+												Ligada — emite NF-e 55 direto no caixa
+											</option>
+										</Select>
+										<p className="text-xs text-muted-foreground">
+											Padrão desligada. Com a opção desligada, venda fiscal com
+											CNPJ é bloqueada. Com a opção ligada, o caixa emite NF-e
+											55 e abre o DANFE. Sem conexão, a venda fiscal com CNPJ
+											não entra em contingência de cupom.
 										</p>
 									</div>
 								</CardContent>

@@ -24,5 +24,6 @@ export function paraResposta(
 		etiqueta_balanca_indicador_uso:
 			configuracao?.etiquetabalancaindicadoruso === 1 ? "1" : "0",
 		venda_sem_estoque: configuracao?.vendasemestoque === 1 ? "1" : "0",
+		emitir_nfe55_cnpj: configuracao?.emitirnfe55cnpj === 1 ? "1" : "0",
 	};
 }

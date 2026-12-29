@@ -58,6 +58,7 @@ export async function salvarConfiguracaoPdvService({
 		etiquetabalancaindicadoruso:
 			mesclado.etiqueta_balanca_indicador_uso === "1" ? 1 : 0,
 		vendasemestoque: mesclado.venda_sem_estoque === "1" ? 1 : 0,
+		emitirnfe55cnpj: mesclado.emitir_nfe55_cnpj === "1" ? 1 : 0,
 		atualizadoem: new Date().toISOString(),
 	});
 

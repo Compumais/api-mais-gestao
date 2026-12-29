@@ -14,6 +14,16 @@ vi.mock("@/repositories/produto-historico-repositories");
 vi.mock("@/repositories/produtos-repositories");
 vi.mock("@/repositories/unidade-medida-repositories");
 vi.mock("@/service/auditoria/criar-auditoria");
+vi.mock("@/service/produto/valor-total-ibs-cbs-produto.js", async () => {
+	const actual = await vi.importActual<
+		typeof import("@/service/produto/valor-total-ibs-cbs-produto.js")
+	>("@/service/produto/valor-total-ibs-cbs-produto.js");
+	return {
+		...actual,
+		persistirValorTotalIbsCbsProdutos: vi.fn(async () => undefined),
+		persistirValorTotalIbsCbsPorIds: vi.fn(async () => undefined),
+	};
+});
 
 const EMPRESA_ID = "empresa-1";
 const USUARIO_ID = "usuario-1";

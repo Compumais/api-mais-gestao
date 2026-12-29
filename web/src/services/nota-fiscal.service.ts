@@ -346,10 +346,20 @@ export interface CriarRascunhoImportacaoResponse {
 	fornecedor: FornecedorSugeridoImportacao;
 }
 
+export interface NotaEntradaConfirmadaResumo {
+	id: string;
+	status: number | null;
+	url: string;
+	numero: string | null;
+	serie: string | null;
+	mensagem: string;
+}
+
 export interface BuscarRascunhoImportacaoResponse {
 	nota: NotaFiscal;
 	itens: NotaFiscalItemImportacao[];
 	fornecedor: FornecedorSugeridoImportacao;
+	notaExistenteConfirmada?: NotaEntradaConfirmadaResumo | null;
 }
 
 export interface ItemIgnoradoCadastroEmMassa {

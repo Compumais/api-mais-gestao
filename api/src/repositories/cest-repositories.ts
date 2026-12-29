@@ -81,6 +81,10 @@ export async function contarCestsGlobais(): Promise<number> {
 	return resultado?.value ?? 0;
 }
 
+export async function listarCestsGlobais() {
+	return db.select().from(cest).where(isNull(cest.idempresa));
+}
+
 export async function atualizarCest(id: string, dadosCest: Partial<NovoCEST>) {
 	const [registro] = await db
 		.update(cest)

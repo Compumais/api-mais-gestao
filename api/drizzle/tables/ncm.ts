@@ -6,8 +6,10 @@ import {
 	pgTable,
 	smallint,
 	text,
+	uniqueIndex,
 	varchar,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { empresa } from "./empresas.js";
 
 // Cadastro de Nomenclatura Comum do Mercosul (NCM)
@@ -15,7 +17,7 @@ export const ncm = pgTable(
 	"ncm",
 	{
 		id: text().primaryKey().notNull(), // Id
-		idempresa: text().notNull(), // ID da empresa
+		idempresa: text(), // null = NCM global do sistema (tabela oficial)
 		codigo: varchar({ length: 10 }), // Código
 		codigoexcecao: varchar({ length: 3 }), // Codigo de exceção de NCM - de acordo com a tabela de incidencia do imposto de produtos industrializados (TIPI)
 		currenttimemillis: bigint({ mode: "number" }), // Time millis da alteracao do registro
@@ -29,6 +31,9 @@ export const ncm = pgTable(
 		percentualreducaomva: numeric({ precision: 5, scale: 2 }), // Percentual de redução do MVA
 		percimpostoaproximportacao: numeric({ precision: 5, scale: 2 }), // Percentual aproximado de impostos para produto importado
 		tipo: smallint(), // Tipo de registro
+		datainicio: varchar({ length: 10 }),
+		datafim: varchar({ length: 10 }),
+		ato: text(),
 	},
 	(table) => [
 		index("ncm_idempresa_idx").using(
@@ -39,6 +44,9 @@ export const ncm = pgTable(
 			"btree",
 			table.codigo.asc().nullsLast().op("text_ops"),
 		),
+		uniqueIndex("ncm_codigo_global_uidx")
+			.on(table.codigo)
+			.where(sql`${table.idempresa} IS NULL`),
 		foreignKey({
 			columns: [table.idempresa],
 			foreignColumns: [empresa.id],

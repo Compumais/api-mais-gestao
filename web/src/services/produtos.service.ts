@@ -21,6 +21,7 @@ export interface Produto {
 	controlavalidade?: number | null;
 	diasValidade?: number | null;
 	preco: string | null;
+	valortotalibscbs?: string | null;
 	custoaquisicao?: string | null;
 	tipo: string | null;
 	iat: string | null;
@@ -45,6 +46,7 @@ export interface Produto {
 	idcfopsaidanfce?: string | null;
 	idcfopsaidaexterna?: string | null;
 	idcest?: string | null;
+	cest?: number | string | null;
 	cestCodigo?: string | null;
 	unidademedida?: string | null;
 	idtaxauf?: string | null;
@@ -96,6 +98,15 @@ export interface Produto {
 	aliquotapisconfinssaidapreco?: string | null;
 	aliquotaiibs?: string | null;
 	aliquotacbs?: string | null;
+	aliquotacbsnominal?: string | null;
+	aliquotibsuf?: string | null;
+	aliquotibsmun?: string | null;
+	percentualreducaoibs?: string | null;
+	percentualreducaocbs?: string | null;
+	percentualdiferimentoibs?: string | null;
+	percentualdiferimentocbs?: string | null;
+	percentualcreditopresumidoibs?: string | null;
+	percentualcreditopresumidocbs?: string | null;
 	quantidade?: string | null;
 	quantidadefiscal?: string | null;
 	quantidadeprovisionada?: string | null;
@@ -180,6 +191,15 @@ type CamposAliquotaProduto = {
 	aliquotapisconfinssaidapreco?: string | null;
 	aliquotaiibs?: string | null;
 	aliquotacbs?: string | null;
+	aliquotacbsnominal?: string | null;
+	aliquotibsuf?: string | null;
+	aliquotibsmun?: string | null;
+	percentualreducaoibs?: string | null;
+	percentualreducaocbs?: string | null;
+	percentualdiferimentoibs?: string | null;
+	percentualdiferimentocbs?: string | null;
+	percentualcreditopresumidoibs?: string | null;
+	percentualcreditopresumidocbs?: string | null;
 };
 
 export interface CriarProdutoData

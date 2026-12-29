@@ -492,15 +492,37 @@ async function emitirNfceOnlineDaVenda(
 	xml?: string;
 	serie?: string;
 	numero?: number;
+	modelo?: "55" | "65";
 }> {
-	const online = await pingApi();
-	if (!online) {
-		return { ok: false, indisponivel: true, erro: "API offline" };
-	}
-
 	const venda = await obterVenda(vendaId);
 	if (!venda) {
 		return { ok: false, erro: "Venda não encontrada" };
+	}
+
+	const online = await pingApi();
+	if (!online) {
+		const { documentoEhCnpj, mensagemBloqueioCnpjOffline } = await import(
+			"../fiscal/nfe55-pdv"
+		);
+		if (emitirNfce && documentoEhCnpj(venda.cnpjcpf)) {
+			let flagLigada = false;
+			try {
+				const sessao = await obterSessao();
+				if (sessao.idempresa) {
+					const { buscarConfiguracaoPdvRemota } = await import("../api/client");
+					const remota = await buscarConfiguracaoPdvRemota(sessao.idempresa);
+					flagLigada = remota.emitir_nfe55_cnpj === "1";
+				}
+			} catch {
+				flagLigada = true;
+			}
+			return {
+				ok: false,
+				indisponivel: false,
+				erro: mensagemBloqueioCnpjOffline(flagLigada),
+			};
+		}
+		return { ok: false, indisponivel: true, erro: "API offline" };
 	}
 
 	try {
@@ -594,6 +616,26 @@ async function emitirNfceOnlineDaVenda(
 			await atualizarVendaSync(vendaId, { nfce_status: "nao_fiscal" });
 			return { ok: true, naoFiscal: true };
 		}
+		if (nfce.modelo === "55") {
+			if (nfce.emitida && nfce.idnotafiscal) {
+				try {
+					const { abrirDanfeNfeRemoto } = await import("../api/client");
+					await abrirDanfeNfeRemoto(nfce.idnotafiscal);
+				} catch {
+					// DANFE pode ser reaberto depois; a autorização não depende da impressão
+				}
+			}
+			return {
+				ok: nfce.emitida,
+				chave: nfce.chave,
+				protocolo: nfce.protocolo,
+				idnotafiscal: nfce.idnotafiscal,
+				cStat: nfce.cStat,
+				erro: nfce.erro,
+				indisponivel: false,
+				modelo: "55",
+			};
+		}
 		const { aplicarEmissaoNfceNaVendaLocal } = await import(
 			"../fiscal/persistir-nfce-online"
 		);
@@ -611,8 +653,22 @@ async function emitirNfceOnlineDaVenda(
 			xml: nfce.xml,
 			serie: nfce.serie,
 			numero: nfce.numero,
+			modelo: nfce.modelo ?? "65",
 		};
 	} catch (err) {
+		const { documentoEhCnpj, mensagemBloqueioCnpjOffline } = await import(
+			"../fiscal/nfe55-pdv"
+		);
+		if (documentoEhCnpj(venda.cnpjcpf)) {
+			return {
+				ok: false,
+				indisponivel: false,
+				erro:
+					err instanceof Error
+						? err.message
+						: mensagemBloqueioCnpjOffline(true),
+			};
+		}
 		const indisponivel =
 			err instanceof ApiError &&
 			(err.status === 0 || err.status === 408 || (err.status ?? 0) >= 500);
@@ -1171,6 +1227,24 @@ export const localApi = {
 		const { buscarConfiguracaoPdvRemota } = await import("../api/client");
 		const remota = await buscarConfiguracaoPdvRemota(sessao.idempresa);
 		return remota.venda_sem_estoque === "1" ? "1" : "0";
+	},
+
+	async buscarEmitirNfe55Cnpj() {
+		const sessao = await obterSessao();
+		if (!sessao.idempresa) return "0";
+		const { buscarConfiguracaoPdvRemota } = await import("../api/client");
+		const remota = await buscarConfiguracaoPdvRemota(sessao.idempresa);
+		return remota.emitir_nfe55_cnpj === "1" ? "1" : "0";
+	},
+
+	async salvarEmitirNfe55Cnpj(habilitada: boolean) {
+		const sessao = await obterSessao();
+		if (!sessao.idempresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		const { salvarEmitirNfe55CnpjRemota } = await import("../api/client");
+		await salvarEmitirNfe55CnpjRemota(sessao.idempresa, habilitada === true);
+		return habilitada === true ? "1" : "0";
 	},
 
 	async salvarVendaSemEstoque(habilitada: boolean) {

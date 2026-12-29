@@ -585,8 +585,8 @@ function validarLinha(
 
 	if (!ncm) {
 		erros.push("NCM é obrigatório");
-	} else if (ncm.length > 10) {
-		erros.push("NCM deve ter no máximo 10 caracteres");
+	} else if (ncm.length !== 8) {
+		erros.push("NCM deve ter 8 dígitos");
 	}
 
 	const codigoTexto = celula(valores, indicePorColuna, "codigo");

@@ -37,8 +37,8 @@ import {
 	type OrdenarProdutosCampoListagem,
 	referenciaColunaProduto,
 } from "@/util/produtos-meta-colunas.js";
+import { resolverCodigoCestProduto } from "@/util/resolver-cest-produto.js";
 import { inteiroValidoParaPostgres } from "@/util/texto-util.js";
-import { normalizarCodigoCest } from "@/util/validar-cest-item-emissao-nfe.js";
 import { db } from "./connection";
 import { ordenacaoCodigoNumericoAsc } from "./ordenacao-codigo.js";
 
@@ -66,6 +66,16 @@ const COLUNAS_ORDENACAO = {
 const expressaoDivergencia = sql`(
 	COALESCE(${saldoestoque.quantidade}::numeric, 0)
 	- COALESCE(${saldoestoque.quantidadefiscal}::numeric, 0)
+)`;
+
+/** CEST da listagem: código do cadastro (`idcest`) e, se faltar, o inteiro legado com 7 dígitos. */
+const expressaoCestResolvido = sql`COALESCE(
+	(SELECT c.codigo FROM cest c WHERE c.id = ${produtos.idcest} LIMIT 1),
+	CASE
+		WHEN ${produtos.cest} IS NOT NULL AND ${produtos.cest} <> 0
+		THEN LPAD(${produtos.cest}::text, 7, '0')
+		ELSE NULL
+	END
 )`;
 
 function joinSaldoPorProduto() {
@@ -125,6 +135,12 @@ function montarOrdenacaoProdutos(
 			: asc(localestoque.descricao);
 	}
 
+	if (ordenarPor === "cest") {
+		return ordem === "desc"
+			? sql`${expressaoCestResolvido} DESC NULLS LAST`
+			: sql`${expressaoCestResolvido} ASC NULLS LAST`;
+	}
+
 	if (ordenarPor === "codigo") {
 		return ordem === "desc"
 			? desc(produtos.codigo)
@@ -154,6 +170,7 @@ export type ProdutoListagem = Produto & {
 	divergencia: string;
 	possuiSaldo: boolean;
 	nomepai: string | null;
+	cestCodigo: string | null;
 };
 
 function adicionarFiltroTexto(
@@ -245,6 +262,11 @@ function aplicarFiltroColunaProduto(
 			sql`(SELECT COALESCE(le.descricao, le.codigo, '') FROM localestoque le WHERE le.id = ${produtos.idlocalestoque} LIMIT 1)`,
 			valor,
 		);
+		return;
+	}
+
+	if (campo === "cest") {
+		adicionarFiltroTexto(where, expressaoCestResolvido, valor);
 		return;
 	}
 
@@ -510,11 +532,13 @@ export async function listarProdutosPorEmpresa({
 				imagemPai: produtoPai.imagem,
 				caminhoimagemPai: produtoPai.caminhoimagem,
 				possuiImagemPropria,
+				cestCadastro: cest.codigo,
 			})
 			.from(produtos)
 			.leftJoin(saldoestoque, joinSaldo)
 			.leftJoin(localestoque, eq(produtos.idlocalestoque, localestoque.id))
 			.leftJoin(produtoPai, eq(produtos.idprodutopai, produtoPai.id))
+			.leftJoin(cest, eq(produtos.idcest, cest.id))
 			.where(and(...where))
 			.orderBy(ordenacao)
 			.limit(limit)
@@ -533,6 +557,7 @@ export async function listarProdutosPorEmpresa({
 			imagemPai,
 			caminhoimagemPai,
 			possuiImagemPropria: possuiMidiaPropria,
+			cestCadastro,
 			...produto
 		} = row;
 		const quantidade = quantidadeSaldo ?? "0";
@@ -558,6 +583,7 @@ export async function listarProdutosPorEmpresa({
 			saldoprevisto: calcularSaldoPrevisto(quantidade, quantidadeprovisionada),
 			divergencia: calcularDivergencia(quantidade, quantidadefiscal),
 			possuiSaldo: idsaldo != null,
+			cestCodigo: resolverCodigoCestProduto(cestCadastro, produto.cest),
 		};
 	});
 
@@ -1029,6 +1055,10 @@ export async function buscarProdutosPorIds(ids: string[]) {
 	return db.select().from(produtos).where(inArray(produtos.id, ids));
 }
 
+export async function listarProdutosParaBackfillValorTotalIbsCbs() {
+	return db.select().from(produtos);
+}
+
 export async function atualizarProdutosEmMassa(
 	ids: string[],
 	dadosProduto: Partial<NovoProduto>,
@@ -1210,10 +1240,10 @@ export async function listarProdutosCatalogoPdv({
 	const produtosCatalogo: ProdutoCatalogoPdv[] = rows.map((row) => {
 		const ncmResolvido =
 			digitosOuNulo(row.ncmProduto) ?? digitosOuNulo(row.ncmCadastro);
-		const cestResolvido =
-			normalizarCodigoCest(row.cestCadastro) ??
-			normalizarCodigoCest(row.cestLegado) ??
-			null;
+		const cestResolvido = resolverCodigoCestProduto(
+			row.cestCadastro,
+			row.cestLegado,
+		);
 		const cst = digitosOuNulo(row.situacaotributaria);
 		const csosn =
 			digitosOuNulo(row.tributacaosn) ??

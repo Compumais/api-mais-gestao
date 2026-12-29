@@ -56,7 +56,7 @@ Textos de rejeição já mapeados: `src/constants/nfe-rejeicoes.ts`.
 Chaves que outras telas leem:
 
 - `["nfe-emitidas"]`, `["rascunhos-emissao-nfe", empresa.id]`
-- `["notas-fiscais-compra"]`, `["rascunho-importacao-nf", id]` (importação também invalida hierarquia, fator e o rascunho)
+- `["notas-fiscais-compra"]`, `["rascunhos-importacao-nf", empresa.id]`, `["rascunho-importacao-nf", id]` (importação também invalida hierarquia, fator e o rascunho; descartar rascunho atualiza a lista de pendentes na hora)
 - `["nfce", empresa.id]` — gourmet/PDV invalidam ao fechar venda
 - `["nfce-config-pdv", empresa.id]`, `["nfce-series"]`, `["terminais-pdv"]`
 - `["cfops"]` e variantes `["cfops", empresa.id, tipomovimento, "produto"]`, `["cfops-os-item"]`, `["cfops-config-os"]`. Natureza invalida `["cfops"]`.
@@ -86,6 +86,8 @@ Rascunho de importação é fluxo de várias etapas (`importar` → `rascunho/[i
 
 - Invalidar `["nfce"]` sem `idempresa` de um lado e com empresa do outro: a lista não atualiza depois do salão fechar conta.
 - Trocar a chave `rascunho-importacao-nf` e o modal de pendência/preço/fator deixa de refetch.
+- Descartar rascunho sem atualizar `["rascunhos-importacao-nf"]`: a lista de rascunhos pendentes só some depois de recarregar a página.
+- Abrir rascunho de nota já confirmada sem mostrar `notaExistenteConfirmada`: o usuário não vê o aviso nem o link, e a finalização duplicada precisa continuar bloqueada na API.
 - Apagar `/cfop` porque o menu aponta para `/tributos/naturezas`. A rota de CFOP ainda existe.
 - Calcular ICMS/ST no componente. O front mostra o que a API devolve.
 - Guardar certificado ou senha no `localStorage` a partir da tela de certificados.

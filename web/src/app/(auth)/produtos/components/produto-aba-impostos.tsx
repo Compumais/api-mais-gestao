@@ -56,17 +56,23 @@ import {
 	ctributariaDesbloqueioFormSchema,
 } from "@/schemas/ctributaria.schema";
 import type { ProdutoFormData } from "@/schemas/produtos.schema";
+import { ConsultaPrecoRtc } from "@/components/composicao-preco/consulta-preco-rtc";
 import { cestService } from "@/services/cest.service";
 import type { ConsultaProdutoCtributariaResposta } from "@/services/ctributaria.service";
 import { ibsCbsService } from "@/services/ibscbs.service";
 import { produtosService } from "@/services/produtos.service";
 import { taxaUfService } from "@/services/taxauf.service";
+import { parseNumeroComposicao } from "@/util/calcular-composicao-preco";
 import {
 	OPCOES_CSOSN,
 	OPCOES_CST_ICMS,
 	OPCOES_CST_PIS_COFINS,
 	type OpcaoCst,
 } from "@/util/cst-produto-util";
+import {
+	camposReformaVazios,
+	preencherReformaDaClassificacao,
+} from "../reforma-tributaria-form";
 import { CampoCfopProduto } from "./campo-cfop-produto";
 
 type ProdutoAbaImpostosProps = {
@@ -75,7 +81,7 @@ type ProdutoAbaImpostosProps = {
 	setValue: UseFormSetValue<ProdutoFormData>;
 	watch: UseFormWatch<ProdutoFormData>;
 	errors: FieldErrors<ProdutoFormData>;
-	produtoId?: string;
+	produtoId?: string | null;
 	tributacaobloqueada?: boolean;
 };
 
@@ -137,7 +143,15 @@ type CampoPercentualProps = {
 		| "aliquotapisconfinsentradapreco"
 		| "aliquotaiss"
 		| "aliquotaiibs"
-		| "aliquotacbs";
+		| "aliquotacbs"
+		| "aliquotibsuf"
+		| "aliquotibsmun"
+		| "percentualreducaoibs"
+		| "percentualreducaocbs"
+		| "percentualdiferimentoibs"
+		| "percentualdiferimentocbs"
+		| "percentualcreditopresumidoibs"
+		| "percentualcreditopresumidocbs";
 	label: string;
 	register: UseFormRegister<ProdutoFormData>;
 	erro?: { message?: string };
@@ -233,6 +247,15 @@ export function ProdutoAbaImpostos({
 					: "Erro ao consultar produto na CTributária";
 			toast.error("Erro na consulta CTributária", { description: msg });
 			setConsultaAberta(false);
+		}
+	};
+
+	const aplicarCamposReforma = (
+		valores: Record<string, string | null>,
+	) => {
+		const opcoes = { shouldDirty: true, shouldValidate: true };
+		for (const [chave, valor] of Object.entries(valores)) {
+			setValue(chave as keyof ProdutoFormData, valor, opcoes);
 		}
 	};
 
@@ -418,6 +441,10 @@ export function ProdutoAbaImpostos({
 									aria-invalid={!!errors.ncm}
 									{...register("ncm")}
 								/>
+								<p className="text-xs text-muted-foreground">
+									Informe o código de 8 dígitos da tabela NCM vigente. A
+									gravação confere o catálogo oficial.
+								</p>
 								<FieldError errors={errors.ncm ? [errors.ncm] : []} />
 							</Field>
 
@@ -1117,10 +1144,7 @@ export function ProdutoAbaImpostos({
 													shouldDirty: true,
 													shouldValidate: true,
 												});
-												setValue("aliquotacbs", null, {
-													shouldDirty: true,
-													shouldValidate: true,
-												});
+												aplicarCamposReforma(camposReformaVazios());
 											}}
 											allowEmpty
 											emptyLabel="Nenhum"
@@ -1161,20 +1185,12 @@ export function ProdutoAbaImpostos({
 														shouldDirty: true,
 														shouldValidate: true,
 													});
-													setValue("aliquotacbs", null, {
-														shouldDirty: true,
-														shouldValidate: true,
-													});
+													aplicarCamposReforma(camposReformaVazios());
 													return;
 												}
-												setValue("aliquotaiibs", classificacao.aliquotaiibs, {
-													shouldDirty: true,
-													shouldValidate: true,
-												});
-												setValue("aliquotacbs", classificacao.aliquotacbs, {
-													shouldDirty: true,
-													shouldValidate: true,
-												});
+												aplicarCamposReforma(
+													preencherReformaDaClassificacao(classificacao),
+												);
 											}}
 											allowEmpty
 											emptyLabel="Nenhuma"
@@ -1200,18 +1216,73 @@ export function ProdutoAbaImpostos({
 								)}
 							/>
 							<CampoPercentual
-								id="aliquotaiibs"
-								label="Alíquota IBS (%)"
-								register={register}
-								erro={errors.aliquotaiibs}
-							/>
-							<CampoPercentual
 								id="aliquotacbs"
 								label="Alíquota CBS (%)"
 								register={register}
 								erro={errors.aliquotacbs}
 							/>
+							<CampoPercentual
+								id="percentualreducaocbs"
+								label="% redução alíquota CBS"
+								register={register}
+								erro={errors.percentualreducaocbs}
+							/>
+							<CampoPercentual
+								id="aliquotibsuf"
+								label="Alíquota IBS UF (%)"
+								register={register}
+								erro={errors.aliquotibsuf}
+							/>
+							<CampoPercentual
+								id="aliquotibsmun"
+								label="Alíquota IBS Municipal (%)"
+								register={register}
+								erro={errors.aliquotibsmun}
+							/>
+							<CampoPercentual
+								id="percentualreducaoibs"
+								label="% redução alíquota IBS"
+								register={register}
+								erro={errors.percentualreducaoibs}
+							/>
+							<CampoPercentual
+								id="percentualdiferimentocbs"
+								label="% diferimento CBS"
+								register={register}
+								erro={errors.percentualdiferimentocbs}
+							/>
+							<CampoPercentual
+								id="percentualdiferimentoibs"
+								label="% diferimento IBS"
+								register={register}
+								erro={errors.percentualdiferimentoibs}
+							/>
+							<CampoPercentual
+								id="percentualcreditopresumidocbs"
+								label="% crédito presumido CBS"
+								register={register}
+								erro={errors.percentualcreditopresumidocbs}
+							/>
+							<CampoPercentual
+								id="percentualcreditopresumidoibs"
+								label="% crédito presumido IBS"
+								register={register}
+								erro={errors.percentualcreditopresumidoibs}
+							/>
 						</div>
+						<ConsultaPrecoRtc
+							idproduto={produtoId}
+							precoSugerido={parseNumeroComposicao(watch("preco"))}
+							resetKey={produtoId ?? "novo-produto"}
+							campoId="preco-mercadoria-rtc-cadastro"
+							mensagemSemProduto="Salve o produto para consultar o IBS/CBS com a mesma simulação da composição de preço."
+							onAceitar={async (precoMercadoria) => {
+								setValue("preco", precoMercadoria, {
+									shouldDirty: true,
+									shouldValidate: true,
+								});
+							}}
+						/>
 					</section>
 				</TabsContent>
 			</Tabs>

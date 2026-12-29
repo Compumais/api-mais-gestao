@@ -6,6 +6,7 @@ import {
 	validarCstEClassificacaoIbsCbs,
 } from "@/util/catalogo-ibs-cbs.js";
 import { normalizarCstPisCofins } from "@/util/montar-grupo-pis-cofins-item-nfe.js";
+import { aliquotasEfetivasParaEmissao } from "@/util/simular-valor-reforma-tributaria.js";
 
 /**
  * Campos omitidos no JSON devem permanecer `undefined` (não gravar).
@@ -117,9 +118,17 @@ export const camposAliquotaProdutoSchema = {
 	aliquotaibsmun: campoPercentualOpcional(4),
 	percentualreducaoibsmun: campoPercentualOpcional(4),
 	aliquotaefetivaibsmun: campoPercentualOpcional(4),
-	percentualreducaocbs: campoPercentualOpcional(4),
 	aliquotaefetivacbs: campoPercentualOpcional(4),
 	aliquotais: campoPercentualOpcional(4),
+	aliquotacbsnominal: campoPercentualOpcional(4),
+	aliquotibsuf: campoPercentualOpcional(4),
+	aliquotibsmun: campoPercentualOpcional(4),
+	percentualreducaoibs: campoPercentualOpcional(4, 100),
+	percentualreducaocbs: campoPercentualOpcional(4, 100),
+	percentualdiferimentoibs: campoPercentualOpcional(4, 100),
+	percentualdiferimentocbs: campoPercentualOpcional(4, 100),
+	percentualcreditopresumidoibs: campoPercentualOpcional(4, 100),
+	percentualcreditopresumidocbs: campoPercentualOpcional(4, 100),
 };
 
 const idOpcional = z
@@ -369,11 +378,19 @@ export type CamposImpostosProduto = {
 	aliquotaibsmun?: string | null | undefined;
 	percentualreducaoibsmun?: string | null | undefined;
 	aliquotaefetivaibsmun?: string | null | undefined;
-	percentualreducaocbs?: string | null | undefined;
 	aliquotaefetivacbs?: string | null | undefined;
 	cstis?: string | null | undefined;
 	classtributariais?: string | null | undefined;
 	aliquotais?: string | null | undefined;
+	aliquotacbsnominal?: string | null | undefined;
+	aliquotibsuf?: string | null | undefined;
+	aliquotibsmun?: string | null | undefined;
+	percentualreducaoibs?: string | null | undefined;
+	percentualreducaocbs?: string | null | undefined;
+	percentualdiferimentoibs?: string | null | undefined;
+	percentualdiferimentocbs?: string | null | undefined;
+	percentualcreditopresumidoibs?: string | null | undefined;
+	percentualcreditopresumidocbs?: string | null | undefined;
 };
 
 export function montarCamposImpostosProduto(
@@ -400,5 +417,77 @@ export function montarCamposImpostosProduto(
 		resultado.cfopvendaecf = dados.cfopvendaecf ?? null;
 	}
 
-	return resultado;
+	return aplicarAliquotasEfetivasReforma(resultado);
+}
+
+const CHAVES_REFORMA_NOMINAL = [
+	"aliquotacbsnominal",
+	"aliquotibsuf",
+	"aliquotibsmun",
+	"percentualreducaoibs",
+	"percentualreducaocbs",
+] as const;
+
+function numeroCampoReforma(valor: string | null | undefined): number {
+	return parseNumeroDecimal(valor) ?? 0;
+}
+
+function campoReformaInformado(
+	campos: CamposImpostosProduto,
+): boolean {
+	return CHAVES_REFORMA_NOMINAL.some(
+		(chave) => campos[chave] !== undefined,
+	);
+}
+
+/**
+ * A emissão continua lendo `aliquotaiibs`/`aliquotacbs` como alíquotas efetivas.
+ * Quando o cadastro informa as nominais da reforma, grava o efetivo nesses campos.
+ */
+export function aplicarAliquotasEfetivasReforma(
+	campos: CamposImpostosProduto,
+): CamposImpostosProduto {
+	if (!campoReformaInformado(campos)) {
+		return campos;
+	}
+
+	const nominalCbsInformado =
+		campos.aliquotacbsnominal !== undefined
+			? campos.aliquotacbsnominal
+			: campos.aliquotacbs;
+	const ibsUfInformado = campos.aliquotibsuf;
+	const ibsMunInformado = campos.aliquotibsmun;
+	const todosVazios =
+		(nominalCbsInformado == null || nominalCbsInformado === "") &&
+		(ibsUfInformado == null || ibsUfInformado === "") &&
+		(ibsMunInformado == null || ibsMunInformado === "");
+
+	if (todosVazios) {
+		return {
+			...campos,
+			aliquotacbsnominal: campos.aliquotacbsnominal ?? null,
+			aliquotacbs:
+				campos.aliquotacbs !== undefined ? campos.aliquotacbs : null,
+			aliquotaiibs:
+				campos.aliquotaiibs !== undefined ? campos.aliquotaiibs : null,
+		};
+	}
+
+	const efetivas = aliquotasEfetivasParaEmissao({
+		aliquotaCbs: numeroCampoReforma(nominalCbsInformado),
+		aliquotaIbsUf: numeroCampoReforma(ibsUfInformado),
+		aliquotaIbsMun: numeroCampoReforma(ibsMunInformado),
+		percentualReducaoCbs: numeroCampoReforma(campos.percentualreducaocbs),
+		percentualReducaoIbs: numeroCampoReforma(campos.percentualreducaoibs),
+	});
+
+	return {
+		...campos,
+		aliquotacbsnominal:
+			nominalCbsInformado == null || nominalCbsInformado === ""
+				? null
+				: numeroCampoReforma(nominalCbsInformado).toFixed(4),
+		aliquotacbs: efetivas.aliquotacbs,
+		aliquotaiibs: efetivas.aliquotaiibs,
+	};
 }

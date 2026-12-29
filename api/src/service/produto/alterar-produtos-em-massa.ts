@@ -12,6 +12,10 @@ import { buscarProdutosPorIds } from "@/repositories/produtos-repositories.js";
 import { buscarUnidadeMedidaPorId } from "@/repositories/unidade-medida-repositories.js";
 import { criarAuditoriaService } from "@/service/auditoria/criar-auditoria.js";
 import { propagarTributacaoAposAlteracaoEmMassa } from "@/service/produto/aplicar-heranca-variacao.js";
+import {
+	payloadAlteraPrecoOuTributacaoIbsCbs,
+	persistirValorTotalIbsCbsProdutos,
+} from "@/service/produto/valor-total-ibs-cbs-produto.js";
 import { unidadeMedidaPertenceEmpresa } from "@/service/unidade-medida/validar-unidade-medida-empresa.js";
 import {
 	type CamposAlteracaoEmMassaProduto,
@@ -135,6 +139,10 @@ export async function alterarProdutosEmMassaService({
 		atualizados,
 		dados: dadosPersistencia,
 	});
+
+	if (payloadAlteraPrecoOuTributacaoIbsCbs(dadosPersistencia)) {
+		await persistirValorTotalIbsCbsProdutos(atualizados);
+	}
 
 	await criarAuditoriaService({
 		id: uuidv4(),

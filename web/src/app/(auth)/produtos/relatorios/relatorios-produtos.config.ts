@@ -25,6 +25,7 @@ export interface ConfiguracaoRelatorioProduto {
 const PENDENCIAS_CADASTRO = [
 	{ value: "ean", label: "Sem EAN" },
 	{ value: "ncm", label: "Sem NCM" },
+	{ value: "ncm_invalido", label: "NCM inválido" },
 	{ value: "cest", label: "Sem CEST" },
 	{ value: "preco", label: "Sem preço" },
 	{ value: "fornecedor", label: "Sem fornecedor" },
@@ -100,6 +101,7 @@ export const RELATORIOS_PRODUTOS: ConfiguracaoRelatorioProduto[] = [
 		filtros: ["q", "situacao", "grupo", "pendencia"],
 		opcoesPendencia: [
 			{ value: "ncm", label: "Sem NCM" },
+			{ value: "ncm_invalido", label: "NCM inválido" },
 			{ value: "cest", label: "Sem CEST" },
 			{ value: "tributacao", label: "Sem tributação" },
 		],

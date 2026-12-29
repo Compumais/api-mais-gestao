@@ -13,6 +13,7 @@ import {
 } from "@/service/banco-imagem/gerenciar-banco-imagem.js";
 import { validarProdutoNaCalculadoraRtc } from "@/service/fiscal/validar-produto-calculadora-rtc.js";
 import { aplicarHerancaVariacao } from "@/service/produto/aplicar-heranca-variacao.js";
+import { persistirValorTotalIbsCbsProduto } from "@/service/produto/valor-total-ibs-cbs-produto.js";
 import { comCodigoUnidadeGravado } from "@/service/produto/preencher-sigla-unidade.js";
 import { validarUnidadeMedidaParaEmpresa } from "@/service/unidade-medida/validar-unidade-medida-empresa.js";
 import {
@@ -22,6 +23,7 @@ import {
 	httpProibido,
 } from "@/util/http-util.js";
 import { normalizarCamposNumericosProduto } from "@/util/normalizar-campos-numericos-produto.js";
+import { validarNcmCatalogoVigente } from "@/util/validar-ncm-catalogo.js";
 
 type CriarProdutoParametros = {
 	dadosProduto: NovoProduto;
@@ -59,6 +61,14 @@ export async function criarProdutoService({
 			"Unidade de medida inválida ou não pertence à empresa selecionada",
 			{ code: "INVALID_UNIDADE_MEDIDA" },
 		);
+	}
+
+	const pendenciaNcm = await validarNcmCatalogoVigente(
+		dadosProduto.idempresa,
+		dadosProduto.ncm,
+	);
+	if (pendenciaNcm) {
+		return httpBadRequest(pendenciaNcm);
 	}
 
 	const pendenciaRtc = await validarProdutoNaCalculadoraRtc({
@@ -170,7 +180,8 @@ export async function criarProdutoService({
 			registroInserido,
 			idBancoExplicito,
 		);
-		return httpCriacao<Produto>(registro);
+		const registroComTotal = await persistirValorTotalIbsCbsProduto(registro);
+		return httpCriacao<Produto>(registroComTotal);
 	} catch (erro) {
 		if (erro instanceof ErroBancoImagem) {
 			return httpBadRequest(erro.message, { code: erro.codigo });

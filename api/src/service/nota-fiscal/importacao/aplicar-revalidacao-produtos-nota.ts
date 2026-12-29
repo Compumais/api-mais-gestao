@@ -8,6 +8,10 @@ import { verificarUsuarioPertenceEmpresa } from "@/repositories/entidade-reposit
 import { garantirLocalEstoqueEmpresa } from "@/repositories/local-estoque-repositories.js";
 import { atualizarProduto } from "@/repositories/produtos-repositories.js";
 import { registrarMovimentosEstoqueNf } from "@/service/nota-fiscal/registrar-movimentos-estoque-nf.js";
+import {
+	payloadAlteraPrecoOuTributacaoIbsCbs,
+	persistirValorTotalIbsCbsPorId,
+} from "@/service/produto/valor-total-ibs-cbs-produto.js";
 import { httpNaoEncontrado, httpOk, httpProibido } from "@/util/http-util.js";
 import {
 	completarCodigoBarrasDosItens,
@@ -132,6 +136,9 @@ export async function aplicarRevalidacaoProdutosNotaService(params: {
 
 		if (Object.keys(patch).length > 0) {
 			await atualizarProduto(item.idproduto, patch);
+			if (payloadAlteraPrecoOuTributacaoIbsCbs(patch)) {
+				await persistirValorTotalIbsCbsPorId(item.idproduto);
+			}
 		}
 
 		const quantidade = interpretarQuantidadeEntrada(item, daNota);

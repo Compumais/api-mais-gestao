@@ -48,6 +48,7 @@ Auto-update: o PDV baixa manifesto e artefato sem login. O handler restringe o n
 - Pagamentos ficam em `venda-pdv-pagamento` e podem gerar lançamento (ver `src/util/lancamento-pagamento-pdv.test.ts`).
 - `GET /empresas/:id/pdv-fiscal` devolve a configuração que o terminal precisa para emitir. Está com `logLevel: silent`.
 - Fatia de conta (`fechar-fatia-itens`) rejeita fatia inválida (`FATIA_INVALIDA`).
+- `configuracao_pdv.emitirnfe55cnpj` padrão `0`. Com a flag desligada, `POST /estoque/baixa-venda` bloqueia emissão fiscal quando o cliente da venda tem CNPJ. Com a flag ligada, emite NF-e modelo 55 direto, sem referenciar NFC-e. CPF ou venda sem documento seguem NFC-e 65.
 
 ## O que quebra se alterar ou apagar
 

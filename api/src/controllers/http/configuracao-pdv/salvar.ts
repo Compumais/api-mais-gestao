@@ -14,6 +14,7 @@ const bodySchema = z.object({
 	etiqueta_balanca_centavos: z.enum(["0", "1"]).optional(),
 	etiqueta_balanca_indicador_uso: z.enum(["0", "1"]).optional(),
 	venda_sem_estoque: z.enum(["0", "1"]).optional(),
+	emitir_nfe55_cnpj: z.enum(["0", "1"]).optional(),
 });
 
 export async function salvarConfiguracaoPdv(
@@ -50,6 +51,9 @@ export async function salvarConfiguracaoPdv(
 		}
 		if (body.venda_sem_estoque !== undefined) {
 			dados.venda_sem_estoque = body.venda_sem_estoque;
+		}
+		if (body.emitir_nfe55_cnpj !== undefined) {
+			dados.emitir_nfe55_cnpj = body.emitir_nfe55_cnpj;
 		}
 
 		const resultado = await salvarConfiguracaoPdvService({

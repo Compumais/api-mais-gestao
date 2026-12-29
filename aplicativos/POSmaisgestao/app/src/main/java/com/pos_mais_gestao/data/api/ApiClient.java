@@ -1433,7 +1433,43 @@ public class ApiClient {
                 ? baixaJson.getAsJsonArray("avisos")
                 : null;
 
-        if (baixaJson.has("emissaoNfce") && baixaJson.get("emissaoNfce").isJsonObject()) {
+        String erroBaixa = texto(baixaJson, "erro");
+        boolean modelo55 = "55".equals(texto(baixaJson, "modelo"))
+                || (baixaJson.has("emissaoNfe") && baixaJson.get("emissaoNfe").isJsonObject());
+        if (modelo55) {
+            JsonObject nfe = baixaJson.has("emissaoNfe") && baixaJson.get("emissaoNfe").isJsonObject()
+                    ? baixaJson.getAsJsonObject("emissaoNfe")
+                    : null;
+            boolean emitida = nfe != null && nfe.has("emitida") && !nfe.get("emitida").isJsonNull()
+                    && nfe.get("emitida").getAsBoolean();
+            resultado.nfceEmitida = emitida;
+            resultado.chaveNfce = nfe != null ? texto(nfe, "chave") : texto(baixaJson, "chave");
+            resultado.idNotaFiscal = nfe != null ? texto(nfe, "idnotafiscal") : texto(baixaJson, "idnotafiscal");
+            resultado.protocolo = nfe != null ? texto(nfe, "protocolo") : null;
+            resultado.cStat = nfe != null ? texto(nfe, "cStat") : null;
+            resultado.cupomFiscal = false;
+            resultado.comprovanteTexto =
+                    montarComprovanteNaoFiscal(itens, totalStr, fechamento, cliente, referencia, resultado);
+            if (emitida) {
+                resultado.sucessoFiscalCompleto = true;
+                resultado.mensagemNfce = "NF-e 55 autorizada — abra o DANFE na retaguarda";
+            } else {
+                resultado.sucessoFiscalCompleto = false;
+                resultado.mensagemNfce = erroBaixa != null && !erroBaixa.isEmpty()
+                        ? erroBaixa
+                        : montarMotivoFalhaNfce(nfe, avisos);
+                if (resultado.mensagemNfce == null || resultado.mensagemNfce.isEmpty()) {
+                    resultado.mensagemNfce = "NF-e 55 não autorizada";
+                }
+            }
+        } else if (erroBaixa != null && !erroBaixa.isEmpty()
+                && !(baixaJson.has("emissaoNfce") && baixaJson.get("emissaoNfce").isJsonObject())) {
+            resultado.sucessoFiscalCompleto = false;
+            resultado.mensagemNfce = erroBaixa;
+            resultado.cupomFiscal = false;
+            resultado.comprovanteTexto =
+                    montarComprovanteNaoFiscal(itens, totalStr, fechamento, cliente, referencia, resultado);
+        } else if (baixaJson.has("emissaoNfce") && baixaJson.get("emissaoNfce").isJsonObject()) {
             JsonObject nfce = baixaJson.getAsJsonObject("emissaoNfce");
             resultado.nfceEmitida = nfce.has("emitida") && !nfce.get("emitida").isJsonNull()
                     && nfce.get("emitida").getAsBoolean();
@@ -1544,7 +1580,7 @@ public class ApiClient {
                     continue;
                 }
                 String a = el.getAsString();
-                if (a != null && a.matches("(?i).*(nfc|sefaz|cfop|duplicidade|emiss[aã]o).*")) {
+                if (a != null && a.matches("(?i).*(nfc|nf-e|sefaz|cfop|duplicidade|emiss[aã]o|cnpj).*")) {
                     return a;
                 }
             }

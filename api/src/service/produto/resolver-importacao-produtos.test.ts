@@ -17,6 +17,12 @@ vi.mock("@/repositories/hierarquia-repositories.js");
 vi.mock("@/repositories/ncm-repositories.js");
 vi.mock("@/repositories/produtos-repositories.js");
 vi.mock("@/repositories/unidade-medida-repositories.js");
+vi.mock("@/util/cest-globais.js", () => ({
+	garantirCestsGlobais: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("@/util/ncm-globais.js", () => ({
+	garantirNcmsGlobais: vi.fn().mockResolvedValue(undefined),
+}));
 
 function linhaFiscalVazia() {
 	return {
@@ -93,7 +99,10 @@ describe("resolverProdutosImportacao", () => {
 			{ id: "un-1", codigo: "UN", idempresa: "emp-1" },
 		]);
 		vi.mocked(produtosRepo.listarIdentificadoresProdutos).mockResolvedValue([]);
-		vi.mocked(ncmRepo.buscarNcmPorCodigo).mockResolvedValue(undefined as never);
+		vi.mocked(ncmRepo.buscarNcmPorCodigo).mockResolvedValue({
+			id: "ncm-1",
+			codigo: "22021000",
+		} as never);
 		vi.mocked(cestRepo.buscarCestPorCodigo).mockResolvedValue(
 			undefined as never,
 		);
@@ -195,6 +204,60 @@ describe("resolverProdutosImportacao", () => {
 		expect(resolvidos[0]?.erros.join(" ")).toContain(
 			"EAN já pertence a outro produto",
 		);
+	});
+
+	it("aceita CEST vigente 0302103 quando o código existe no catálogo", async () => {
+		vi.mocked(ncmRepo.buscarNcmPorCodigo).mockResolvedValue({
+			id: "ncm-1",
+			codigo: "22030000",
+		} as never);
+		vi.mocked(cestRepo.buscarCestPorCodigo).mockResolvedValue({
+			id: "cest-0302103",
+			codigo: "0302103",
+		} as never);
+
+		const validacao = validacaoBase();
+		validacao.produtos[0] = {
+			...validacao.produtos[0],
+			ncm: "22030000",
+			cest: "0302103",
+		};
+
+		const resolvidos = await resolverProdutosImportacao({
+			idempresa: "emp-1",
+			validacao,
+		});
+
+		expect(resolvidos[0]?.erros).toEqual([]);
+		expect(resolvidos[0]?.idcest).toBe("cest-0302103");
+	});
+
+	it("marca erro quando o NCM não está na tabela oficial vigente", async () => {
+		vi.mocked(ncmRepo.buscarNcmPorCodigo).mockResolvedValue(undefined as never);
+
+		const resolvidos = await resolverProdutosImportacao({
+			idempresa: "emp-1",
+			validacao: validacaoBase(),
+		});
+
+		expect(resolvidos[0]?.erros.join(" ")).toContain(
+			"não encontrado na tabela oficial vigente",
+		);
+	});
+
+	it("marca erro quando o CEST informado não existe", async () => {
+		const validacao = validacaoBase();
+		validacao.produtos[0] = {
+			...validacao.produtos[0],
+			cest: "0302103",
+		};
+
+		const resolvidos = await resolverProdutosImportacao({
+			idempresa: "emp-1",
+			validacao,
+		});
+
+		expect(resolvidos[0]?.erros.join(" ")).toContain("CEST");
 	});
 
 	it("marca erro quando o CFOP informado não existe", async () => {

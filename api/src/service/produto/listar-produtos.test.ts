@@ -168,4 +168,44 @@ describe("listarProdutosService", () => {
 			expect.objectContaining({ idprodutopai: "pai-1" }),
 		);
 	});
+
+	it("devolve o CEST resolvido da listagem para a grade", async () => {
+		vi.mocked(
+			entidadeRepository.verificarUsuarioPertenceEmpresa,
+		).mockResolvedValue(true);
+		vi.mocked(produtosRepository.listarProdutosPorEmpresa).mockResolvedValue({
+			produtos: [
+				{
+					id: "prod-21",
+					idempresa: "empresa-1",
+					nome: "Produto 21",
+					codigo: 21,
+					tipo: "P",
+					cest: 302100,
+					cestCodigo: "0302300",
+				} as never,
+				{
+					id: "prod-75",
+					idempresa: "empresa-1",
+					nome: "Produto 75",
+					codigo: 75,
+					tipo: "P",
+					cest: null,
+					cestCodigo: "0302300",
+				} as never,
+			],
+			total: 2,
+		});
+
+		const resultado = await listarProdutosService({
+			idusuario: "usuario-1",
+			idempresa: "empresa-1",
+		});
+
+		expect(resultado.success).toBe(true);
+		if (resultado.success && resultado.body) {
+			expect(resultado.body.data[0]?.cestCodigo).toBe("0302300");
+			expect(resultado.body.data[1]?.cestCodigo).toBe("0302300");
+		}
+	});
 });

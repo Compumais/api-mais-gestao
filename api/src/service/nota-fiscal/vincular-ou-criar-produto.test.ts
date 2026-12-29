@@ -4,6 +4,9 @@ import { criarProdutoParaNf } from "./vincular-ou-criar-produto.js";
 vi.mock("@/repositories/produtos-repositories.js");
 vi.mock("@/repositories/proximo-codigo-repositories.js");
 vi.mock("@/repositories/cfop-repositories.js");
+vi.mock("@/service/produto/valor-total-ibs-cbs-produto.js", () => ({
+	persistirValorTotalIbsCbsProduto: vi.fn(async (produto) => produto),
+}));
 
 import * as produtosRepositories from "@/repositories/produtos-repositories.js";
 import * as proximoCodigo from "@/repositories/proximo-codigo-repositories.js";

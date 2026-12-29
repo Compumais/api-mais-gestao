@@ -16,6 +16,19 @@ vi.mock("@/repositories/produtos-repositories.js");
 vi.mock("@/repositories/unidade-medida-repositories.js");
 vi.mock("@/service/auditoria/criar-auditoria.js");
 vi.mock("@/service/unidade-medida/validar-unidade-medida-empresa.js");
+vi.mock("@/util/validar-ncm-catalogo.js", () => ({
+	validarNcmCatalogoVigente: vi.fn().mockResolvedValue(null),
+}));
+vi.mock("@/service/produto/valor-total-ibs-cbs-produto.js", async () => {
+	const actual = await vi.importActual<
+		typeof import("@/service/produto/valor-total-ibs-cbs-produto.js")
+	>("@/service/produto/valor-total-ibs-cbs-produto.js");
+	return {
+		...actual,
+		persistirValorTotalIbsCbsProduto: vi.fn(async (produto) => produto),
+		persistirValorTotalIbsCbsPorIds: vi.fn(async () => undefined),
+	};
+});
 
 function produto(parcial: Partial<Produto>): Produto {
 	return {

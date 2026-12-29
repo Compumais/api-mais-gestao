@@ -8,6 +8,8 @@ import { buscarNcmPorCodigo } from "@/repositories/ncm-repositories.js";
 import { buscarUnidadeMedidaPorSigla } from "@/repositories/unidade-medida-repositories.js";
 import { inferirCodigoCfopSaida } from "@/util/cfop-depara-util.js";
 import { sugerirCodigoCfopEntradaPorCfopXml } from "@/util/cfop-entrada-depara-planilha.js";
+import { garantirCestsGlobais } from "@/util/cest-globais.js";
+import { garantirNcmsGlobais } from "@/util/ncm-globais.js";
 import { isCfopEntrada } from "@/util/cfop-entrada-validacao.js";
 
 export async function resolverCfopImportacao(
@@ -84,6 +86,8 @@ export async function resolverNcmImportacao(
 ) {
 	if (!codigoNcm) return null;
 
+	await garantirNcmsGlobais();
+
 	const ncm = await buscarNcmPorCodigo(idempresa, codigoNcm);
 
 	return ncm ? { id: ncm.id, codigo: ncm.codigo ?? codigoNcm } : null;
@@ -94,6 +98,8 @@ export async function resolverCestImportacao(
 	codigoCest?: string | undefined,
 ) {
 	if (!codigoCest) return null;
+
+	await garantirCestsGlobais();
 
 	const cestEncontrado = await buscarCestPorCodigo(idempresa, codigoCest);
 

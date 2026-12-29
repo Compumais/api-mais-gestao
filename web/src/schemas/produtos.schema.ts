@@ -97,7 +97,11 @@ export const produtoFormSchema = z.object({
 	ncm: z
 		.string()
 		.max(10, "NCM deve ter no máximo 10 caracteres")
-		.optional(),
+		.optional()
+		.refine(
+			(valor) => !valor || valor.replace(/\D/g, "").length === 8,
+			"NCM deve ter 8 dígitos e constar na tabela oficial vigente",
+		),
 	derivadopetroleo: z.boolean().optional(),
 	codigoanp: z
 		.string()
@@ -218,6 +222,14 @@ export const produtoFormSchema = z.object({
 		.nullable(),
 	aliquotaiibs: percentualOpcional(),
 	aliquotacbs: percentualOpcional(),
+	aliquotibsuf: percentualOpcional(),
+	aliquotibsmun: percentualOpcional(),
+	percentualreducaoibs: percentualOpcional(),
+	percentualreducaocbs: percentualOpcional(),
+	percentualdiferimentoibs: percentualOpcional(),
+	percentualdiferimentocbs: percentualOpcional(),
+	percentualcreditopresumidoibs: percentualOpcional(),
+	percentualcreditopresumidocbs: percentualOpcional(),
 	observacoes: z.string().optional().nullable(),
 	enviamobile: z.boolean().optional(),
 	exibircardapiodelivery: z.boolean().optional(),

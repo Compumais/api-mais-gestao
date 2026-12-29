@@ -9,6 +9,7 @@ export interface ConfiguracaoPdv {
 	etiqueta_balanca_centavos: "0" | "1";
 	etiqueta_balanca_indicador_uso: "0" | "1";
 	venda_sem_estoque: "0" | "1";
+	emitir_nfe55_cnpj: "0" | "1";
 }
 
 export const configuracaoPdvService = {

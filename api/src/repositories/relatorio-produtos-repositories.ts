@@ -456,6 +456,19 @@ function pendenciaBase(f: FiltrosRelatorioProdutos): SQL {
 			return sql`AND NULLIF(BTRIM(b.ean::text), '') IS NULL`;
 		case "ncm":
 			return sql`AND COALESCE(NULLIF(BTRIM(b.ncm), ''), NULLIF(BTRIM(b.ncm_cadastro), '')) IS NULL`;
+		case "ncm_invalido":
+			return sql`AND COALESCE(NULLIF(BTRIM(b.ncm), ''), NULLIF(BTRIM(b.ncm_cadastro), '')) IS NOT NULL
+				AND (
+					LENGTH(REGEXP_REPLACE(COALESCE(NULLIF(BTRIM(b.ncm), ''), b.ncm_cadastro), '[^0-9]', '', 'g')) <> 8
+					OR NOT EXISTS (
+						SELECT 1 FROM ncm ncm_oficial
+						WHERE ncm_oficial.idempresa IS NULL
+							AND COALESCE(ncm_oficial.inativo, 0) = 0
+							AND REGEXP_REPLACE(COALESCE(ncm_oficial.codigo, ''), '[^0-9]', '', 'g')
+								= REGEXP_REPLACE(COALESCE(NULLIF(BTRIM(b.ncm), ''), b.ncm_cadastro), '[^0-9]', '', 'g')
+							AND LENGTH(REGEXP_REPLACE(COALESCE(ncm_oficial.codigo, ''), '[^0-9]', '', 'g')) = 8
+					)
+				)`;
 		case "cest":
 			return sql`AND COALESCE(b.cest_cadastro, b.cest::text) IS NULL`;
 		case "preco":
@@ -495,6 +508,18 @@ async function consultarProdutosBase(
 			CONCAT_WS(', ',
 				CASE WHEN NULLIF(BTRIM(b.ean::text), '') IS NULL THEN 'Sem EAN' END,
 				CASE WHEN COALESCE(NULLIF(BTRIM(b.ncm), ''), NULLIF(BTRIM(b.ncm_cadastro), '')) IS NULL THEN 'Sem NCM' END,
+				CASE WHEN COALESCE(NULLIF(BTRIM(b.ncm), ''), NULLIF(BTRIM(b.ncm_cadastro), '')) IS NOT NULL
+					AND (
+						LENGTH(REGEXP_REPLACE(COALESCE(NULLIF(BTRIM(b.ncm), ''), b.ncm_cadastro), '[^0-9]', '', 'g')) <> 8
+						OR NOT EXISTS (
+							SELECT 1 FROM ncm ncm_oficial
+							WHERE ncm_oficial.idempresa IS NULL
+								AND COALESCE(ncm_oficial.inativo, 0) = 0
+								AND REGEXP_REPLACE(COALESCE(ncm_oficial.codigo, ''), '[^0-9]', '', 'g')
+									= REGEXP_REPLACE(COALESCE(NULLIF(BTRIM(b.ncm), ''), b.ncm_cadastro), '[^0-9]', '', 'g')
+								AND LENGTH(REGEXP_REPLACE(COALESCE(ncm_oficial.codigo, ''), '[^0-9]', '', 'g')) = 8
+						)
+					) THEN 'NCM inválido' END,
 				CASE WHEN COALESCE(b.preco::numeric, 0) <= 0 THEN 'Sem preço' END,
 				CASE WHEN b.fornecedor_nome IS NULL THEN 'Sem fornecedor' END,
 				CASE WHEN b.grupo_nome IS NULL THEN 'Sem grupo' END,
@@ -906,6 +931,18 @@ export async function consultarResumoQualidadeProdutos(
 			COUNT(*) FILTER (WHERE COALESCE(inativo, 0) <> 0)::int inativos,
 			COUNT(*) FILTER (WHERE NULLIF(BTRIM(ean::text), '') IS NULL)::int sem_ean,
 			COUNT(*) FILTER (WHERE COALESCE(NULLIF(BTRIM(ncm), ''), NULLIF(BTRIM(ncm_cadastro), '')) IS NULL)::int sem_ncm,
+			COUNT(*) FILTER (WHERE COALESCE(NULLIF(BTRIM(ncm), ''), NULLIF(BTRIM(ncm_cadastro), '')) IS NOT NULL
+				AND (
+					LENGTH(REGEXP_REPLACE(COALESCE(NULLIF(BTRIM(ncm), ''), ncm_cadastro), '[^0-9]', '', 'g')) <> 8
+					OR NOT EXISTS (
+						SELECT 1 FROM ncm ncm_oficial
+						WHERE ncm_oficial.idempresa IS NULL
+							AND COALESCE(ncm_oficial.inativo, 0) = 0
+							AND REGEXP_REPLACE(COALESCE(ncm_oficial.codigo, ''), '[^0-9]', '', 'g')
+								= REGEXP_REPLACE(COALESCE(NULLIF(BTRIM(ncm), ''), ncm_cadastro), '[^0-9]', '', 'g')
+							AND LENGTH(REGEXP_REPLACE(COALESCE(ncm_oficial.codigo, ''), '[^0-9]', '', 'g')) = 8
+					)
+				))::int ncm_invalido,
 			COUNT(*) FILTER (WHERE COALESCE(cest_cadastro, cest::text) IS NULL)::int sem_cest,
 			COUNT(*) FILTER (WHERE COALESCE(preco::numeric, 0) <= 0)::int sem_preco,
 			COUNT(*) FILTER (WHERE fornecedor_nome IS NULL)::int sem_fornecedor,

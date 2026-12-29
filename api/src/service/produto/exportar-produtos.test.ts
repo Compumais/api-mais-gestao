@@ -99,6 +99,7 @@ describe("exportarProdutosService", () => {
 			expect(csv).toContain("1,6500");
 			expect(csv).toContain(";inativo;");
 			expect(csv).toContain("'=2+2");
+			expect(csv).toContain(";0100203;");
 			expect(resultado.body.filename).toBe("produtos-para-importacao.csv");
 
 			const validacaoReimportacao = await validarArquivoImportacaoProdutos(
@@ -144,6 +145,94 @@ describe("exportarProdutosService", () => {
 			expect(planilha?.getRow(2).getCell(colunaStatus).value).toBe("inativo");
 			expect(planilha?.views[0]).toMatchObject({ state: "frozen", ySplit: 1 });
 			expect(resultado.body.filename).toBe("produtos-para-importacao.xlsx");
+		}
+	});
+
+	it("exporta o CEST do cadastro (idcest) e ignora o inteiro legado defasado", async () => {
+		vi.mocked(
+			entidadeRepository.verificarUsuarioPertenceEmpresa,
+		).mockResolvedValue(true);
+		vi.mocked(
+			produtosRepository.listarTodosProdutosParaExportacao,
+		).mockResolvedValue([
+			{
+				...produtoFiscal,
+				codigo: 21,
+				nome: "Produto 21",
+				cest: 302100,
+				cestExportacao: "0302300",
+			} as ProdutoParaExportacao,
+			{
+				...produtoFiscal,
+				id: "produto-75",
+				codigo: 75,
+				nome: "Produto 75",
+				cest: null,
+				cestExportacao: "0302300",
+			} as ProdutoParaExportacao,
+			{
+				...produtoFiscal,
+				id: "produto-80",
+				codigo: 80,
+				nome: "Produto 80",
+				cest: 0,
+				cestExportacao: "0302100",
+			} as ProdutoParaExportacao,
+			{
+				...produtoFiscal,
+				id: "produto-65",
+				codigo: 65,
+				nome: "Produto 65",
+				cest: null,
+				cestExportacao: "0100203",
+			} as ProdutoParaExportacao,
+		]);
+
+		const resultado = await exportarProdutosService({
+			idusuario: "usuario-1",
+			idempresa: "empresa-1",
+			formato: "csv",
+		});
+
+		expect(resultado.success).toBe(true);
+		if (resultado.success && resultado.body) {
+			const csv = resultado.body.content.toString("utf-8");
+			const linhas = csv.split(/\r?\n/).filter(Boolean);
+			expect(linhas[1]).toContain(";0302300;");
+			expect(linhas[1]).not.toContain(";0302100;");
+			expect(linhas[1]).not.toContain(";302100;");
+			expect(linhas[2]).toContain(";0302300;");
+			expect(linhas[3]).toContain(";0302100;");
+			expect(linhas[4]).toContain(";0100203;");
+		}
+	});
+
+	it("exporta CEST legado com 7 dígitos quando não há idcest", async () => {
+		vi.mocked(
+			entidadeRepository.verificarUsuarioPertenceEmpresa,
+		).mockResolvedValue(true);
+		vi.mocked(
+			produtosRepository.listarTodosProdutosParaExportacao,
+		).mockResolvedValue([
+			{
+				...produtoFiscal,
+				codigo: 21,
+				cest: 302100,
+				cestExportacao: null,
+			} as ProdutoParaExportacao,
+		]);
+
+		const resultado = await exportarProdutosService({
+			idusuario: "usuario-1",
+			idempresa: "empresa-1",
+			formato: "csv",
+		});
+
+		expect(resultado.success).toBe(true);
+		if (resultado.success && resultado.body) {
+			const csv = resultado.body.content.toString("utf-8");
+			expect(csv).toContain(";0302100;");
+			expect(csv).not.toContain(";302100;");
 		}
 	});
 });

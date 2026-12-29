@@ -20,18 +20,28 @@ export function urlNotaEntradaExistente(
 	return `/nota-fiscal-compra/${id}/editar`;
 }
 
+export type NotaEntradaConfirmadaResumo = NotaEntradaDuplicadaResumo & {
+	numero: string | null;
+	serie: string | null;
+	mensagem: string;
+};
+
 export async function localizarNotaEntradaDuplicada({
 	idempresa,
 	chavenfe,
 	numero,
 	serie,
 	cnpjemissor,
+	excluirId,
+	apenasConfirmadas,
 }: {
 	idempresa: string;
 	chavenfe?: string | null | undefined;
 	numero?: string | null | undefined;
 	serie?: string | null | undefined;
 	cnpjemissor?: string | null | undefined;
+	excluirId?: string | undefined;
+	apenasConfirmadas?: boolean | undefined;
 }) {
 	const chave = chavenfe?.replace(/\D/g, "") ?? "";
 	const decodificada = chave.length === 44 ? decodificarChaveNfe(chave) : null;
@@ -42,7 +52,66 @@ export async function localizarNotaEntradaDuplicada({
 		numero: numero ?? decodificada?.numero,
 		serie: serie ?? decodificada?.serie,
 		cnpjemissor: cnpjemissor ?? decodificada?.cnpjEmitente,
+		excluirId,
+		apenasConfirmadas,
 	});
+}
+
+export function montarAvisoNotaEntradaConfirmada(existente: {
+	id: string;
+	status: number | null;
+	numeronotafiscal?: string | null;
+	numero?: string | null;
+	serie?: string | null;
+	chavenfe?: string | null;
+}): NotaEntradaConfirmadaResumo {
+	const identificacao = [
+		existente.numeronotafiscal ?? existente.numero,
+		existente.serie ? `série ${existente.serie}` : null,
+	]
+		.filter(Boolean)
+		.join(", ");
+
+	return {
+		id: existente.id,
+		status: existente.status ?? null,
+		url: urlNotaEntradaExistente(existente.id, existente.status),
+		numero: existente.numeronotafiscal ?? existente.numero ?? null,
+		serie: existente.serie ?? null,
+		mensagem: `Esta nota já está no sistema${identificacao ? ` (${identificacao})` : ""}. A finalização deste rascunho está bloqueada para evitar duplicidade.`,
+	};
+}
+
+export async function localizarNotaEntradaConfirmadaDuplicada({
+	idempresa,
+	chavenfe,
+	numero,
+	serie,
+	cnpjemissor,
+	excluirId,
+}: {
+	idempresa: string;
+	chavenfe?: string | null | undefined;
+	numero?: string | null | undefined;
+	serie?: string | null | undefined;
+	cnpjemissor?: string | null | undefined;
+	excluirId?: string | undefined;
+}) {
+	const existente = await localizarNotaEntradaDuplicada({
+		idempresa,
+		chavenfe,
+		numero,
+		serie,
+		cnpjemissor,
+		excluirId,
+		apenasConfirmadas: true,
+	});
+
+	if (!existente) {
+		return null;
+	}
+
+	return montarAvisoNotaEntradaConfirmada(existente);
 }
 
 export async function garantirNotaEntradaNaoDuplicada({
@@ -71,8 +140,7 @@ export async function garantirNotaEntradaNaoDuplicada({
 	}
 
 	const chaveXml = chavenfe?.replace(/\D/g, "") ?? "";
-	const mesmaChave =
-		chaveXml.length === 44 && existente.chavenfe === chaveXml;
+	const mesmaChave = chaveXml.length === 44 && existente.chavenfe === chaveXml;
 	const identificacao = [
 		existente.numeronotafiscal ?? existente.numero,
 		existente.serie ? `série ${existente.serie}` : null,

@@ -23,6 +23,7 @@ import {
 	listarPendenciasCamposImportacao,
 } from "@/util/pendencias-finalizacao-importacao-nf";
 import { listarItensSemPrecoVenda } from "@/util/preco-venda-importacao-nf";
+import { atualizarCacheAposDescartarRascunhoImportacao } from "../../rascunhos-importacao-cache";
 import {
 	CampoCondicaoPagamentoCompra,
 	CampoFormaPagamentoCompra,
@@ -47,6 +48,7 @@ export function BarraFinalizarImportacao({
 		detalheEditavel: true,
 	});
 	const queryClient = useQueryClient();
+	const notaJaConfirmada = Boolean(dados.notaExistenteConfirmada);
 	const pendencias = contarPendenciasItens(dados.itens);
 	const itensSemPrecoVenda = useMemo(
 		() => listarItensSemPrecoVenda(dados.itens),
@@ -135,6 +137,14 @@ export function BarraFinalizarImportacao({
 	};
 
 	const onFinalizar = handleSubmit((formData) => {
+		if (notaJaConfirmada) {
+			toast.error(
+				dados.notaExistenteConfirmada?.mensagem ??
+					"Esta nota já está no sistema. A finalização foi bloqueada.",
+			);
+			return;
+		}
+
 		if (pendencias.length > 0) {
 			toast.error("Existem produtos pendentes de vínculo ou cadastro", {
 				description: pendencias.slice(0, 3).join("\n"),
@@ -159,8 +169,12 @@ export function BarraFinalizarImportacao({
 	const { mutate: excluir, isPending: excluindo } = useMutation({
 		mutationFn: () =>
 			notaFiscalService.excluirRascunhoImportacao(idRascunho, idempresa),
-		onSuccess: () => {
+		onSuccess: async () => {
 			toast.success("Rascunho descartado");
+			await atualizarCacheAposDescartarRascunhoImportacao(queryClient, {
+				idRascunho,
+				idempresa,
+			});
 			fecharAposCancelar("/nota-fiscal-compra");
 		},
 		onError: (error: Error) => toast.error(error.message),
@@ -300,7 +314,7 @@ export function BarraFinalizarImportacao({
 					</Button>
 					<Button
 						type="button"
-						disabled={isPending || pendencias.length > 0}
+						disabled={isPending || pendencias.length > 0 || notaJaConfirmada}
 						onClick={onFinalizar}
 					>
 						{isPending ? "Finalizando..." : "Finalizar importação"}

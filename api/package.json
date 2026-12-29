@@ -16,6 +16,8 @@
 		"test:watch": "vitest watch",
 		"seed": "tsx drizzle/seed.ts",
 		"seed:cest": "tsx drizzle/cest-seed.ts",
+		"seed:ncm": "tsx drizzle/ncm-seed.ts",
+		"backfill:valor-total-ibs-cbs": "tsx scripts/backfill-valor-total-ibs-cbs.ts",
 		"seed:servicos-nfse": "tsx drizzle/servicos-nfse-seed.ts",
 		"seed:products": "tsx drizzle/products-seed.ts",
 		"seed:financeiro-dashboard": "tsx drizzle/financeiro-dashboard-seed.ts",

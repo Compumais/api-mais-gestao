@@ -53,6 +53,7 @@ import { ProdutoAbaGourmet } from "./produto-aba-gourmet";
 import { ProdutoAbaImagens } from "./produto-aba-imagens";
 import { ProdutoAbaImpostos } from "./produto-aba-impostos";
 import { ProdutoAbaVariacoes } from "./produto-aba-variacoes";
+import { formatarValorTotalIbsCbs } from "../valor-total-ibs-cbs-exibicao";
 
 type ProdutoFormProps = {
 	modo?: "criar" | "editar";
@@ -63,6 +64,7 @@ type ProdutoFormProps = {
 	idprodutopai?: string | null;
 	nomeProdutoPai?: string | null;
 	tributacaobloqueada?: boolean;
+	valorTotalIbsCbs?: string | null;
 };
 
 function textoOuNulo(valor: string | null | undefined): string | null {
@@ -185,6 +187,19 @@ function buildProdutoPayload(
 	);
 	payload.aliquotaiibs = textoOuNulo(data.aliquotaiibs);
 	payload.aliquotacbs = textoOuNulo(data.aliquotacbs);
+	payload.aliquotacbsnominal = textoOuNulo(data.aliquotacbs);
+	payload.aliquotibsuf = textoOuNulo(data.aliquotibsuf);
+	payload.aliquotibsmun = textoOuNulo(data.aliquotibsmun);
+	payload.percentualreducaoibs = textoOuNulo(data.percentualreducaoibs);
+	payload.percentualreducaocbs = textoOuNulo(data.percentualreducaocbs);
+	payload.percentualdiferimentoibs = textoOuNulo(data.percentualdiferimentoibs);
+	payload.percentualdiferimentocbs = textoOuNulo(data.percentualdiferimentocbs);
+	payload.percentualcreditopresumidoibs = textoOuNulo(
+		data.percentualcreditopresumidoibs,
+	);
+	payload.percentualcreditopresumidocbs = textoOuNulo(
+		data.percentualcreditopresumidocbs,
+	);
 	payload.aliquotaiss = textoOuNulo(data.aliquotaiss);
 
 	return payload;
@@ -276,6 +291,14 @@ export function ProdutoForm(props: ProdutoFormProps) {
 			aliquotaiss: null,
 			aliquotaiibs: null,
 			aliquotacbs: null,
+			aliquotibsuf: null,
+			aliquotibsmun: null,
+			percentualreducaoibs: null,
+			percentualreducaocbs: null,
+			percentualdiferimentoibs: null,
+			percentualdiferimentocbs: null,
+			percentualcreditopresumidoibs: null,
+			percentualcreditopresumidocbs: null,
 			observacoes: null,
 			enviamobile: false,
 			quantidadepadrao: 0,
@@ -814,6 +837,13 @@ export function ProdutoForm(props: ProdutoFormProps) {
 										aria-invalid={!!errors.preco}
 									/>
 									<FieldError errors={errors.preco ? [errors.preco] : []} />
+									<p
+										className="text-sm text-muted-foreground"
+										data-testid="valor-total-ibs-cbs"
+									>
+										Valor total com IBS/CBS:{" "}
+										{formatarValorTotalIbsCbs(props.valorTotalIbsCbs)}
+									</p>
 								</Field>
 
 								<Field data-invalid={!!errors.custoaquisicao}>

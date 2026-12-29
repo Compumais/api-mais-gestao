@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as configuracaoPdvRepository from "@/repositories/configuracao-pdv-repositories.js";
 import * as entidadeRepository from "@/repositories/entidade-repositories.js";
 import * as nfceConfigRepository from "@/repositories/nfce-configuracao-repositories.js";
 import * as notaRepository from "@/repositories/nota-fiscal-repositories.js";
-import * as vendaItemRepository from "@/repositories/venda-pdv-item-repositories.js";
 import * as vendaRepository from "@/repositories/venda-pdv-gourmet-repositories.js";
+import * as vendaItemRepository from "@/repositories/venda-pdv-item-repositories.js";
 import * as complementarFiscal from "@/service/estoque/complementar-baixa-fiscal-venda-pdv.js";
+import * as emitirNfePdv from "@/service/nfe-emissao/emitir-nfe-venda-pdv.js";
 import { NFE_STATUS } from "@/util/nfe-status.js";
 import {
 	avaliarElegibilidadeEmitirNfceVendaNaoFiscal,
@@ -12,12 +14,14 @@ import {
 } from "./emitir-nfce-venda-nao-fiscal.js";
 import * as emitirPdv from "./emitir-nfce-venda-pdv.js";
 
+vi.mock("@/repositories/configuracao-pdv-repositories.js");
 vi.mock("@/repositories/entidade-repositories.js");
 vi.mock("@/repositories/nfce-configuracao-repositories.js");
 vi.mock("@/repositories/nota-fiscal-repositories.js");
 vi.mock("@/repositories/venda-pdv-item-repositories.js");
 vi.mock("@/repositories/venda-pdv-gourmet-repositories.js");
 vi.mock("@/service/estoque/complementar-baixa-fiscal-venda-pdv.js");
+vi.mock("@/service/nfe-emissao/emitir-nfe-venda-pdv.js");
 vi.mock("./emitir-nfce-venda-pdv.js");
 
 describe("avaliarElegibilidadeEmitirNfceVendaNaoFiscal", () => {
@@ -232,5 +236,71 @@ describe("emitirNfceVendaNaoFiscalService", () => {
 		expect(
 			complementarFiscal.complementarBaixaFiscalVendaPdv,
 		).not.toHaveBeenCalled();
+	});
+
+	it("bloqueia reemissão de venda com CNPJ quando a flag está desligada", async () => {
+		vi.mocked(vendaRepository.buscarVendaPdvGourmetPorId).mockResolvedValue({
+			id: "v1",
+			idempresa: "emp-1",
+			cancelada: false,
+			idnotafiscalnfce: null,
+			identidade: "cli-pj",
+		} as never);
+		vi.mocked(entidadeRepository.buscarEntidadePorId).mockResolvedValue({
+			id: "cli-pj",
+			cnpjcpf: "04252011000110",
+		} as never);
+		vi.mocked(
+			configuracaoPdvRepository.buscarConfiguracaoPdvPorEmpresa,
+		).mockResolvedValue({ emitirnfe55cnpj: 0 } as never);
+
+		const resultado = await emitirNfceVendaNaoFiscalService({
+			idusuario: "u1",
+			idempresa: "emp-1",
+			idvenda: "v1",
+		});
+
+		expect(resultado.success).toBe(false);
+		expect(resultado.status).toBe(400);
+		expect(emitirPdv.emitirNfceVendaPdvService).not.toHaveBeenCalled();
+		expect(emitirNfePdv.emitirNfeVendaPdvService).not.toHaveBeenCalled();
+	});
+
+	it("reemite NF-e 55 quando a venda tem CNPJ e a flag está ligada", async () => {
+		vi.mocked(vendaRepository.buscarVendaPdvGourmetPorId).mockResolvedValue({
+			id: "v1",
+			idempresa: "emp-1",
+			cancelada: false,
+			idnotafiscalnfce: null,
+			identidade: "cli-pj",
+		} as never);
+		vi.mocked(entidadeRepository.buscarEntidadePorId).mockResolvedValue({
+			id: "cli-pj",
+			cnpjcpf: "04252011000110",
+		} as never);
+		vi.mocked(
+			configuracaoPdvRepository.buscarConfiguracaoPdvPorEmpresa,
+		).mockResolvedValue({ emitirnfe55cnpj: 1 } as never);
+		vi.mocked(emitirNfePdv.emitirNfeVendaPdvService).mockResolvedValue({
+			success: true,
+			status: 200,
+			body: {
+				emitida: true,
+				modelo: "55",
+				idnotafiscal: "nfe-55",
+				chave: "chave-55",
+			},
+		} as never);
+
+		const resultado = await emitirNfceVendaNaoFiscalService({
+			idusuario: "u1",
+			idempresa: "emp-1",
+			idvenda: "v1",
+		});
+
+		expect(resultado.success).toBe(true);
+		expect(resultado.body?.emitida).toBe(true);
+		expect(emitirNfePdv.emitirNfeVendaPdvService).toHaveBeenCalled();
+		expect(emitirPdv.emitirNfceVendaPdvService).not.toHaveBeenCalled();
 	});
 });

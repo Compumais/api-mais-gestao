@@ -6,7 +6,7 @@ import { verificarUsuarioPertenceEmpresa } from "@/repositories/entidade-reposit
 import { buscarProdutoPorId } from "@/repositories/produtos-repositories.js";
 import { buscarSaldoEstoquePorCodigoProduto } from "@/repositories/saldo-estoque-repositories.js";
 import { httpNaoEncontrado, httpOk, httpProibido } from "@/util/http-util.js";
-import { normalizarCodigoCest } from "@/util/validar-cest-item-emissao-nfe.js";
+import { resolverCodigoCestProduto } from "@/util/resolver-cest-produto.js";
 
 export type ProdutoComEstoque = Produto & {
 	estoque: number | null;
@@ -60,17 +60,14 @@ export async function buscarProdutoService({
 	const saldoPrevisto =
 		Math.round(((estoque ?? 0) - quantidadeProvisionada) * 10000) / 10000;
 
-	let cestCodigo: string | null = null;
 	// Preferir idcest (cadastro atual); campo integer `cest` é legado e costuma ser 0.
-	if (registro.idcest) {
-		const cest = await buscarCestPorId(registro.idcest);
-		const codigo = normalizarCodigoCest(cest?.codigo);
-		cestCodigo = codigo?.length === 7 ? codigo : null;
-	}
-	if (!cestCodigo) {
-		const cestLegado = normalizarCodigoCest(registro.cest);
-		cestCodigo = cestLegado?.length === 7 ? cestLegado : null;
-	}
+	const cestCadastro = registro.idcest
+		? await buscarCestPorId(registro.idcest)
+		: null;
+	const cestCodigo = resolverCodigoCestProduto(
+		cestCadastro?.codigo,
+		registro.cest,
+	);
 
 	return httpOk<ProdutoComEstoque>({
 		...registro,

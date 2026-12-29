@@ -23,6 +23,7 @@ export function DialogRejeicaoNfce({
 	const [erro, setErro] = useState<string | null>(null);
 	const [sucesso, setSucesso] = useState<string | null>(null);
 	const [inutilizarAberto, setInutilizarAberto] = useState(false);
+	const nfe55 = /NF-e 55|NF-e modelo 55|CNPJ/i.test(mensagem);
 
 	async function retransmitir() {
 		if (!vendaId) return;
@@ -51,12 +52,16 @@ export function DialogRejeicaoNfce({
 			<div className="pdv-surface w-[28rem] max-w-[95vw] space-y-4 p-5 ring-destructive/40">
 				<h2 className="text-lg font-semibold text-destructive">
 					{sucesso
-						? "NFC-e"
-						: /confirmada com a SEFAZ|não pôde ser recuperada|recuperada automaticamente/i.test(
-									mensagem,
-								)
-							? "NFC-e"
-							: "NFC-e rejeitada"}
+						? nfe55
+							? "NF-e 55"
+							: "NFC-e"
+						: nfe55
+							? "Emissão fiscal"
+							: /confirmada com a SEFAZ|não pôde ser recuperada|recuperada automaticamente/i.test(
+										mensagem,
+									)
+								? "NFC-e"
+								: "NFC-e rejeitada"}
 				</h2>
 				<p className="whitespace-pre-wrap break-words text-sm">
 					{sucesso ?? erro ?? mensagem}
@@ -65,7 +70,9 @@ export function DialogRejeicaoNfce({
 					<p className="text-xs text-muted-foreground">
 						{/confirmada com a SEFAZ|não pôde ser recuperada/i.test(mensagem)
 							? "Não emita outro cupom para esta venda enquanto a situação fiscal não for confirmada."
-							: "A venda já está na retaguarda. Retransmita após corrigir o cadastro, ou inutilize a numeração rejeitada na SEFAZ."}
+							: nfe55
+								? "A venda já está na retaguarda. Corrija o cadastro do cliente ou da empresa e retransmita. Não há contingência de cupom para CNPJ."
+								: "A venda já está na retaguarda. Retransmita após corrigir o cadastro, ou inutilize a numeração rejeitada na SEFAZ."}
 					</p>
 				) : null}
 				<div className="flex flex-col gap-2">
@@ -76,8 +83,13 @@ export function DialogRejeicaoNfce({
 								disabled={enviando}
 								onClick={() => void retransmitir()}
 							>
-								{enviando ? "Retransmitindo…" : "Retransmitir NFC-e"}
+								{enviando
+									? "Retransmitindo…"
+									: nfe55
+										? "Retransmitir"
+										: "Retransmitir NFC-e"}
 							</Button>
+							{nfe55 ? null : (
 							<Button
 								className="w-full"
 								variant="outline"
@@ -86,6 +98,7 @@ export function DialogRejeicaoNfce({
 							>
 								Inutilizar numeração
 							</Button>
+							)}
 						</>
 					) : null}
 					<Button

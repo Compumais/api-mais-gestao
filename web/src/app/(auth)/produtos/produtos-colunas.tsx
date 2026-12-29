@@ -1,5 +1,7 @@
 import type { ColumnDef, VisibilityState } from "@tanstack/react-table";
 import type { ReactNode } from "react";
+import { codigoCestExibicao } from "@/app/(auth)/produtos/codigo-cest-exibicao";
+import { formatarValorTotalIbsCbs } from "@/app/(auth)/produtos/valor-total-ibs-cbs-exibicao";
 import { ProdutoImagemMiniatura } from "@/app/(auth)/produtos/components/produto-imagem-miniatura";
 import {
 	CabecalhoColunaTabela,
@@ -64,6 +66,7 @@ const ORDEM_COLUNAS_FIXAS = [
 	"nome",
 	"imagem",
 	"preco",
+	"valortotalibscbs",
 	"inativo",
 	"localestoque",
 	"quantidade",
@@ -170,6 +173,10 @@ function formatarValorColunaGenerica(
 	campo: string,
 	tipoFiltro?: MetaColunaProduto["tipoFiltro"],
 ): ReactNode {
+	if (campo === "cest") {
+		return codigoCestExibicao(produto) ?? "-";
+	}
+
 	const bruto = (produto as unknown as Record<string, unknown>)[campo];
 	if (bruto == null || bruto === "") return "-";
 
@@ -178,6 +185,9 @@ function formatarValorColunaGenerica(
 	}
 	if (campo === "preco" || campo === "custoaquisicao") {
 		return formatarPreco(String(bruto));
+	}
+	if (campo === "valortotalibscbs") {
+		return formatarValorTotalIbsCbs(String(bruto));
 	}
 	if (tipoFiltro === "boolean" && ehValorBooleanoColuna(bruto)) {
 		const marcado = Number(bruto) === 1;
@@ -372,6 +382,16 @@ export function criarColunasProdutos(
 					cell: ({ row }) => <div>{formatarPreco(row.original.preco)}</div>,
 				});
 				break;
+			case "valortotalibscbs":
+				colunas.push({
+					accessorKey: "valortotalibscbs",
+					header,
+					meta,
+					cell: ({ row }) => (
+						<div>{formatarValorTotalIbsCbs(row.original.valortotalibscbs)}</div>
+					),
+				});
+				break;
 			case "inativo":
 				colunas.push({
 					accessorKey: "inativo",
@@ -459,6 +479,17 @@ export function criarColunasProdutos(
 					header,
 					meta,
 					cell: ({ row }) => <div>{row.original.ncm ?? "-"}</div>,
+				});
+				break;
+			case "cest":
+				colunas.push({
+					id: "cest",
+					accessorFn: (row) => codigoCestExibicao(row),
+					header,
+					meta,
+					cell: ({ row }) => (
+						<div>{codigoCestExibicao(row.original) ?? "-"}</div>
+					),
 				});
 				break;
 			case "unidademedida":

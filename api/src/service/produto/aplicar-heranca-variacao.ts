@@ -4,6 +4,7 @@ import {
 	atualizarTributacaoVariacoes,
 	buscarProdutoPorId,
 } from "@/repositories/produtos-repositories.js";
+import { persistirValorTotalIbsCbsPorIds } from "@/service/produto/valor-total-ibs-cbs-produto.js";
 
 /** Tributação gravada na variação a partir do pai. O body da variação não altera estes campos. */
 export const CAMPOS_TRIBUTACAO_VARIACAO = [
@@ -76,6 +77,15 @@ export const CAMPOS_TRIBUTACAO_VARIACAO = [
 	"classtributariaibs",
 	"aliquotaiibs",
 	"aliquotacbs",
+	"aliquotacbsnominal",
+	"aliquotibsuf",
+	"aliquotibsmun",
+	"percentualreducaoibs",
+	"percentualreducaocbs",
+	"percentualdiferimentoibs",
+	"percentualdiferimentocbs",
+	"percentualcreditopresumidoibs",
+	"percentualcreditopresumidocbs",
 	"situacaoiss",
 	"aliquotaiss",
 	"exigibilidadeiss",
@@ -239,7 +249,8 @@ export async function propagarTributacaoDoPai(
 ) {
 	const tributacao = tributacaoParaPropagar(pai, dados);
 	if (Object.keys(tributacao).length === 0) return;
-	await atualizarTributacaoVariacoes(pai.id, tributacao);
+	const variacoes = (await atualizarTributacaoVariacoes(pai.id, tributacao)) ?? [];
+	await persistirValorTotalIbsCbsPorIds(variacoes.map((item) => item.id));
 }
 
 export async function propagarTributacaoAposAlteracaoEmMassa(params: {
@@ -265,5 +276,6 @@ export async function propagarTributacaoAposAlteracaoEmMassa(params: {
 		const pai = await buscarProdutoPorId(variacao.idprodutopai);
 		if (!pai || pai.idempresa !== variacao.idempresa) continue;
 		await atualizarProduto(variacao.id, tributacaoParaPropagar(pai));
+		await persistirValorTotalIbsCbsPorIds([variacao.id]);
 	}
 }

@@ -49,6 +49,11 @@ describe("catalogo-ibs-cbs", () => {
 		expect(item?.codigo).toBe("000001");
 		expect(item?.aliquotaiibs).toBe("0.1000");
 		expect(item?.aliquotacbs).toBe("0.9000");
+		expect(item?.aliquotacbsnominal).toBe("0.9000");
+		expect(item?.aliquotibsufnominal).toBe("0.1000");
+		expect(item?.aliquotibsmunnominal).toBe("0.0000");
+		expect(item?.percentualreducaoibs).toBe(0);
+		expect(item?.percentualreducaocbs).toBe(0);
 	});
 
 	it("calcula alíquotas com redução da classificação", () => {

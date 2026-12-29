@@ -1122,6 +1122,21 @@ export async function baixaEstoqueVenda(body: {
 		idnotafiscal?: string;
 		deveEmitirNfce?: boolean;
 		avisos?: string[];
+		modelo?: "55" | "65";
+		chave?: string;
+		erro?: string;
+		pendencias?: Array<{ codigo?: string; mensagem: string }>;
+		emissaoNfe?: {
+			emitida?: boolean;
+			modelo?: "55";
+			chave?: string;
+			protocolo?: string;
+			idnotafiscal?: string;
+			cStat?: string;
+			xMotivo?: string;
+			erro?: string;
+			pendencias?: Array<{ codigo?: string; mensagem: string }>;
+		};
 		emissaoNfce?: {
 			emitida?: boolean;
 			chave?: string;
@@ -1195,7 +1210,44 @@ export function extrairNfceDaBaixa(
 	xml?: string;
 	serie?: string;
 	numero?: number;
+	modelo?: "55" | "65";
 } {
+	if (baixa.modelo === "55" || baixa.emissaoNfe) {
+		const nfe = baixa.emissaoNfe;
+		const pendencias = (nfe?.pendencias ?? baixa.pendencias)
+			?.map((p) => p.mensagem)
+			.filter(Boolean)
+			.join("; ");
+		const emitida = Boolean(nfe?.emitida);
+		const erro = emitida
+			? undefined
+			: (nfe?.erro ??
+				nfe?.xMotivo ??
+				pendencias ??
+				baixa.erro ??
+				baixa.avisos?.[0] ??
+				"Falha na emissão da NF-e 55");
+		return {
+			emitida,
+			deveEmitirNfce: baixa.deveEmitirNfce !== false,
+			chave: nfe?.chave ?? baixa.chave,
+			protocolo: nfe?.protocolo,
+			idnotafiscal: nfe?.idnotafiscal ?? baixa.idnotafiscal,
+			cStat: nfe?.cStat,
+			erro,
+			modelo: "55",
+		};
+	}
+
+	if (baixa.erro && !baixa.emissaoNfce && !baixa.nfce) {
+		return {
+			emitida: false,
+			deveEmitirNfce: baixa.deveEmitirNfce !== false,
+			erro: baixa.erro,
+			modelo: baixa.modelo,
+		};
+	}
+
 	const nfce = baixa.emissaoNfce ?? baixa.nfce;
 	const pendencias = baixa.emissaoNfce?.pendencias
 		?.map((p) => p.mensagem)
@@ -1275,6 +1327,7 @@ export function extrairNfceDaBaixa(
 		xml,
 		serie,
 		numero,
+		modelo: "65",
 	};
 }
 
@@ -1543,9 +1596,52 @@ export async function abrirCaixaRemoto(body: Record<string, unknown>) {
 }
 
 export async function buscarConfiguracaoPdvRemota(idempresa: string) {
-	return request<{ venda_sem_estoque?: "0" | "1" }>(
-		`/configuracao-pdv?idempresa=${encodeURIComponent(idempresa)}`,
+	return request<{
+		venda_sem_estoque?: "0" | "1";
+		emitir_nfe55_cnpj?: "0" | "1";
+	}>(`/configuracao-pdv?idempresa=${encodeURIComponent(idempresa)}`);
+}
+
+export async function salvarEmitirNfe55CnpjRemota(
+	idempresa: string,
+	habilitada: boolean,
+) {
+	return request<{ emitir_nfe55_cnpj?: "0" | "1" }>("/configuracao-pdv", {
+		method: "PUT",
+		body: {
+			idempresa,
+			emitir_nfe55_cnpj: habilitada ? "1" : "0",
+		},
+	});
+}
+
+export async function abrirDanfeNfeRemoto(idnotafiscal: string): Promise<void> {
+	const { writeFile } = await import("node:fs/promises");
+	const { tmpdir } = await import("node:os");
+	const { join } = await import("node:path");
+	const { shell } = await import("electron");
+	const authHeaders = await authHeadersForApi();
+	const sessao = await obterSessao();
+	const headers: Record<string, string> = { ...authHeaders };
+	if (sessao.idempresa) {
+		headers["x-empresa-id"] = sessao.idempresa;
+	}
+	const resposta = await fetch(
+		`${await baseUrl()}/notas-fiscais/${encodeURIComponent(idnotafiscal)}/danfe`,
+		{ headers },
 	);
+	if (!resposta.ok) {
+		throw new ApiError(
+			`Falha ao baixar DANFE: HTTP ${resposta.status}`,
+			resposta.status,
+		);
+	}
+	const arquivo = join(tmpdir(), `danfe-${idnotafiscal}.pdf`);
+	await writeFile(arquivo, Buffer.from(await resposta.arrayBuffer()));
+	const erroAbertura = await shell.openPath(arquivo);
+	if (erroAbertura) {
+		throw new ApiError(erroAbertura, 500);
+	}
 }
 
 export async function salvarVendaSemEstoqueRemota(

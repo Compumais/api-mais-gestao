@@ -2,7 +2,7 @@
 
 ## Propósito no caixa
 
-Emite NFC-e modelo 65 na venda, ou guarda XML em contingência offline (`tpEmis=9`) até a API/SEFAZ voltar. Não há NF-e modelo 55 neste pacote (**não confirmado** qualquer fluxo 55). O elemento XML `<NFe>` é o leiaute da NFC-e, não um segundo documento.
+Emite NFC-e modelo 65 na venda, ou guarda XML em contingência offline (`tpEmis=9`) até a API/SEFAZ voltar. Cliente com CNPJ segue a flag `emitir_nfe55_cnpj` da empresa: a API emite NF-e 55 e o caixa abre o DANFE PDF. Sem conexão, venda fiscal com CNPJ é bloqueada e não entra em contingência de cupom. O elemento XML `<NFe>` da contingência continua sendo o leiaute da NFC-e.
 
 ## Onde vive
 

@@ -49,6 +49,7 @@ export function EditarProdutoClient({ id }: EditarProdutoClientProps) {
 			produtoId={id}
 			idprodutopai={data.idprodutopai}
 			tributacaobloqueada={Boolean(data.tributacaobloqueada)}
+			valorTotalIbsCbs={data.valortotalibscbs}
 			valoresIniciais={valoresIniciais}
 		/>
 	);
