@@ -133,7 +133,37 @@ vi.mock("@/components/ui/dropdown-menu", () => ({
 		</button>
 	),
 	DropdownMenuSeparator: () => <hr />,
+	DropdownMenuCheckboxItem: ({
+		children,
+	}: {
+		children: ReactNode;
+	}) => <div>{children}</div>,
 }));
+
+const visibilidadeColunasMock = vi.hoisted(() => ({
+	atual: null as Record<string, boolean> | null,
+}));
+
+vi.mock("@/hooks/use-preferencias-ui-usuario", async (importOriginal) => {
+	const actual =
+		await importOriginal<
+			typeof import("@/hooks/use-preferencias-ui-usuario")
+		>();
+	return {
+		...actual,
+		useColunasTabelaPersistidas: (
+			_chave: string,
+			padrao: Record<string, boolean>,
+		) => ({
+			columnVisibility: {
+				...padrao,
+				...(visibilidadeColunasMock.atual ?? {}),
+			},
+			onColumnVisibilityChange: vi.fn(),
+			isLoadingPreferencias: false,
+		}),
+	};
+});
 
 vi.mock("./celula-local-estoque-importacao", () => ({
 	CelulaLocalEstoqueImportacao: () => <span>Local estoque</span>,
@@ -161,6 +191,12 @@ vi.mock("./modal-composicao-preco-importacao", () => ({
 
 vi.mock("./modal-item-importacao", () => ({
 	ModalItemImportacao: () => null,
+}));
+
+const sugestoesHabilitadasMock = vi.fn(() => true);
+
+vi.mock("@/hooks/use-configuracao-nota-entrada", () => ({
+	useSugestoesVinculoProdutoImportacao: () => sugestoesHabilitadasMock(),
 }));
 
 const DESCRICAO_LONGA =
@@ -212,7 +248,33 @@ function itemFixture(): NotaFiscalItemImportacao {
 	};
 }
 
-function renderGrid() {
+function itemSugestaoFixture(): NotaFiscalItemImportacao {
+	const base = itemFixture();
+	const dados = base.dadosimportacao;
+	if (!dados) {
+		throw new Error("Fixture de item vinculado sem dados de importação");
+	}
+	return {
+		...base,
+		idproduto: null,
+		dadosimportacao: {
+			...dados,
+			statusVinculo: "pendente",
+			idproduto: undefined,
+			produtoEncontrado: undefined,
+			produtoSugerido: {
+				id: "prod-sugerido",
+				nome: "Batata Mais Batata",
+				codigo: 82,
+			},
+			motivoVinculo: "descricao",
+			confiancaVinculo: "baixa",
+			vinculoRevisado: false,
+		},
+	};
+}
+
+function renderGrid(itens: NotaFiscalItemImportacao[] = [itemFixture()]) {
 	const client = new QueryClient({
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
@@ -223,7 +285,7 @@ function renderGrid() {
 		<GridItensImportacao
 			idempresa="empresa-1"
 			idRascunho="rascunho-1"
-			itens={[itemFixture()]}
+			itens={itens}
 		/>,
 		{ wrapper },
 	);
@@ -232,6 +294,8 @@ function renderGrid() {
 describe("layout da grade de revisão da NF de compra", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		sugestoesHabilitadasMock.mockReturnValue(true);
+		visibilidadeColunasMock.atual = null;
 	});
 
 	it("mantém offsets sticky alinhados às larguras das colunas fixas", () => {
@@ -316,15 +380,22 @@ describe("layout da grade de revisão da NF de compra", () => {
 		const cabecalhoFornecedor = screen.getByText("Produto (fornecedor)");
 		const cabecalhoEstoque = screen.getByText("Produto estoque");
 		const cabecalhoAcoes = screen.getByText("Ações");
-		const cabecalhoNcm = screen.getByText("NCM");
+		const cabecalhoNcm = screen
+			.getByTestId("grid-itens-importacao-scroll")
+			.querySelector("thead")
+			?.querySelectorAll("th");
+		const cabecalhoNcmCelula = Array.from(cabecalhoNcm ?? []).find(
+			(celula) => celula.textContent === "NCM",
+		);
+		expect(cabecalhoNcmCelula).toBeTruthy();
 		const cabecalhoThead = scroll.querySelector("[data-slot=table-header]");
 		expect(cabecalhoThead?.className).toContain("sticky");
 		expect(cabecalhoThead?.className).toContain("top-0");
 		expect(cabecalhoThead?.className).not.toContain("dark:bg-transparent");
-		expect(cabecalhoNcm.className).toContain("sticky");
-		expect(cabecalhoNcm.className).toContain("top-0");
-		expect(cabecalhoNcm.className).toContain("bg-muted");
-		expect(cabecalhoNcm.className).toContain("z-40");
+		expect(cabecalhoNcmCelula?.className).toContain("sticky");
+		expect(cabecalhoNcmCelula?.className).toContain("top-0");
+		expect(cabecalhoNcmCelula?.className).toContain("bg-muted");
+		expect(cabecalhoNcmCelula?.className).toContain("z-40");
 		expect(cabecalhoFornecedor.className).toContain("sticky");
 		expect(cabecalhoFornecedor.className).toContain("left-20");
 		expect(cabecalhoFornecedor.className).toContain("max-w-60");
@@ -348,5 +419,80 @@ describe("layout da grade de revisão da NF de compra", () => {
 		expect(
 			screen.getAllByRole("button", { name: /Trocar vínculo/i }).length,
 		).toBeGreaterThan(0);
+	});
+});
+
+describe("sugestões de vínculo na grade de revisão", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		sugestoesHabilitadasMock.mockReturnValue(true);
+		visibilidadeColunasMock.atual = null;
+	});
+
+	it("com a flag ligada mostra badge, produto sugerido e botão confirmar", () => {
+		renderGrid([itemSugestaoFixture()]);
+
+		expect(screen.getByText("Sugestão")).toBeTruthy();
+		expect(screen.getByText("Sugestão: Batata Mais Batata")).toBeTruthy();
+		expect(screen.getByRole("button", { name: /Confirmar/i })).toBeTruthy();
+		expect(
+			screen.getAllByRole("button", { name: /^Vincular$/i }).length,
+		).toBeGreaterThan(0);
+	});
+
+	it("com a flag desligada esconde a sugestão e mantém vínculo manual", () => {
+		sugestoesHabilitadasMock.mockReturnValue(false);
+		renderGrid([itemSugestaoFixture()]);
+
+		expect(screen.queryByText("Sugestão")).toBeNull();
+		expect(screen.queryByText("Sugestão: Batata Mais Batata")).toBeNull();
+		expect(screen.queryByRole("button", { name: /Confirmar/i })).toBeNull();
+		expect(screen.getByText("Pendente")).toBeTruthy();
+		expect(screen.getByText("Não vinculado")).toBeTruthy();
+		expect(
+			screen.getAllByRole("button", { name: /^Vincular$/i }).length,
+		).toBeGreaterThan(0);
+	});
+});
+
+describe("colunas da grade de revisão", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		sugestoesHabilitadasMock.mockReturnValue(true);
+		visibilidadeColunasMock.atual = null;
+	});
+
+	it("no padrão mostra as colunas atuais e esconde CEST e CST", () => {
+		renderGrid();
+		const thead = screen
+			.getByTestId("grid-itens-importacao-scroll")
+			.querySelector("thead");
+
+		expect(thead?.textContent).toContain("NCM");
+		expect(thead?.textContent).toContain("CFOP entrada");
+		expect(thead?.textContent).toContain("cClassTrib");
+		expect(thead?.textContent).not.toContain("CEST");
+		expect(thead?.textContent).not.toContain("CST/CSOSN");
+		expect(
+			screen.getByRole("button", { name: /Personalizar Colunas/i }),
+		).toBeTruthy();
+	});
+
+	it("exibe coluna extra quando a preferência a marca como visível", () => {
+		visibilidadeColunasMock.atual = { cest: true, cst: true };
+		const item = itemFixture();
+		if (item.dadosimportacao) {
+			item.dadosimportacao.cestXml = "1708700";
+			item.dadosimportacao.tributacao.situacaotributaria = "102";
+		}
+		renderGrid([item]);
+		const thead = screen
+			.getByTestId("grid-itens-importacao-scroll")
+			.querySelector("thead");
+
+		expect(thead?.textContent).toContain("CEST");
+		expect(thead?.textContent).toContain("CST/CSOSN");
+		expect(screen.getByText("1708700")).toBeTruthy();
+		expect(screen.getByText("102")).toBeTruthy();
 	});
 });

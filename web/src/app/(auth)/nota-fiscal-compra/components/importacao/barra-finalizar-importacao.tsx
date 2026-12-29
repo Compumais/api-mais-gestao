@@ -9,6 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { usePrecoVendaObrigatorio } from "@/hooks/use-configuracao-nota-entrada";
 import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type FinalizarRascunhoFormData,
@@ -50,9 +51,10 @@ export function BarraFinalizarImportacao({
 	const queryClient = useQueryClient();
 	const notaJaConfirmada = Boolean(dados.notaExistenteConfirmada);
 	const pendencias = contarPendenciasItens(dados.itens);
+	const precoObrigatorio = usePrecoVendaObrigatorio(idempresa);
 	const itensSemPrecoVenda = useMemo(
-		() => listarItensSemPrecoVenda(dados.itens),
-		[dados.itens],
+		() => (precoObrigatorio ? listarItensSemPrecoVenda(dados.itens) : []),
+		[dados.itens, precoObrigatorio],
 	);
 	const itensComCamposFaltando = useMemo(
 		() => listarPendenciasCamposImportacao(dados.itens),

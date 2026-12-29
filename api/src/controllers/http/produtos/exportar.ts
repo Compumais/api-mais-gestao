@@ -5,6 +5,25 @@ import { exportarProdutosService } from "@/service/produto/exportar-produtos.js"
 
 const textoOpcional = z.string().optional();
 
+function parseFiltrosColunaJson(valor: string | undefined) {
+	if (!valor?.trim()) return undefined;
+	try {
+		const parsed = JSON.parse(valor) as unknown;
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+			return undefined;
+		}
+		const record: Record<string, string> = {};
+		for (const [chave, v] of Object.entries(parsed)) {
+			if (typeof v === "string" && v.trim()) {
+				record[chave] = v.trim();
+			}
+		}
+		return Object.keys(record).length ? record : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 const exportarProdutosQuerySchema = z.object({
 	idempresa: z.uuid(),
 	formato: z.enum(["csv", "xlsx"]).optional().default("csv"),
@@ -28,6 +47,7 @@ const exportarProdutosQuerySchema = z.object({
 		.union([z.literal("true"), z.literal("false")])
 		.optional()
 		.transform((v) => (v === undefined ? undefined : v === "true")),
+	filtrosColuna: z.string().optional().transform(parseFiltrosColunaJson),
 	ordenarPor: z.enum(ORDENAR_PRODUTOS_CAMPOS).optional(),
 	ordem: z.enum(["asc", "desc"]).optional(),
 });
@@ -66,6 +86,7 @@ export async function exportarProdutos(
 			codigolistalc11603: query.codigolistalc11603,
 			codigonbs: query.codigonbs,
 			somenteDivergencia: query.somenteDivergencia,
+			filtrosColuna: query.filtrosColuna,
 			ordenarPor: query.ordenarPor,
 			ordem: query.ordem,
 		});

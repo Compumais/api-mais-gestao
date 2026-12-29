@@ -11,8 +11,13 @@ import {
 	IconPlus,
 } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import {
+	getCoreRowModel,
+	useReactTable,
+} from "@tanstack/react-table";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { PersonalizarColunasDropdown } from "@/components/personalizar-colunas-dropdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -38,6 +43,11 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useSugestoesVinculoProdutoImportacao } from "@/hooks/use-configuracao-nota-entrada";
+import {
+	TABELA_ITENS_NOTA_ENTRADA,
+	useColunasTabelaPersistidas,
+} from "@/hooks/use-preferencias-ui-usuario";
 import { cn } from "@/lib/utils";
 import {
 	type BuscarRascunhoImportacaoResponse,
@@ -46,10 +56,19 @@ import {
 	notaFiscalService,
 } from "@/services/nota-fiscal.service";
 import { listarPendenciasCamposImportacao } from "@/util/pendencias-finalizacao-importacao-nf";
+import { itemTemSugestaoVinculo } from "@/util/sugestao-vinculo-importacao-nf";
 import { CelulaCfopEntradaImportacao } from "./celula-cfop-entrada-importacao";
 import { CelulaFatorConversaoImportacao } from "./celula-fator-conversao-importacao";
 import { CelulaLocalEstoqueImportacao } from "./celula-local-estoque-importacao";
 import { DialogCadastrarEmMassaImportacao } from "./dialog-cadastrar-em-massa-importacao";
+import {
+	COLUNAS_ITENS_IMPORTACAO,
+	colunaItemImportacaoVisivel,
+	IDS_COLUNAS_EXTRAS_ITENS_IMPORTACAO,
+	restaurarVisibilidadePadraoColunasItensImportacao,
+	textoColunaExtraItemImportacao,
+	visibilidadePadraoColunasItensImportacao,
+} from "./grid-itens-importacao-colunas";
 import {
 	GRID_IMPORTACAO_CABECALHO,
 	GRID_IMPORTACAO_CANTO_CABECALHO,
@@ -83,9 +102,12 @@ type GridItensImportacaoProps = {
 	idgrupoPadrao?: string | null;
 };
 
-function statusCor(item: NotaFiscalItemImportacao): string {
+function statusCor(
+	item: NotaFiscalItemImportacao,
+	sugestoesHabilitadas: boolean,
+): string {
 	const dados = item.dadosimportacao;
-	if (dados?.produtoSugerido && dados.statusVinculo === "pendente") {
+	if (itemTemSugestaoVinculo(dados, sugestoesHabilitadas)) {
 		return "bg-yellow-50 dark:bg-yellow-950/20";
 	}
 	if (!dados || dados.statusVinculo === "pendente") {
@@ -101,9 +123,12 @@ function statusCor(item: NotaFiscalItemImportacao): string {
 	return "bg-red-50 dark:bg-red-950/20";
 }
 
-function statusCorSticky(item: NotaFiscalItemImportacao): string {
+function statusCorSticky(
+	item: NotaFiscalItemImportacao,
+	sugestoesHabilitadas: boolean,
+): string {
 	const dados = item.dadosimportacao;
-	if (dados?.produtoSugerido && dados.statusVinculo === "pendente") {
+	if (itemTemSugestaoVinculo(dados, sugestoesHabilitadas)) {
 		return "bg-yellow-50 dark:bg-yellow-950 group-hover:bg-yellow-100 dark:group-hover:bg-yellow-900";
 	}
 	if (!dados || dados.statusVinculo === "pendente") {
@@ -136,14 +161,17 @@ function TextoTruncado({
 	);
 }
 
-function statusBadge(item: NotaFiscalItemImportacao) {
+function statusBadge(
+	item: NotaFiscalItemImportacao,
+	sugestoesHabilitadas: boolean,
+) {
 	const dados = item.dadosimportacao;
 	if (!dados) return <Badge variant="destructive">Sem dados</Badge>;
 	const pendencias = listarPendenciasCamposImportacao([item]);
 	const temPendencia = pendencias.length > 0;
 
 	if (dados.statusVinculo === "pendente") {
-		return dados.produtoSugerido ? (
+		return itemTemSugestaoVinculo(dados, sugestoesHabilitadas) ? (
 			<Badge
 				variant="outline"
 				className="border-amber-500 text-amber-700 flex gap-1"
@@ -197,7 +225,10 @@ function podeDesvincular(dados: DadosImportacaoItem): boolean {
 	return Boolean(dados.idproduto) || dados.statusVinculo === "vinculado";
 }
 
-function exibirProdutoCadastro(dados: DadosImportacaoItem) {
+function exibirProdutoCadastro(
+	dados: DadosImportacaoItem,
+	sugestoesHabilitadas: boolean,
+) {
 	if (dados.produtoEncontrado) {
 		return (
 			<div className="w-full min-w-0 space-y-0.5">
@@ -219,7 +250,10 @@ function exibirProdutoCadastro(dados: DadosImportacaoItem) {
 			</div>
 		);
 	}
-	if (dados.produtoSugerido) {
+	if (
+		itemTemSugestaoVinculo(dados, sugestoesHabilitadas) &&
+		dados.produtoSugerido
+	) {
 		return (
 			<div className="w-full min-w-0 space-y-0.5">
 				<TextoTruncado
@@ -285,6 +319,37 @@ export function GridItensImportacao({
 	idgrupoPadrao,
 }: GridItensImportacaoProps) {
 	const queryClient = useQueryClient();
+	const visibilidadePadrao = useMemo(
+		() => visibilidadePadraoColunasItensImportacao(),
+		[],
+	);
+	const { columnVisibility, onColumnVisibilityChange } =
+		useColunasTabelaPersistidas(
+			TABELA_ITENS_NOTA_ENTRADA,
+			visibilidadePadrao,
+		);
+	const colunasTabela = useMemo(
+		() =>
+			COLUNAS_ITENS_IMPORTACAO.map((coluna) => ({
+				id: coluna.id,
+				header: coluna.label,
+				enableHiding: coluna.enableHiding !== false,
+			})),
+		[],
+	);
+	const table = useReactTable({
+		data: itens,
+		columns: colunasTabela,
+		state: { columnVisibility },
+		onColumnVisibilityChange,
+		getCoreRowModel: getCoreRowModel(),
+		getRowId: (row) => row.id,
+	});
+	const visivel = (id: string) =>
+		colunaItemImportacaoVisivel(columnVisibility, id);
+	const colunasExtrasVisiveis = IDS_COLUNAS_EXTRAS_ITENS_IMPORTACAO.filter(
+		(id) => visivel(id),
+	);
 	const [selectedIds, setSelectedIds] = useState<string[]>([]);
 	const [itemLocalizar, setItemLocalizar] =
 		useState<NotaFiscalItemImportacao | null>(null);
@@ -300,6 +365,7 @@ export function GridItensImportacao({
 	const [dialogMassaAberto, setDialogMassaAberto] = useState(false);
 
 	const itensPendentes = listarItensPendentesCadastro(itens);
+	const sugestoesHabilitadas = useSugestoesVinculoProdutoImportacao(idempresa);
 
 	const { mutate: atualizarItem, isPending } = useMutation({
 		mutationFn: (params: {
@@ -432,6 +498,22 @@ export function GridItensImportacao({
 						<IconPlus className="mr-1 size-4" />
 						Cadastrar pendentes
 					</Button>
+					<PersonalizarColunasDropdown
+						table={table}
+						definicoes={COLUNAS_ITENS_IMPORTACAO.map((coluna) => ({
+							id: coluna.id,
+							label: coluna.label,
+							enableHiding: coluna.enableHiding,
+						}))}
+						onRetornarPadrao={() =>
+							onColumnVisibilityChange((atual) =>
+								restaurarVisibilidadePadraoColunasItensImportacao(
+									atual,
+									visibilidadePadrao,
+								),
+							)
+						}
+					/>
 				</div>
 			</div>
 			<TooltipProvider>
@@ -492,94 +574,132 @@ export function GridItensImportacao({
 								>
 									Produto estoque
 								</TableHead>
-								<TableHead
-									className={cn(
-										GRID_IMPORTACAO_COL_LOCAL,
-										GRID_IMPORTACAO_CELULA_CABECALHO,
-									)}
-								>
-									Local estoque
-								</TableHead>
-								<TableHead
-									className={cn(
-										GRID_IMPORTACAO_COL_CFOP,
-										GRID_IMPORTACAO_CELULA_CABECALHO,
-									)}
-								>
-									CFOP entrada
-								</TableHead>
-								<TableHead
-									className={cn(
-										GRID_IMPORTACAO_COL_NCM,
-										GRID_IMPORTACAO_CELULA_CABECALHO,
-									)}
-								>
-									NCM
-								</TableHead>
-								<TableHead
-									className={cn(
-										GRID_IMPORTACAO_COL_CLASSTRIB,
-										GRID_IMPORTACAO_CELULA_CABECALHO,
-									)}
-								>
-									cClassTrib
-								</TableHead>
-								<TableHead
-									className={cn(
-										GRID_IMPORTACAO_COL_VALOR,
-										GRID_IMPORTACAO_CELULA_CABECALHO,
-									)}
-								>
-									IBS
-								</TableHead>
-								<TableHead
-									className={cn(
-										GRID_IMPORTACAO_COL_VALOR,
-										GRID_IMPORTACAO_CELULA_CABECALHO,
-									)}
-								>
-									CBS
-								</TableHead>
-								<TableHead
-									className={cn(
-										GRID_IMPORTACAO_COL_QTD,
-										GRID_IMPORTACAO_CELULA_CABECALHO,
-									)}
-								>
-									Qtd NF
-								</TableHead>
-								<TableHead
-									className={cn(
-										GRID_IMPORTACAO_COL_FATOR,
-										GRID_IMPORTACAO_CELULA_CABECALHO,
-									)}
-								>
-									Fator
-								</TableHead>
-								<TableHead
-									className={cn(
-										GRID_IMPORTACAO_COL_VALOR,
-										GRID_IMPORTACAO_CELULA_CABECALHO,
-									)}
-								>
-									Unit. estoque
-								</TableHead>
-								<TableHead
-									className={cn(
-										GRID_IMPORTACAO_COL_VALOR,
-										GRID_IMPORTACAO_CELULA_CABECALHO,
-									)}
-								>
-									Total
-								</TableHead>
-								<TableHead
-									className={cn(
-										GRID_IMPORTACAO_COL_STATUS,
-										GRID_IMPORTACAO_CELULA_CABECALHO,
-									)}
-								>
-									Status
-								</TableHead>
+								{visivel("local") ? (
+									<TableHead
+										className={cn(
+											GRID_IMPORTACAO_COL_LOCAL,
+											GRID_IMPORTACAO_CELULA_CABECALHO,
+										)}
+									>
+										Local estoque
+									</TableHead>
+								) : null}
+								{visivel("cfop") ? (
+									<TableHead
+										className={cn(
+											GRID_IMPORTACAO_COL_CFOP,
+											GRID_IMPORTACAO_CELULA_CABECALHO,
+										)}
+									>
+										CFOP entrada
+									</TableHead>
+								) : null}
+								{visivel("ncm") ? (
+									<TableHead
+										className={cn(
+											GRID_IMPORTACAO_COL_NCM,
+											GRID_IMPORTACAO_CELULA_CABECALHO,
+										)}
+									>
+										NCM
+									</TableHead>
+								) : null}
+								{visivel("classtrib") ? (
+									<TableHead
+										className={cn(
+											GRID_IMPORTACAO_COL_CLASSTRIB,
+											GRID_IMPORTACAO_CELULA_CABECALHO,
+										)}
+									>
+										cClassTrib
+									</TableHead>
+								) : null}
+								{visivel("ibs") ? (
+									<TableHead
+										className={cn(
+											GRID_IMPORTACAO_COL_VALOR,
+											GRID_IMPORTACAO_CELULA_CABECALHO,
+										)}
+									>
+										IBS
+									</TableHead>
+								) : null}
+								{visivel("cbs") ? (
+									<TableHead
+										className={cn(
+											GRID_IMPORTACAO_COL_VALOR,
+											GRID_IMPORTACAO_CELULA_CABECALHO,
+										)}
+									>
+										CBS
+									</TableHead>
+								) : null}
+								{visivel("qtd") ? (
+									<TableHead
+										className={cn(
+											GRID_IMPORTACAO_COL_QTD,
+											GRID_IMPORTACAO_CELULA_CABECALHO,
+										)}
+									>
+										Qtd NF
+									</TableHead>
+								) : null}
+								{visivel("fator") ? (
+									<TableHead
+										className={cn(
+											GRID_IMPORTACAO_COL_FATOR,
+											GRID_IMPORTACAO_CELULA_CABECALHO,
+										)}
+									>
+										Fator
+									</TableHead>
+								) : null}
+								{visivel("unitario") ? (
+									<TableHead
+										className={cn(
+											GRID_IMPORTACAO_COL_VALOR,
+											GRID_IMPORTACAO_CELULA_CABECALHO,
+										)}
+									>
+										Unit. estoque
+									</TableHead>
+								) : null}
+								{visivel("total") ? (
+									<TableHead
+										className={cn(
+											GRID_IMPORTACAO_COL_VALOR,
+											GRID_IMPORTACAO_CELULA_CABECALHO,
+										)}
+									>
+										Total
+									</TableHead>
+								) : null}
+								{colunasExtrasVisiveis.map((id) => {
+									const coluna = COLUNAS_ITENS_IMPORTACAO.find(
+										(item) => item.id === id,
+									);
+									return (
+										<TableHead
+											key={id}
+											className={cn(
+												GRID_IMPORTACAO_COL_VALOR,
+												GRID_IMPORTACAO_CELULA_CABECALHO,
+											)}
+										>
+											{coluna?.label ?? id}
+										</TableHead>
+									);
+								})}
+								{visivel("status") ? (
+									<TableHead
+										className={cn(
+											GRID_IMPORTACAO_COL_STATUS,
+											GRID_IMPORTACAO_CELULA_CABECALHO,
+										)}
+									>
+										Status
+									</TableHead>
+								) : null}
 								<TableHead
 									className={cn(
 										GRID_IMPORTACAO_COL_ACOES,
@@ -595,7 +715,10 @@ export function GridItensImportacao({
 						<TableBody>
 							{itens.map((item) => {
 								const dados = item.dadosimportacao;
-								const fundoSticky = statusCorSticky(item);
+								const fundoSticky = statusCorSticky(
+									item,
+									sugestoesHabilitadas,
+								);
 								if (!dados)
 									return (
 										<TableRow key={item.id} className="group">
@@ -615,7 +738,13 @@ export function GridItensImportacao({
 											>
 												{item.contador}
 											</TableCell>
-											<TableCell colSpan={14}>
+											<TableCell
+												colSpan={
+													COLUNAS_ITENS_IMPORTACAO.filter((coluna) =>
+														visivel(coluna.id),
+													).length - 2
+												}
+											>
 												<span className="text-destructive text-sm">
 													Sem dados de importação
 												</span>
@@ -631,7 +760,10 @@ export function GridItensImportacao({
 								return (
 									<TableRow
 										key={item.id}
-										className={cn("group", statusCor(item))}
+										className={cn(
+											"group",
+											statusCor(item, sugestoesHabilitadas),
+										)}
 									>
 										<TableCell
 											className={cn(
@@ -689,87 +821,117 @@ export function GridItensImportacao({
 												fundoSticky,
 											)}
 										>
-											{exibirProdutoCadastro(dados)}
+											{exibirProdutoCadastro(dados, sugestoesHabilitadas)}
 										</TableCell>
-										<TableCell className={GRID_IMPORTACAO_COL_LOCAL}>
-											<CelulaLocalEstoqueImportacao
-												idempresa={idempresa}
-												idlocalestoque={
-													dados.idlocalestoque ?? item.idlocalestoque
-												}
-												disabled={isPending}
-												onChange={(idlocal) =>
-													atualizarLocalEstoque(item, idlocal)
-												}
-											/>
-										</TableCell>
-										<TableCell className={GRID_IMPORTACAO_COL_CFOP}>
-											<CelulaCfopEntradaImportacao
-												idempresa={idempresa}
-												idcfop={dados.idcfop}
-												disabled={isPending}
-												tributacao={dados.tributacao}
-												onChange={(idcfop) => atualizarCfop(item, idcfop)}
-											/>
-										</TableCell>
-										<TableCell className={GRID_IMPORTACAO_COL_NCM}>
-											{dados.ncmXml ?? item.ncm ?? "-"}
-										</TableCell>
-										<TableCell
-											className={cn(
-												GRID_IMPORTACAO_COL_CLASSTRIB,
-												"font-mono text-xs",
-											)}
-										>
-											{dados.tributacao.classtributariaibs ??
-												item.classtributariaibs ??
-												"-"}
-										</TableCell>
-										<TableCell className={GRID_IMPORTACAO_COL_VALOR}>
-											{formatCurrency(
-												dados.tributacao.valoribs ?? item.valoribs,
-											)}
-										</TableCell>
-										<TableCell className={GRID_IMPORTACAO_COL_VALOR}>
-											{formatCurrency(
-												dados.tributacao.valorcbs ?? item.valorcbs,
-											)}
-										</TableCell>
-										<TableCell className={GRID_IMPORTACAO_COL_QTD}>
-											{dados.quantidadeXml ?? item.quantidade}
-										</TableCell>
-										<TableCell className={GRID_IMPORTACAO_COL_FATOR}>
-											<CelulaFatorConversaoImportacao
-												idempresa={idempresa}
-												idRascunho={idRascunho}
-												idItem={item.id}
-												fatorAtual={dados.fatorConversao ?? "1"}
-												disabled={isPending}
-											/>
-										</TableCell>
-										<TableCell className={GRID_IMPORTACAO_COL_VALOR}>
-											<p>
-												{formatCurrency(
-													dados.precounitarioEstoque ??
-														dados.precounitarioXml ??
-														item.precounitario,
+										{visivel("local") ? (
+											<TableCell className={GRID_IMPORTACAO_COL_LOCAL}>
+												<CelulaLocalEstoqueImportacao
+													idempresa={idempresa}
+													idlocalestoque={
+														dados.idlocalestoque ?? item.idlocalestoque
+													}
+													disabled={isPending}
+													onChange={(idlocal) =>
+														atualizarLocalEstoque(item, idlocal)
+													}
+												/>
+											</TableCell>
+										) : null}
+										{visivel("cfop") ? (
+											<TableCell className={GRID_IMPORTACAO_COL_CFOP}>
+												<CelulaCfopEntradaImportacao
+													idempresa={idempresa}
+													idcfop={dados.idcfop}
+													disabled={isPending}
+													tributacao={dados.tributacao}
+													onChange={(idcfop) => atualizarCfop(item, idcfop)}
+												/>
+											</TableCell>
+										) : null}
+										{visivel("ncm") ? (
+											<TableCell className={GRID_IMPORTACAO_COL_NCM}>
+												{dados.ncmXml ?? item.ncm ?? "-"}
+											</TableCell>
+										) : null}
+										{visivel("classtrib") ? (
+											<TableCell
+												className={cn(
+													GRID_IMPORTACAO_COL_CLASSTRIB,
+													"font-mono text-xs",
 												)}
-											</p>
-											{dados.fatorConversao !== "1" ? (
-												<p className="text-xs text-muted-foreground">
-													NF:{" "}
+											>
+												{dados.tributacao.classtributariaibs ??
+													item.classtributariaibs ??
+													"-"}
+											</TableCell>
+										) : null}
+										{visivel("ibs") ? (
+											<TableCell className={GRID_IMPORTACAO_COL_VALOR}>
+												{formatCurrency(
+													dados.tributacao.valoribs ?? item.valoribs,
+												)}
+											</TableCell>
+										) : null}
+										{visivel("cbs") ? (
+											<TableCell className={GRID_IMPORTACAO_COL_VALOR}>
+												{formatCurrency(
+													dados.tributacao.valorcbs ?? item.valorcbs,
+												)}
+											</TableCell>
+										) : null}
+										{visivel("qtd") ? (
+											<TableCell className={GRID_IMPORTACAO_COL_QTD}>
+												{dados.quantidadeXml ?? item.quantidade}
+											</TableCell>
+										) : null}
+										{visivel("fator") ? (
+											<TableCell className={GRID_IMPORTACAO_COL_FATOR}>
+												<CelulaFatorConversaoImportacao
+													idempresa={idempresa}
+													idRascunho={idRascunho}
+													idItem={item.id}
+													fatorAtual={dados.fatorConversao ?? "1"}
+													disabled={isPending}
+												/>
+											</TableCell>
+										) : null}
+										{visivel("unitario") ? (
+											<TableCell className={GRID_IMPORTACAO_COL_VALOR}>
+												<p>
 													{formatCurrency(
-														dados.precounitarioXml ?? item.precounitario,
+														dados.precounitarioEstoque ??
+															dados.precounitarioXml ??
+															item.precounitario,
 													)}
 												</p>
-											) : null}
-										</TableCell>
-										<TableCell className={GRID_IMPORTACAO_COL_VALOR}>
-											{formatCurrency(item.total)}
-										</TableCell>
-										<TableCell className={GRID_IMPORTACAO_COL_STATUS}>
-											{statusBadge(item)}
-										</TableCell>
+												{dados.fatorConversao !== "1" ? (
+													<p className="text-xs text-muted-foreground">
+														NF:{" "}
+														{formatCurrency(
+															dados.precounitarioXml ?? item.precounitario,
+														)}
+													</p>
+												) : null}
+											</TableCell>
+										) : null}
+										{visivel("total") ? (
+											<TableCell className={GRID_IMPORTACAO_COL_VALOR}>
+												{formatCurrency(item.total)}
+											</TableCell>
+										) : null}
+										{colunasExtrasVisiveis.map((id) => (
+											<TableCell
+												key={id}
+												className={GRID_IMPORTACAO_COL_VALOR}
+											>
+												{textoColunaExtraItemImportacao(item, id)}
+											</TableCell>
+										))}
+										{visivel("status") ? (
+											<TableCell className={GRID_IMPORTACAO_COL_STATUS}>
+												{statusBadge(item, sugestoesHabilitadas)}
+											</TableCell>
+										) : null}
 										<TableCell
 											className={cn(
 												GRID_IMPORTACAO_COL_ACOES,
@@ -778,7 +940,10 @@ export function GridItensImportacao({
 											)}
 										>
 											<div className="flex items-center justify-end gap-1 whitespace-nowrap">
-												{dados.produtoSugerido && pendente ? (
+												{itemTemSugestaoVinculo(
+													dados,
+													sugestoesHabilitadas,
+												) ? (
 													<Button
 														type="button"
 														size="sm"
@@ -920,6 +1085,7 @@ export function GridItensImportacao({
 					idRascunho={idRascunho}
 					item={itemModal}
 					aberto={!!itemModal}
+					sugestoesHabilitadas={sugestoesHabilitadas}
 					onAbertoChange={(aberto) => !aberto && setItemModal(null)}
 				/>
 			) : null}

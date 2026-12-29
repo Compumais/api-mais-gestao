@@ -17,6 +17,7 @@ import { ModelosImpressaoPedidoLista } from "./components/modelos-impressao-pedi
 import { NfceConfiguracaoForm } from "./components/nfce-configuracao-form";
 import { NfeConfiguracaoForm } from "./components/nfe-configuracao-form";
 import { NfseConfiguracaoForm } from "./components/nfse-configuracao-form";
+import { NotaEntradaForm } from "./components/nota-entrada-form";
 import { NotificacoesForm } from "./components/notificacoes-form";
 import { OrdemServicoConfigForm } from "./components/ordem-servico-form";
 import { RelatoriosForm } from "./components/relatorios-form";
@@ -78,6 +79,9 @@ export default function ConfiguracoesPage() {
 							<TabsTrigger value="notificacoes">Notificações</TabsTrigger>
 							<TabsTrigger value="empresa-fiscal">Empresa fiscal</TabsTrigger>
 							<TabsTrigger value="nfe">NF-e</TabsTrigger>
+							<TabsTrigger value="nota-entrada">
+								Configurações de nota de entrada
+							</TabsTrigger>
 							<TabsTrigger value="nfce">NFC-e</TabsTrigger>
 							<TabsTrigger value="nfse">NFS-e</TabsTrigger>
 							<TabsTrigger value="ordem-servico">Ordem de serviço</TabsTrigger>
@@ -118,6 +122,10 @@ export default function ConfiguracoesPage() {
 							{conteudoEmpresa ?? (
 								<NfeConfiguracaoForm idempresa={empresa!.id} />
 							)}
+						</TabsContent>
+
+						<TabsContent value="nota-entrada" className="mt-4">
+							{conteudoEmpresa ?? <NotaEntradaForm idempresa={empresa!.id} />}
 						</TabsContent>
 
 						<TabsContent value="nfce" className="mt-4">

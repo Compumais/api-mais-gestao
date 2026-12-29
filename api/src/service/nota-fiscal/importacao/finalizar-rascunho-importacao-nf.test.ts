@@ -16,6 +16,9 @@ vi.mock("@/service/auditoria/criar-auditoria.js");
 vi.mock(
 	"@/service/parametrizacao-tributos/aplicar-parametrizacao-tributos-produto.js",
 );
+vi.mock(
+	"@/service/configuracao-nota-entrada/empresa-exige-preco-venda-produto.js",
+);
 vi.mock("@/service/produto/valor-total-ibs-cbs-produto.js", async () => {
 	const actual = await vi.importActual<
 		typeof import("@/service/produto/valor-total-ibs-cbs-produto.js")
@@ -31,6 +34,7 @@ import * as entidadeRepositories from "@/repositories/entidade-repositories.js";
 import * as localEstoqueRepositories from "@/repositories/local-estoque-repositories.js";
 import * as notaFiscalRepositories from "@/repositories/nota-fiscal-repositories.js";
 import * as produtosRepositories from "@/repositories/produtos-repositories.js";
+import * as precoVendaFlag from "@/service/configuracao-nota-entrada/empresa-exige-preco-venda-produto.js";
 import * as arquivarXml from "@/service/nota-fiscal/arquivar-xml-nota-fiscal.js";
 import * as resolverReferencias from "@/service/nota-fiscal/importacao/resolver-referencias-importacao.js";
 import * as movimentosEstoqueNf from "@/service/nota-fiscal/registrar-movimentos-estoque-nf.js";
@@ -63,6 +67,9 @@ describe("finalizarRascunhoImportacaoNfService", () => {
 		vi.mocked(
 			entidadeRepositories.verificarUsuarioPertenceEmpresa,
 		).mockResolvedValue(true);
+		vi.mocked(precoVendaFlag.empresaExigePrecoVendaProduto).mockResolvedValue(
+			false,
+		);
 		vi.mocked(
 			notaFiscalRepositories.buscarNotaFiscalEntradaDuplicada,
 		).mockResolvedValue(undefined);
@@ -144,6 +151,70 @@ describe("finalizarRascunhoImportacaoNfService", () => {
 						nome: "TONICA ANTARCTICA LATA 350ML",
 						codigo: 9,
 					},
+					quantidadeXml: "1",
+					quantidadeEstoque: "1",
+					precounitarioXml: "10.00",
+					precounitarioEstoque: "10.00",
+					tributacao: {},
+				},
+			},
+		] as never);
+
+		const resultado = await finalizarRascunhoImportacaoNfService(parametros);
+
+		expect(resultado.success).toBe(false);
+		expect(resultado.status).toBe(400);
+		expect(resultado).toMatchObject({
+			error: expect.stringContaining("pendente"),
+		});
+	});
+
+	it("bloqueia a finalização sem preço de venda quando a obrigatoriedade está ligada", async () => {
+		vi.mocked(precoVendaFlag.empresaExigePrecoVendaProduto).mockResolvedValue(
+			true,
+		);
+
+		const resultado = await finalizarRascunhoImportacaoNfService(parametros);
+
+		expect(resultado.success).toBe(false);
+		expect(resultado.status).toBe(400);
+		expect(resultado).toMatchObject({
+			error: expect.stringContaining("preço de venda"),
+		});
+	});
+
+	it("permite finalizar sem preço de venda quando a obrigatoriedade está desligada", async () => {
+		vi.mocked(precoVendaFlag.empresaExigePrecoVendaProduto).mockResolvedValue(
+			false,
+		);
+		prepararFinalizacao();
+		vi.mocked(produtosRepositories.buscarProdutoPorId).mockResolvedValue({
+			id: "produto-excluido",
+			idempresa: parametros.idempresa,
+			nome: "Refrigerante",
+		} as never);
+
+		const resultado = await finalizarRascunhoImportacaoNfService({
+			...parametros,
+			gerarCustos: false,
+		});
+
+		expect(resultado.success).toBe(true);
+	});
+
+	it("bloqueia a finalização de item pendente sem vínculo mesmo sem sugestão", async () => {
+		vi.mocked(
+			notaFiscalRepositories.listarItensPorNotaFiscal,
+		).mockResolvedValue([
+			{
+				id: "item-1",
+				idnotafiscal: parametros.idRascunho,
+				contador: 1,
+				cfop: "1102",
+				total: "10.00",
+				dadosimportacao: {
+					descricaoFornecedor: "BATATA MAIS BATATA 2KG",
+					statusVinculo: "pendente",
 					quantidadeXml: "1",
 					quantidadeEstoque: "1",
 					precounitarioXml: "10.00",

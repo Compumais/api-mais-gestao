@@ -11,6 +11,8 @@ import {
 	aplicarVinculoInicialProduto,
 	ErroBancoImagem,
 } from "@/service/banco-imagem/gerenciar-banco-imagem.js";
+import { empresaExigePrecoVendaProduto } from "@/service/configuracao-nota-entrada/empresa-exige-preco-venda-produto.js";
+import { precoVendaProdutoInformado } from "@/service/configuracao-nota-entrada/mapear-configuracao-nota-entrada.js";
 import { validarProdutoNaCalculadoraRtc } from "@/service/fiscal/validar-produto-calculadora-rtc.js";
 import { aplicarHerancaVariacao } from "@/service/produto/aplicar-heranca-variacao.js";
 import { persistirValorTotalIbsCbsProduto } from "@/service/produto/valor-total-ibs-cbs-produto.js";
@@ -47,6 +49,15 @@ export async function criarProdutoService({
 
 	if (!dadosProduto.idunidademedida) {
 		return httpBadRequest("Unidade de medida é obrigatória", {
+			code: "VALIDATION_ERROR",
+		});
+	}
+
+	const exigePrecoVenda = await empresaExigePrecoVendaProduto(
+		dadosProduto.idempresa,
+	);
+	if (exigePrecoVenda && !precoVendaProdutoInformado(dadosProduto.preco)) {
+		return httpBadRequest("Preço é obrigatório", {
 			code: "VALIDATION_ERROR",
 		});
 	}

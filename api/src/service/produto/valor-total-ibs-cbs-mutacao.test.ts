@@ -19,6 +19,12 @@ vi.mock("@/util/validar-ncm-catalogo.js", () => ({
 vi.mock("@/service/fiscal/validar-produto-calculadora-rtc.js", () => ({
 	validarProdutoNaCalculadoraRtc: vi.fn().mockResolvedValue(null),
 }));
+vi.mock(
+	"@/service/configuracao-nota-entrada/empresa-exige-preco-venda-produto.js",
+	() => ({
+		empresaExigePrecoVendaProduto: vi.fn().mockResolvedValue(true),
+	}),
+);
 vi.mock("@/service/produto/valor-total-ibs-cbs-produto.js", async () => {
 	const actual = await vi.importActual<
 		typeof import("@/service/produto/valor-total-ibs-cbs-produto.js")

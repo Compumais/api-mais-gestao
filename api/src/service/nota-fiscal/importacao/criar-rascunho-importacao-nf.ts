@@ -11,10 +11,11 @@ import { buscarCfopPorId } from "@/repositories/cfop-repositories.js";
 import { buscarEntidadePorCnpj, verificarUsuarioPertenceEmpresa } from "@/repositories/entidade-repositories.js";
 import { buscarPrimeiroLocalEstoqueEmpresa } from "@/repositories/local-estoque-repositories.js";
 import { criarNotaFiscalComItens } from "@/repositories/nota-fiscal-repositories.js";
+import { empresaUsaSugestoesVinculoProdutoImportacao } from "@/service/configuracao-nota-entrada/empresa-usa-sugestoes-vinculo-produto-importacao.js";
 import { garantirDestinatarioNfeEntradaDaEmpresa } from "@/service/nota-fiscal/garantir-destinatario-nfe-entrada.js";
-import { resolverTipoprodutoPorCfopEntrada } from "@/service/nota-fiscal/montar-dados-produto-nf-importacao.js";
 import { garantirNotaEntradaNaoDuplicada } from "@/service/nota-fiscal/garantir-nota-entrada-nao-duplicada.js";
 import { resolverVinculoProdutoImportacao } from "@/service/nota-fiscal/importacao/resolver-vinculo-produto-importacao.js";
+import { resolverTipoprodutoPorCfopEntrada } from "@/service/nota-fiscal/montar-dados-produto-nf-importacao.js";
 import { recalcularDadosConversao } from "@/util/calculo-importacao-nf.js";
 import { isCfopEntrada } from "@/util/cfop-entrada-validacao.js";
 import { resolverDataEntradaImportacao } from "@/util/data-competencia-nota-fiscal.js";
@@ -68,6 +69,7 @@ async function montarDadosImportacaoItem(
 	idfornecedor?: string | undefined,
 	ufEmitente?: string | undefined,
 	idlocalestoquePadrao?: string | undefined,
+	sugestoesHabilitadas = true,
 ): Promise<ItemMontadoImportacao> {
 	const fatorConversao = "1";
 	const quantidadeXml = itemXml.quantidade ?? "0";
@@ -87,8 +89,12 @@ async function montarDadosImportacaoItem(
 		descricao: itemXml.descricaoproduto,
 		ncm: itemXml.ncm,
 		unidade: itemXml.unidade,
+		sugestoesHabilitadas,
 	});
 	const produtoEncontrado = vinculo.produto;
+	const produtoSugerido = sugestoesHabilitadas
+		? vinculo.produtoSugerido
+		: undefined;
 
 	const ncm = await resolverNcmImportacao(idempresa, itemXml.ncm);
 	const cest = await resolverCestImportacao(idempresa, itemXml.cest);
@@ -144,18 +150,22 @@ async function montarDadosImportacaoItem(
 						codigo: produtoEncontrado.codigo ?? undefined,
 					}
 				: undefined,
-			...(vinculo.produtoSugerido
-				? { produtoSugerido: vinculo.produtoSugerido }
-				: {}),
-			...(vinculo.motivoVinculo
+			...(produtoSugerido ? { produtoSugerido } : {}),
+			...(sugestoesHabilitadas && vinculo.motivoVinculo
 				? { motivoVinculo: vinculo.motivoVinculo }
-				: {}),
-			...(vinculo.motivoTexto
+				: produtoEncontrado && vinculo.motivoVinculo
+					? { motivoVinculo: vinculo.motivoVinculo }
+					: {}),
+			...(sugestoesHabilitadas && vinculo.motivoTexto
 				? { motivoVinculoTexto: vinculo.motivoTexto }
-				: {}),
-			...(vinculo.confiancaVinculo
+				: produtoEncontrado && vinculo.motivoTexto
+					? { motivoVinculoTexto: vinculo.motivoTexto }
+					: {}),
+			...(sugestoesHabilitadas && vinculo.confiancaVinculo
 				? { confiancaVinculo: vinculo.confiancaVinculo }
-				: {}),
+				: produtoEncontrado && vinculo.confiancaVinculo
+					? { confiancaVinculo: vinculo.confiancaVinculo }
+					: {}),
 			vinculoRevisado: Boolean(produtoEncontrado),
 			confirmarCadastro: false,
 			unidadeXml: itemXml.unidade,
@@ -330,6 +340,8 @@ async function executarCriarRascunhoImportacaoNf({
 	const notaFiscalId = uuidv4();
 	const datahoraAtual = new Date().toISOString();
 	const localPadrao = await buscarPrimeiroLocalEstoqueEmpresa(idempresa);
+	const sugestoesHabilitadas =
+		await empresaUsaSugestoesVinculoProdutoImportacao(idempresa);
 
 	const notaFiscal: NovaNotaFiscal = {
 		id: notaFiscalId,
@@ -425,6 +437,7 @@ async function executarCriarRascunhoImportacaoNf({
 					entidadeFornecedor?.id,
 					dadosXml.ufemitente,
 					localPadrao?.id,
+					sugestoesHabilitadas,
 				),
 			),
 		);

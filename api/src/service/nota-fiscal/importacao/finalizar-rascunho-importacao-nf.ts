@@ -24,10 +24,8 @@ import {
 	buscarProdutoPorId,
 } from "@/repositories/produtos-repositories.js";
 import { criarAuditoriaService } from "@/service/auditoria/criar-auditoria.js";
-import {
-	payloadAlteraPrecoOuTributacaoIbsCbs,
-	persistirValorTotalIbsCbsPorId,
-} from "@/service/produto/valor-total-ibs-cbs-produto.js";
+import { empresaExigePrecoVendaProduto } from "@/service/configuracao-nota-entrada/empresa-exige-preco-venda-produto.js";
+import { precoVendaProdutoInformado } from "@/service/configuracao-nota-entrada/mapear-configuracao-nota-entrada.js";
 import { registrarCustosNfService } from "@/service/custo-produto/registrar-custos-nf.js";
 import { persistirLotesEntradaItemNf } from "@/service/lote/persistir-lotes-entrada-item-nf.js";
 import { arquivarXmlNotaFiscal } from "@/service/nota-fiscal/arquivar-xml-nota-fiscal.js";
@@ -49,6 +47,10 @@ import {
 	montarAtualizacaoProdutoNf,
 } from "@/service/nota-fiscal/vincular-ou-criar-produto.js";
 import { aplicarParametrizacaoTributosProduto } from "@/service/parametrizacao-tributos/aplicar-parametrizacao-tributos-produto.js";
+import {
+	payloadAlteraPrecoOuTributacaoIbsCbs,
+	persistirValorTotalIbsCbsPorId,
+} from "@/service/produto/valor-total-ibs-cbs-produto.js";
 import {
 	calcularCustoContabilItem,
 	calcularRateioItensImportacaoNf,
@@ -211,6 +213,7 @@ async function validarItensRascunho(
 		cfop: string | null;
 		idcfop?: string | null;
 	}>,
+	exigePrecoVenda: boolean,
 ): Promise<{ pendencias: string[]; avisos: string[] }> {
 	const pendencias: string[] = [];
 	const avisos: string[] = [];
@@ -298,6 +301,12 @@ async function validarItensRascunho(
 				`Item ${item.contador ?? "?"} (${dados.descricaoFornecedor}): informe a unidade de medida do produto`,
 			);
 		}
+
+		if (exigePrecoVenda && !precoVendaProdutoInformado(dados.precoVenda)) {
+			pendencias.push(
+				`Item ${item.contador ?? "?"} (${dados.descricaoFornecedor}): informe o preço de venda`,
+			);
+		}
 	}
 
 	return { pendencias, avisos };
@@ -343,8 +352,11 @@ export async function finalizarRascunhoImportacaoNfService({
 		dadosimportacao: item.dadosimportacao as DadosImportacaoItem | null,
 	}));
 
-	const { pendencias, avisos: avisosValidacao } =
-		await validarItensRascunho(itensComDados);
+	const exigePrecoVenda = await empresaExigePrecoVendaProduto(idempresa);
+	const { pendencias, avisos: avisosValidacao } = await validarItensRascunho(
+		itensComDados,
+		exigePrecoVenda,
+	);
 
 	if (pendencias.length > 0) {
 		return httpBadRequest(pendencias.join("; "));

@@ -28,13 +28,14 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { usePrecoVendaObrigatorio } from "@/hooks/use-configuracao-nota-entrada";
 import { useEmpresa } from "@/hooks/use-empresa";
 import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useProximoCodigo } from "@/hooks/use-proximo-codigo";
 import { useRascunhoAbaForm } from "@/hooks/use-rascunho-aba-form";
 import {
+	criarProdutoFormSchema,
 	type ProdutoFormData,
-	produtoFormSchema,
 } from "@/schemas/produtos.schema";
 import { entidadesService } from "@/services/entidades.service";
 import { gruposGourmetService } from "@/services/grupos-gourmet.service";
@@ -94,7 +95,7 @@ function buildProdutoPayload(
 		controlalote: data.controlalote ? 1 : 0,
 		controlavalidade: data.controlavalidade ? 1 : 0,
 		diasValidade: data.diasValidade ?? 0,
-		preco: data.preco,
+		preco: data.preco?.trim() ? data.preco : "",
 		tipo: data.tipo,
 		ippt: data.ippt,
 		origem: data.origem ?? 0,
@@ -209,6 +210,7 @@ export function ProdutoForm(props: ProdutoFormProps) {
 	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
+	const precoObrigatorio = usePrecoVendaObrigatorio(empresa?.id);
 
 	const modo = props.modo ?? "criar";
 	const isEdicao = modo === "editar";
@@ -227,7 +229,12 @@ export function ProdutoForm(props: ProdutoFormProps) {
 	const nomeProdutoPai = props.nomeProdutoPai ?? produtoPai?.nome;
 
 	const form = useForm<ProdutoFormData>({
-		resolver: zodResolver(produtoFormSchema) as Resolver<ProdutoFormData>,
+		resolver: ((values, context, options) =>
+			zodResolver(criarProdutoFormSchema(precoObrigatorio))(
+				values,
+				context,
+				options,
+			)) as Resolver<ProdutoFormData>,
 		shouldUnregister: false,
 		defaultValues: {
 			codigo: undefined,
@@ -827,7 +834,9 @@ export function ProdutoForm(props: ProdutoFormProps) {
 								)}
 
 								<Field data-invalid={!!errors.preco}>
-									<FieldLabel htmlFor="preco">Preço de venda *</FieldLabel>
+									<FieldLabel htmlFor="preco">
+										Preço de venda{precoObrigatorio ? " *" : ""}
+									</FieldLabel>
 									<MoneyInput
 										id="preco"
 										value={preco}

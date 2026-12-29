@@ -53,6 +53,8 @@ type ModalItemImportacaoProps = {
 	aberto: boolean;
 
 	onAbertoChange: (aberto: boolean) => void;
+
+	sugestoesHabilitadas?: boolean;
 };
 
 function calcularConversao(
@@ -157,6 +159,8 @@ export function ModalItemImportacao({
 	aberto,
 
 	onAbertoChange,
+
+	sugestoesHabilitadas = true,
 }: ModalItemImportacaoProps) {
 	const queryClient = useQueryClient();
 	const [dialogGrupoAberto, setDialogGrupoAberto] = useState(false);
@@ -344,7 +348,7 @@ export function ModalItemImportacao({
 								<p className="text-muted-foreground">{dados.motivoVinculoTexto}</p>
 							) : null}
 						</div>
-					) : dados.produtoSugerido ? (
+					) : sugestoesHabilitadas && dados.produtoSugerido ? (
 						<div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
 							<p className="font-medium">Sugestão ainda não confirmada</p>
 							<p>{dados.produtoSugerido.nome}</p>

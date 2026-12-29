@@ -1002,6 +1002,20 @@
                         "when": 1798045600000,
                         "tag": "0140_produtos_valor_total_ibscbs",
                         "breakpoints": true
+                    },
+                    {
+                        "idx": 142,
+                        "version": "7",
+                        "when": 1798132000000,
+                        "tag": "0141_configuracao_nota_entrada",
+                        "breakpoints": true
+                    },
+                    {
+                        "idx": 143,
+                        "version": "7",
+                        "when": 1798218400000,
+                        "tag": "0142_configuracao_nota_entrada_preco_venda",
+                        "breakpoints": true
                     }
                     ]
 }

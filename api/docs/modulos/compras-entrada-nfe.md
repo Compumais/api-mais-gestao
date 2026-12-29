@@ -10,10 +10,11 @@ Pedido e cotação de compra, importação de XML de entrada (rascunho, vínculo
 - `src/controllers/http/pedidos-compra/rotas.ts` — `/pedidos-compra`, converter cotação, cancelar.
 - `src/controllers/http/cotacoes-compra/rotas.ts` — `/cotacoes-compra`. Sem JWT: `GET /cotacoes-compra/publico/:token` e `POST /cotacoes-compra/publico/:token/propostas`. O restante está num `app.register` interno com `verifyJwt` (criar, listar, comparativo, `POST /cotacoes-compra/:id/gerar-pedidos`, abrir, encerrar, cancelar, buscar, atualizar, excluir).
 - `src/controllers/http/nfe-inbound/rotas.ts` — `/nfe-inbound/sync-status`, `/documentos`, `/sincronizar`, diagnosticar chave, manifestar ciência, importar, baixar XML.
+- `src/controllers/http/configuracao-nota-entrada/rotas.ts` — `GET/PUT /configuracao-nota-entrada`. Flags por empresa: `sugestoesvinculoproduto` e `obrigatoriedadeprecovenda` (ambas padrão ligadas).
 
 Services: `src/service/nota-fiscal/` (inclui `importacao/`), `pedidos-compra/`, `cotacoes-compra/`, `nfe-inbound/`.
 
-Schema: `drizzle/tables/nota-fiscal.ts`, `nota-fiscal-item.ts`, `nota-fiscal-item-lote.ts`, `nota-fiscal-xml.ts`, `pedido-compra.ts`, `pedido-compra-item.ts`, `cotacao-compra.ts` e itens/propostas, `nfe-inbound-documento.ts`, `empresa-nfe-sync.ts`.
+Schema: `drizzle/tables/nota-fiscal.ts`, `nota-fiscal-item.ts`, `nota-fiscal-item-lote.ts`, `nota-fiscal-xml.ts`, `pedido-compra.ts`, `pedido-compra-item.ts`, `cotacao-compra.ts` e itens/propostas, `nfe-inbound-documento.ts`, `empresa-nfe-sync.ts`, `configuracao-nota-entrada.ts`.
 
 Finalizar rascunho de importação grava a nota e pode cadastrar produtos, custo e movimento de estoque. Não tratar “rascunho” como dado descartável sem ler `finalizar-rascunho`.
 
@@ -37,6 +38,8 @@ Certificado e configuração de NF-e da empresa estão no módulo de emissão. I
 
 - Nota e itens são da empresa. Importação não autoriza nota de saída; emissão é outro módulo.
 - Rascunho tem ciclo próprio (criar, item, grupo padrão, cadastrar em massa, finalizar, excluir). Finalizar é o ponto que efetiva cadastro/estoque/custo.
+- Vínculo automático certo (de-para memorizado coerente e EAN/DUN exato coerente) permanece mesmo com sugestões desligadas. Sugestão por nome, código, EAN ambíguo ou de-para/EAN incoerente só aparece com `sugestoes_vinculo_produto = 1`. Sem registro de configuração, a flag vale ligada. Item pendente sem vínculo continua bloqueando a finalização.
+- Preço de venda continua obrigatório no cadastro e na finalização da importação enquanto `obrigatoriedade_preco_venda = 1` (padrão). Com a flag desligada, produto novo ou vinculado pode seguir sem preço de venda.
 - Abrir rascunho cuja chave ou emitente+número+série já existe confirmada devolve `notaExistenteConfirmada` (aviso + URL). Finalizar esse rascunho é bloqueado, mesmo sem chave, pelo mesmo critério.
 - Chave de acesso identifica documento inbound. Manifestação de ciência altera estado na SEFAZ; não repetir sem ler `manifestar-ciencia`.
 - NSU de sincronização fica em `empresa-nfe-sync`. Zerar NSU rebusca ou perde o ponto de leitura (efeito colateral não detalhado aqui: não apagar a tabela).
@@ -60,6 +63,10 @@ Produtos, fatores de conversão, estoque, custo, entidades (fornecedor), certifi
 
 - `src/service/nota-fiscal/listar-notas-fiscais.test.ts`
 - `src/service/nota-fiscal/montar-dados-produto-nf-importacao.test.ts`
+- `src/service/nota-fiscal/importacao/resolver-vinculo-produto-importacao.test.ts`
+- `src/service/configuracao-nota-entrada/configuracao-nota-entrada.test.ts`
+- `src/service/produto/criar-produto-preco-venda.test.ts`
+- `src/service/nota-fiscal/importacao/finalizar-rascunho-importacao-nf.test.ts`
 - `src/service/pedidos-compra/criar-pedido-compra.test.ts`
 - `src/service/nfe-inbound/tratar-erros-sefaz-dfe.test.ts`
 - `src/service/nfe-inbound/montar-mensagem-consulta-chave-sefaz.test.ts`

@@ -269,6 +269,9 @@ export interface TributacaoImportacaoItem {
 	icmsst?: string;
 	fcpst?: string;
 	percentualdifericms?: string;
+	mvaicmsst?: string;
+	cstipi?: string;
+	valorfcp?: string;
 	cstibs?: string;
 	classtributariaibs?: string;
 	baseibscbs?: string;
@@ -323,6 +326,12 @@ export interface DadosImportacaoItem {
 	idcfop?: string;
 	ncmXml?: string;
 	idncm?: string;
+	cestXml?: string;
+	tipoproduto?: string;
+	unidadeTributavelXml?: string;
+	quantidadeTributavelXml?: string;
+	precounitarioTributavelXml?: string;
+	rastrosXml?: Array<{ numeroLote?: string }>;
 	tributacao: TributacaoImportacaoItem;
 	rateio?: RateioCustoImportacaoItem;
 }

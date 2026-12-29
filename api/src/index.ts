@@ -30,6 +30,7 @@ import { codigosReduzidosContaContabilRotas } from "./controllers/http/codigo-re
 import { condicoesPagamentoRotas } from "./controllers/http/condicao-pagamento/rotas.js";
 import { configFinanceiroEmpresaRotas } from "./controllers/http/config-financeiro-empresa/rotas.js";
 import { configuracaoRotas } from "./controllers/http/configuracao/rotas.js";
+import { configuracaoNotaEntradaRotas } from "./controllers/http/configuracao-nota-entrada/rotas.js";
 import { configuracaoOrdemServicoRotas } from "./controllers/http/configuracao-ordem-servico/rotas.js";
 import { configuracaoPdvRotas } from "./controllers/http/configuracao-pdv/rotas.js";
 import { configuracaoPlataformaRotas } from "./controllers/http/configuracao-plataforma/rotas.js";
@@ -707,6 +708,7 @@ app.register(vendasPdvItemRotas);
 app.register(fechamentosCaixaRotas);
 app.register(atalhosPdvRotas);
 app.register(configuracaoPdvRotas);
+app.register(configuracaoNotaEntradaRotas);
 
 app.addHook("preHandler", verificarAcessoGarcom);
 app.addHook("preHandler", resolveEmpresaContext);

@@ -44,7 +44,7 @@ function percentualOpcional() {
 		}, "Percentual deve ser um número entre 0 e 999,99");
 }
 
-export const produtoFormSchema = z.object({
+const produtoFormCampos = z.object({
 	codigo: z
 		.number({ message: "Código é obrigatório" })
 		.int("Código deve ser um número inteiro")
@@ -69,13 +69,7 @@ export const produtoFormSchema = z.object({
 	idlocalestoque: z.string().optional().nullable(),
 	idgrupogourmet: z.string().optional().nullable(),
 	espizza: z.boolean().optional(),
-	preco: z
-		.string()
-		.min(1, "Preço é obrigatório")
-		.refine((valor) => {
-			const numero = Number.parseFloat(valor);
-			return !Number.isNaN(numero) && numero > 0;
-		}, "Preço deve ser maior que zero"),
+	preco: z.string(),
 	custoaquisicao: z
 		.string()
 		.optional()
@@ -261,4 +255,31 @@ export const produtoFormSchema = z.object({
 	}, z.number().int().positive().optional().nullable()),
 });
 
-export type ProdutoFormData = z.infer<typeof produtoFormSchema>;
+export function criarProdutoFormSchema(precoObrigatorio = true) {
+	return produtoFormCampos.superRefine((dados, ctx) => {
+		const preco = dados.preco?.trim() ?? "";
+		if (!preco) {
+			if (precoObrigatorio) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["preco"],
+					message: "Preço é obrigatório",
+				});
+			}
+			return;
+		}
+
+		const numero = Number.parseFloat(preco);
+		if (Number.isNaN(numero) || numero <= 0) {
+			ctx.addIssue({
+				code: "custom",
+				path: ["preco"],
+				message: "Preço deve ser maior que zero",
+			});
+		}
+	});
+}
+
+export const produtoFormSchema = criarProdutoFormSchema(true);
+
+export type ProdutoFormData = z.infer<typeof produtoFormCampos>;

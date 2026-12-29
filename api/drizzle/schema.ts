@@ -55,6 +55,7 @@ export * from "./tables/clientes-asaas.js";
 export * from "./tables/codigo-reduzido-conta-contabil.js";
 export * from "./tables/condicao-pagamento.js";
 export * from "./tables/configuracao-email-smtp.js";
+export * from "./tables/configuracao-nota-entrada.js";
 export * from "./tables/configuracao-ordem-servico.js";
 export * from "./tables/configuracao-pdv.js";
 export * from "./tables/configuracao-plataforma.js";

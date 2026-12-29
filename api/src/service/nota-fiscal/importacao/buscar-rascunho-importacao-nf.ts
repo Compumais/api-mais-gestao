@@ -13,11 +13,13 @@ import {
 	buscarNotaFiscalRascunhoPorId,
 	listarItensPorNotaFiscal,
 } from "@/repositories/nota-fiscal-repositories.js";
+import { empresaUsaSugestoesVinculoProdutoImportacao } from "@/service/configuracao-nota-entrada/empresa-usa-sugestoes-vinculo-produto-importacao.js";
 import {
 	localizarNotaEntradaConfirmadaDuplicada,
 	type NotaEntradaConfirmadaResumo,
 } from "@/service/nota-fiscal/garantir-nota-entrada-nao-duplicada.js";
 import { httpNaoEncontrado, httpOk, httpProibido } from "@/util/http-util.js";
+import { ocultarSugestoesVinculoImportacao } from "./ocultar-sugestoes-vinculo-importacao.js";
 import { reidratarTributosRascunhoImportacao } from "./reidratar-tributos-xml-importacao.js";
 
 type BuscarRascunhoImportacaoNfParametros = {
@@ -58,12 +60,19 @@ export async function buscarRascunhoImportacaoNfService({
 	}
 
 	const itens = await listarItensPorNotaFiscal(idRascunho);
+	const sugestoesHabilitadas =
+		await empresaUsaSugestoesVinculoProdutoImportacao(idempresa);
 
-	const itensComDados = itens.map((item) => ({
-		...item,
-		dadosimportacao:
-			(item.dadosimportacao as DadosImportacaoItem | null) ?? null,
-	}));
+	const itensComDados = itens.map((item) => {
+		const dados =
+			(item.dadosimportacao as DadosImportacaoItem | null) ?? null;
+		return {
+			...item,
+			dadosimportacao: sugestoesHabilitadas
+				? dados
+				: ocultarSugestoesVinculoImportacao(dados),
+		};
+	});
 
 	const { nota: notaComTributos, itens: itensComTributos } =
 		nota.arquivoxmlnotaoriginal

@@ -30,9 +30,9 @@ import { AjusteEstoqueDialog } from "@/app/(auth)/produtos/components/ajuste-est
 import { AlterarProdutosEmMassaDialog } from "@/app/(auth)/produtos/components/alterar-produtos-em-massa-dialog";
 import { GraficosProdutoModal } from "@/app/(auth)/produtos/components/graficos-produto-modal";
 import { HistoricoProdutoModal } from "@/app/(auth)/produtos/components/historico-produto-modal";
+import { ExportarProdutosDialog } from "@/app/(auth)/produtos/components/exportar-produtos-dialog";
 import { ImportarProdutosDialog } from "@/app/(auth)/produtos/components/importar-produtos-dialog";
 import { ModalComposicaoPrecoProduto } from "@/app/(auth)/produtos/components/modal-composicao-preco-produto";
-import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
 import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
 import { PersonalizarColunasDropdown } from "@/components/personalizar-colunas-dropdown";
 import { TableSkeleton } from "@/components/table-skeleton";
@@ -593,6 +593,25 @@ export default function ProdutosPage() {
 		carregandoMetaColunas || isLoading || isLoadingPreferencias;
 	const comFiltros =
 		!!qAplicado || filtrosColunaAtivos(filtrosColuna) || !!ordenarPor;
+	const filtrosExportacao = useMemo(() => {
+		if (!localStorageEmpresa) return undefined;
+		const { idempresa: _idempresa, ...filtros } = montarParamsFiltroProdutos({
+			idempresa: localStorageEmpresa.id,
+			qAplicado,
+			filtrosColuna,
+			ordenarPor,
+			ordem,
+			mostrarInativos,
+		});
+		return filtros;
+	}, [
+		localStorageEmpresa,
+		qAplicado,
+		filtrosColuna,
+		ordenarPor,
+		ordem,
+		mostrarInativos,
+	]);
 
 	return (
 		<PageContainer>
@@ -692,9 +711,10 @@ export default function ProdutosPage() {
 								</DropdownMenuItem>
 							</DropdownMenuContent>
 						</DropdownMenu>
-						<BotaoExportarGrade
-							nomeArquivo="produtos"
+						<ExportarProdutosDialog
 							desabilitado={!localStorageEmpresa}
+							idempresa={localStorageEmpresa?.id ?? ""}
+							filtros={filtrosExportacao}
 							obterGrade={async (escopo) =>
 								escopo === "visualizada"
 									? gradeDaTabela(table, "pagina")

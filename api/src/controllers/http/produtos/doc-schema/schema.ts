@@ -786,6 +786,7 @@ export const exportarProdutosSchema: FastifySchema = {
 			codigolistalc11603: { type: "string" },
 			codigonbs: { type: "string" },
 			somenteDivergencia: { type: "string", enum: ["true", "false"] },
+			filtrosColuna: { type: "string" },
 			ordenarPor: { type: "string" },
 			ordem: { type: "string", enum: ["asc", "desc"] },
 		},

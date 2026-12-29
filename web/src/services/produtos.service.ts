@@ -222,7 +222,7 @@ export interface CriarProdutoData
 	controlalote?: number | null;
 	controlavalidade?: number | null;
 	diasValidade?: number | null;
-	preco: string;
+	preco: string | null;
 	custoaquisicao?: string | null;
 	tipo?: string;
 	iat?: string | null;

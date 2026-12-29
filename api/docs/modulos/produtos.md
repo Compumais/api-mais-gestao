@@ -43,6 +43,7 @@ Grupo gourmet não usa `requireModulo(gourmet)` no `rotas.ts` lido. Conta mesa u
 ## Invariantes
 
 - Produto é da empresa. Inativar não é o mesmo que excluir (`PATCH /produtos/inativar/:id`).
+- Preço de venda é obrigatório no cadastro enquanto a empresa mantém `obrigatoriedade_preco_venda = 1` em `/configuracao-nota-entrada` (padrão). Com a flag desligada, o cadastro aceita produto sem preço.
 - Custo (`custoaquisicao`, `customedioinicial`, `precoultimacompra`) é lido na movimentação de estoque da nota quando o item não traz custo.
 - Tributação por CFOP e NCM/CEST do produto alimentam emissão. Não zerar campos fiscais “não usados” sem ler `tributacao-por-cfop`.
 - Reforma tributária do produto grava CST, cClassTrib, alíquotas nominais CBS/IBS UF/IBS Municipal, redução, diferimento e crédito presumido (`0139_produtos_reforma_tributaria`). `aliquotacbs` e `aliquotaiibs` continuam sendo as alíquotas efetivas da emissão. A simulação de preço com IBS/CBS continua em `POST /calculadora-rtc/precificacao`; o cadastro reusa esse cálculo.
@@ -51,6 +52,7 @@ Grupo gourmet não usa `requireModulo(gourmet)` no `rotas.ts` lido. Conta mesa u
 - Grade, filtro, ordenação e exportação de produtos usam o mesmo CEST da edição: `idcest` → `cest.codigo` (`cestCodigo`, 7 dígitos). O inteiro `produtos.cest` é legado e só entra se não houver cadastro.
 - NCM global (`idempresa` nulo) vem de `drizzle/seeds/ncm-vigente-20261229.json` (15.157 registros, Resolução Gecex 948/2026). `garantirNcmsGlobais()` / `seed:ncm` sincronizam por código normalizado, preservam `id` e não reescrevem `produtos.ncm`. Importação de produto recusa NCM fora da tabela vigente. Produto já cadastrado com NCM inválido aparece no relatório de qualidade (`pendencia=ncm_invalido`); a emissão não é bloqueada por isso.
 - Importação tem preview separado do commit.
+- A exportação da tela de produtos oferece dois layouts: a grade atual (padrão) e o modelo de importação (`GET /produtos/exportar`, mesmas colunas do template). O arquivo do modelo pode ser reimportado sem ajuste manual dos campos do modelo.
 - Fator de conversão entra na entrada de NF (unidade do fornecedor versus estoque).
 - Zod/schemas em `doc-schema/schema.ts` do controller. Services de custo validam acesso ao produto (`validar-acesso-produto.ts`).
 

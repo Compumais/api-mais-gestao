@@ -20,16 +20,17 @@ Parâmetros da empresa (fiscal, série, impressão, integração), preferência 
 
 Valores de `tab` confirmados em `configuracoes/page.tsx`:
 
-`tema`, `notificacoes`, `empresa-fiscal`, `nfe`, `nfce`, `nfse`, `ordem-servico`, `modelos-impressao`, `integracao`, `integracoes-contabeis`, `relatorios`, `impressao`, `pdv`
+`tema`, `notificacoes`, `empresa-fiscal`, `nfe`, `nota-entrada`, `nfce`, `nfse`, `ordem-servico`, `modelos-impressao`, `integracao`, `integracoes-contabeis`, `relatorios`, `impressao`, `estoque`, `pdv`
 
 O menu aponta explicitamente para `?tab=integracoes-contabeis` e a busca para `?tab=pdv`. O estado inicial lê `searchParams` uma vez (`useState(tabInicial)`). Trocar a query depois de montar **não** está ligado a um `useEffect`: deep link só vale na entrada.
 
 ## Services / hooks
 
 - `src/services/configuracao.service.ts` — hook `use-configuracao.ts`
-- `src/services/configuracao-usuario.service.ts` — `["preferencias-ui-usuario"]` (menu e colunas de várias listas)
+- `src/services/configuracao-usuario.service.ts` — `["preferencias-ui-usuario"]` (menu e colunas de várias listas, inclusive `itens-nota-entrada`)
 - `src/services/empresa-fiscal.service.ts`
 - `src/services/nfe-configuracao.service.ts`, `nfce-configuracao.service.ts`, `nfse-configuracao.service.ts`
+- `src/services/configuracao-nota-entrada.service.ts` — hook `use-configuracao-nota-entrada.ts`. Flags `sugestoes_vinculo_produto` e `obrigatoriedade_preco_venda` (padrão `"1"`) na aba `nota-entrada`.
 - `src/services/terminal-pdv.service.ts` — `["terminais-pdv"]`, `["nfce-series"]`
 - `src/services/usuarios.service.ts`, `src/services/auditoria.service.ts`, `src/services/email.service.ts`, `src/services/automacao.service.ts` (agendamentos), `src/services/notificacoes.service.ts`
 - `src/services/dominio.service.ts` na aba contábil
@@ -54,6 +55,7 @@ Séries NF-e: componente `nfe-series-section.tsx` usa `queryKey` por ambiente (`
 ## O que não remover
 
 - Abas `empresa-fiscal`, `nfe`, `nfce`, `nfse` e os schemas. Emissão, PDV e NFS-e param de funcionar na prática se a série/ambiente sumir da UI (a API pode até guardar o dado; o usuário não edita).
+- Aba `nota-entrada` (`/configuracoes?tab=nota-entrada`). Sem ela o cliente não desliga as sugestões de vínculo na importação nem a obrigatoriedade de preço de venda.
 - Aba `ordem-servico` e modelos de impressão.
 - Aba `integracoes-contabeis` com o valor exato da query (o menu não abre a aba por clique interno se o nome mudar).
 - Zod de usuário/perfil. Limite de usuários do plano (`maxusuarios` em `useEntitlements`) — o bloqueio de criar usuário além do limite na UI: não confirmado neste arquivo; o limite de **empresas** está no `CompanyToogle`.

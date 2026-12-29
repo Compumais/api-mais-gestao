@@ -11,12 +11,16 @@ vi.mock("@/repositories/nota-fiscal-repositories.js");
 vi.mock("@/repositories/cfop-repositories.js");
 vi.mock("@/service/nota-fiscal/importacao/resolver-vinculo-produto-importacao.js");
 vi.mock("@/service/nota-fiscal/montar-dados-produto-nf-importacao.js");
+vi.mock(
+	"@/service/configuracao-nota-entrada/empresa-usa-sugestoes-vinculo-produto-importacao.js",
+);
 vi.mock("./resolver-referencias-importacao.js");
 
 import * as empresaRepo from "@/repositories/empresa-repositories.js";
 import * as entidadeRepo from "@/repositories/entidade-repositories.js";
 import * as localEstoqueRepo from "@/repositories/local-estoque-repositories.js";
 import * as notaFiscalRepo from "@/repositories/nota-fiscal-repositories.js";
+import * as sugestoesFlag from "@/service/configuracao-nota-entrada/empresa-usa-sugestoes-vinculo-produto-importacao.js";
 import * as vinculoProduto from "@/service/nota-fiscal/importacao/resolver-vinculo-produto-importacao.js";
 import * as tipoProduto from "@/service/nota-fiscal/montar-dados-produto-nf-importacao.js";
 import * as referencias from "./resolver-referencias-importacao.js";
@@ -49,6 +53,9 @@ describe("criarRascunhoImportacaoNfService IBS/CBS", () => {
 		vi.mocked(vinculoProduto.resolverVinculoProdutoImportacao).mockResolvedValue(
 			{},
 		);
+		vi.mocked(
+			sugestoesFlag.empresaUsaSugestoesVinculoProdutoImportacao,
+		).mockResolvedValue(true);
 		vi.mocked(referencias.resolverNcmImportacao).mockResolvedValue(undefined);
 		vi.mocked(referencias.resolverCestImportacao).mockResolvedValue(undefined);
 		vi.mocked(referencias.resolverUnidadeImportacao).mockResolvedValue(
@@ -264,5 +271,88 @@ describe("criarRascunhoImportacaoNfService IBS/CBS", () => {
 		expect(
 			vinculoProduto.resolverVinculoProdutoImportacao,
 		).not.toHaveBeenCalled();
+	});
+
+	it("com sugestões ligadas grava o produto sugerido no rascunho", async () => {
+		vi.mocked(vinculoProduto.resolverVinculoProdutoImportacao).mockResolvedValue(
+			{
+				produtoSugerido: {
+					id: "prod-desc",
+					nome: "Batata Mais Batata",
+					codigo: 82,
+				},
+				motivoVinculo: "descricao",
+				motivoTexto: "Nome parecido encontrado.",
+				confiancaVinculo: "baixa",
+			},
+		);
+
+		const resultado = await criarRascunhoImportacaoNfService({
+			idusuario: "usuario-1",
+			idempresa: "empresa-1",
+			xml: xmlIbsCbs,
+		});
+
+		expect(resultado.success).toBe(true);
+		expect(
+			vinculoProduto.resolverVinculoProdutoImportacao,
+		).toHaveBeenCalledWith(
+			expect.objectContaining({ sugestoesHabilitadas: true }),
+		);
+		const [, itens] = vi.mocked(notaFiscalRepo.criarNotaFiscalComItens).mock
+			.calls[0] as [
+			unknown,
+			Array<{
+				dadosimportacao?: {
+					produtoSugerido?: { id: string };
+					statusVinculo?: string;
+				};
+			}>,
+		];
+		expect(itens[0]?.dadosimportacao?.produtoSugerido?.id).toBe("prod-desc");
+		expect(itens[0]?.dadosimportacao?.statusVinculo).toBe("pendente");
+	});
+
+	it("com sugestões desligadas não grava produto sugerido e deixa o item pendente", async () => {
+		vi.mocked(
+			sugestoesFlag.empresaUsaSugestoesVinculoProdutoImportacao,
+		).mockResolvedValue(false);
+		vi.mocked(vinculoProduto.resolverVinculoProdutoImportacao).mockResolvedValue(
+			{
+				produtoSugerido: {
+					id: "prod-desc",
+					nome: "Batata Mais Batata",
+					codigo: 82,
+				},
+				motivoVinculo: "descricao",
+				motivoTexto: "Nome parecido encontrado.",
+				confiancaVinculo: "baixa",
+			},
+		);
+
+		const resultado = await criarRascunhoImportacaoNfService({
+			idusuario: "usuario-1",
+			idempresa: "empresa-1",
+			xml: xmlIbsCbs,
+		});
+
+		expect(resultado.success).toBe(true);
+		expect(
+			vinculoProduto.resolverVinculoProdutoImportacao,
+		).toHaveBeenCalledWith(
+			expect.objectContaining({ sugestoesHabilitadas: false }),
+		);
+		const [, itens] = vi.mocked(notaFiscalRepo.criarNotaFiscalComItens).mock
+			.calls[0] as [
+			unknown,
+			Array<{
+				dadosimportacao?: {
+					produtoSugerido?: { id: string };
+					statusVinculo?: string;
+				};
+			}>,
+		];
+		expect(itens[0]?.dadosimportacao?.produtoSugerido).toBeUndefined();
+		expect(itens[0]?.dadosimportacao?.statusVinculo).toBe("pendente");
 	});
 });
