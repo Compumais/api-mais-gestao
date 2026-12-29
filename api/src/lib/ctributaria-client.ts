@@ -407,6 +407,7 @@ export function criarCredenciaisCtributariaDeConfiguracao(
 		aud: config.aud,
 		login: config.login,
 		secretCriptografado: config.secretcriptografado,
+		secretJaEhSha1: true,
 		jwtSecretCriptografado: config.jwtsecretcriptografado,
 		formatoAuthHeader:
 			config.formatoauthheader === "bearer" ? "bearer" : "raw",

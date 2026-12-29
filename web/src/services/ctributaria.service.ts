@@ -282,10 +282,15 @@ export const ctributariaService = {
 
 	async listarEnvios(params: ListarEnviosParams): Promise<CtributariaEnvio[]> {
 		const { data } = await api.get<
-			CtributariaEnvio[] | { itens?: CtributariaEnvio[]; data?: CtributariaEnvio[] }
+			| CtributariaEnvio[]
+			| {
+					envios?: CtributariaEnvio[];
+					itens?: CtributariaEnvio[];
+					data?: CtributariaEnvio[];
+			  }
 		>("/ctributaria/envios", { params });
 		if (Array.isArray(data)) return data;
-		return data.itens ?? data.data ?? [];
+		return data.envios ?? data.itens ?? data.data ?? [];
 	},
 
 	async dispararEnvio(payload: {
@@ -312,10 +317,15 @@ export const ctributariaService = {
 
 	async listarLotes(params: ListarLotesParams): Promise<CtributariaLote[]> {
 		const { data } = await api.get<
-			CtributariaLote[] | { itens?: CtributariaLote[]; data?: CtributariaLote[] }
+			| CtributariaLote[]
+			| {
+					lotes?: CtributariaLote[];
+					itens?: CtributariaLote[];
+					data?: CtributariaLote[];
+			  }
 		>("/ctributaria/lotes", { params });
 		if (Array.isArray(data)) return data;
-		return data.itens ?? data.data ?? [];
+		return data.lotes ?? data.itens ?? data.data ?? [];
 	},
 
 	async listarItensLote(
