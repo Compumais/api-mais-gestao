@@ -233,7 +233,7 @@ export function ProdutoAbaImpostos({
 		setConsultaAberta(true);
 		try {
 			const res = await consultarProduto({
-				idproduto: produtoId,
+				idproduto: produtoId ?? undefined,
 				codigo: codigoWatch ? String(codigoWatch) : undefined,
 				ean: eanWatch ? String(eanWatch) : undefined,
 			});
