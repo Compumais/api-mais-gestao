@@ -52,6 +52,9 @@ import { CelulaLocalEstoqueImportacao } from "./celula-local-estoque-importacao"
 import { DialogCadastrarEmMassaImportacao } from "./dialog-cadastrar-em-massa-importacao";
 import {
 	GRID_IMPORTACAO_CABECALHO,
+	GRID_IMPORTACAO_CANTO_CABECALHO,
+	GRID_IMPORTACAO_CELULA_CABECALHO,
+	GRID_IMPORTACAO_CELULA_FIXA,
 	GRID_IMPORTACAO_COL_ACOES,
 	GRID_IMPORTACAO_COL_CFOP,
 	GRID_IMPORTACAO_COL_CHECK,
@@ -442,7 +445,9 @@ export function GridItensImportacao({
 								<TableHead
 									className={cn(
 										GRID_IMPORTACAO_COL_CHECK,
+										GRID_IMPORTACAO_CELULA_CABECALHO,
 										GRID_IMPORTACAO_FUNDO_CABECALHO,
+										GRID_IMPORTACAO_CANTO_CABECALHO,
 									)}
 								>
 									<Checkbox
@@ -460,7 +465,9 @@ export function GridItensImportacao({
 								<TableHead
 									className={cn(
 										GRID_IMPORTACAO_COL_INDICE,
+										GRID_IMPORTACAO_CELULA_CABECALHO,
 										GRID_IMPORTACAO_FUNDO_CABECALHO,
+										GRID_IMPORTACAO_CANTO_CABECALHO,
 									)}
 								>
 									#
@@ -468,7 +475,9 @@ export function GridItensImportacao({
 								<TableHead
 									className={cn(
 										GRID_IMPORTACAO_COL_FORNECEDOR,
+										GRID_IMPORTACAO_CELULA_CABECALHO,
 										GRID_IMPORTACAO_FUNDO_CABECALHO,
+										GRID_IMPORTACAO_CANTO_CABECALHO,
 									)}
 								>
 									Produto (fornecedor)
@@ -476,42 +485,107 @@ export function GridItensImportacao({
 								<TableHead
 									className={cn(
 										GRID_IMPORTACAO_COL_ESTOQUE,
+										GRID_IMPORTACAO_CELULA_CABECALHO,
 										GRID_IMPORTACAO_FUNDO_CABECALHO,
+										GRID_IMPORTACAO_CANTO_CABECALHO,
 									)}
 								>
 									Produto estoque
 								</TableHead>
-								<TableHead className={GRID_IMPORTACAO_COL_LOCAL}>
+								<TableHead
+									className={cn(
+										GRID_IMPORTACAO_COL_LOCAL,
+										GRID_IMPORTACAO_CELULA_CABECALHO,
+									)}
+								>
 									Local estoque
 								</TableHead>
-								<TableHead className={GRID_IMPORTACAO_COL_CFOP}>
+								<TableHead
+									className={cn(
+										GRID_IMPORTACAO_COL_CFOP,
+										GRID_IMPORTACAO_CELULA_CABECALHO,
+									)}
+								>
 									CFOP entrada
 								</TableHead>
-								<TableHead className={GRID_IMPORTACAO_COL_NCM}>NCM</TableHead>
-								<TableHead className={GRID_IMPORTACAO_COL_CLASSTRIB}>
+								<TableHead
+									className={cn(
+										GRID_IMPORTACAO_COL_NCM,
+										GRID_IMPORTACAO_CELULA_CABECALHO,
+									)}
+								>
+									NCM
+								</TableHead>
+								<TableHead
+									className={cn(
+										GRID_IMPORTACAO_COL_CLASSTRIB,
+										GRID_IMPORTACAO_CELULA_CABECALHO,
+									)}
+								>
 									cClassTrib
 								</TableHead>
-								<TableHead className={GRID_IMPORTACAO_COL_VALOR}>IBS</TableHead>
-								<TableHead className={GRID_IMPORTACAO_COL_VALOR}>CBS</TableHead>
-								<TableHead className={GRID_IMPORTACAO_COL_QTD}>
+								<TableHead
+									className={cn(
+										GRID_IMPORTACAO_COL_VALOR,
+										GRID_IMPORTACAO_CELULA_CABECALHO,
+									)}
+								>
+									IBS
+								</TableHead>
+								<TableHead
+									className={cn(
+										GRID_IMPORTACAO_COL_VALOR,
+										GRID_IMPORTACAO_CELULA_CABECALHO,
+									)}
+								>
+									CBS
+								</TableHead>
+								<TableHead
+									className={cn(
+										GRID_IMPORTACAO_COL_QTD,
+										GRID_IMPORTACAO_CELULA_CABECALHO,
+									)}
+								>
 									Qtd NF
 								</TableHead>
-								<TableHead className={GRID_IMPORTACAO_COL_FATOR}>
+								<TableHead
+									className={cn(
+										GRID_IMPORTACAO_COL_FATOR,
+										GRID_IMPORTACAO_CELULA_CABECALHO,
+									)}
+								>
 									Fator
 								</TableHead>
-								<TableHead className={GRID_IMPORTACAO_COL_VALOR}>
+								<TableHead
+									className={cn(
+										GRID_IMPORTACAO_COL_VALOR,
+										GRID_IMPORTACAO_CELULA_CABECALHO,
+									)}
+								>
 									Unit. estoque
 								</TableHead>
-								<TableHead className={GRID_IMPORTACAO_COL_VALOR}>
+								<TableHead
+									className={cn(
+										GRID_IMPORTACAO_COL_VALOR,
+										GRID_IMPORTACAO_CELULA_CABECALHO,
+									)}
+								>
 									Total
 								</TableHead>
-								<TableHead className={GRID_IMPORTACAO_COL_STATUS}>
+								<TableHead
+									className={cn(
+										GRID_IMPORTACAO_COL_STATUS,
+										GRID_IMPORTACAO_CELULA_CABECALHO,
+									)}
+								>
 									Status
 								</TableHead>
 								<TableHead
 									className={cn(
 										GRID_IMPORTACAO_COL_ACOES,
+										GRID_IMPORTACAO_CELULA_CABECALHO,
 										GRID_IMPORTACAO_FUNDO_CABECALHO,
+										GRID_IMPORTACAO_CANTO_CABECALHO,
 									)}
 								>
 									Ações
@@ -528,13 +602,15 @@ export function GridItensImportacao({
 											<TableCell
 												className={cn(
 													GRID_IMPORTACAO_COL_CHECK,
-													"z-20 bg-background",
+													GRID_IMPORTACAO_CELULA_FIXA,
+													"bg-background",
 												)}
 											/>
 											<TableCell
 												className={cn(
 													GRID_IMPORTACAO_COL_INDICE,
-													"z-20 bg-background text-muted-foreground text-xs",
+													GRID_IMPORTACAO_CELULA_FIXA,
+													"bg-background text-muted-foreground text-xs",
 												)}
 											>
 												{item.contador}
@@ -560,7 +636,7 @@ export function GridItensImportacao({
 										<TableCell
 											className={cn(
 												GRID_IMPORTACAO_COL_CHECK,
-												"z-20",
+												GRID_IMPORTACAO_CELULA_FIXA,
 												fundoSticky,
 											)}
 										>
@@ -573,7 +649,8 @@ export function GridItensImportacao({
 										<TableCell
 											className={cn(
 												GRID_IMPORTACAO_COL_INDICE,
-												"z-20 text-muted-foreground text-xs",
+												GRID_IMPORTACAO_CELULA_FIXA,
+												"text-muted-foreground text-xs",
 												fundoSticky,
 											)}
 										>
@@ -582,7 +659,7 @@ export function GridItensImportacao({
 										<TableCell
 											className={cn(
 												GRID_IMPORTACAO_COL_FORNECEDOR,
-												"z-20",
+												GRID_IMPORTACAO_CELULA_FIXA,
 												fundoSticky,
 											)}
 										>
@@ -608,7 +685,7 @@ export function GridItensImportacao({
 										<TableCell
 											className={cn(
 												GRID_IMPORTACAO_COL_ESTOQUE,
-												"z-20",
+												GRID_IMPORTACAO_CELULA_FIXA,
 												fundoSticky,
 											)}
 										>
@@ -696,7 +773,7 @@ export function GridItensImportacao({
 										<TableCell
 											className={cn(
 												GRID_IMPORTACAO_COL_ACOES,
-												"z-20",
+												GRID_IMPORTACAO_CELULA_FIXA,
 												fundoSticky,
 											)}
 										>

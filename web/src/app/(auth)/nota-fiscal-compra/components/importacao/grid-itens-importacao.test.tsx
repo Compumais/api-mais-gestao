@@ -2,16 +2,38 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cn } from "@/lib/utils";
 import type { NotaFiscalItemImportacao } from "@/services/nota-fiscal.service";
 import { GridItensImportacao } from "./grid-itens-importacao";
 import {
+	GRID_IMPORTACAO_CABECALHO,
+	GRID_IMPORTACAO_CANTO_CABECALHO,
+	GRID_IMPORTACAO_CELULA_CABECALHO,
+	GRID_IMPORTACAO_CELULA_FIXA,
 	GRID_IMPORTACAO_COL_ACOES,
+	GRID_IMPORTACAO_COL_CHECK,
 	GRID_IMPORTACAO_COL_ESTOQUE,
 	GRID_IMPORTACAO_COL_FORNECEDOR,
+	GRID_IMPORTACAO_COL_NCM,
+	GRID_IMPORTACAO_FUNDO_CABECALHO,
 	GRID_IMPORTACAO_SCROLL,
 	GRID_IMPORTACAO_TABELA,
 	offsetsStickyConferemComLarguras,
 } from "./grid-itens-importacao-layout";
+
+function zIndexDaClasse(className: string): number {
+	const match = className.match(/(?:^|\s)z-(\d+)(?:\s|$)/);
+	return match ? Number(match[1]) : 0;
+}
+
+function fundoOpaco(className: string): boolean {
+	return (
+		/\bbg-muted\b/.test(className) &&
+		!/\bbg-muted\//.test(className) &&
+		!/\bbg-transparent\b/.test(className) &&
+		!/\bdark:bg-transparent\b/.test(className)
+	);
+}
 
 vi.mock("@/services/local-estoque.service", () => ({
 	localEstoqueService: {
@@ -227,6 +249,61 @@ describe("layout da grade de revisão da NF de compra", () => {
 		expect(GRID_IMPORTACAO_TABELA).toContain("min-w-max");
 	});
 
+	it("mantém cabeçalho sticky no topo, fundo sólido e hierarquia de z-index", () => {
+		const cabecalhoThead = cn(
+			"bg-muted/40 [&_tr]:border-b dark:bg-transparent",
+			GRID_IMPORTACAO_CABECALHO,
+		);
+		const cabecalhoNcm = cn(
+			GRID_IMPORTACAO_COL_NCM,
+			GRID_IMPORTACAO_CELULA_CABECALHO,
+		);
+		const cantoFornecedor = cn(
+			GRID_IMPORTACAO_COL_FORNECEDOR,
+			GRID_IMPORTACAO_CELULA_CABECALHO,
+			GRID_IMPORTACAO_FUNDO_CABECALHO,
+			GRID_IMPORTACAO_CANTO_CABECALHO,
+		);
+		const cantoAcoes = cn(
+			GRID_IMPORTACAO_COL_ACOES,
+			GRID_IMPORTACAO_CELULA_CABECALHO,
+			GRID_IMPORTACAO_FUNDO_CABECALHO,
+			GRID_IMPORTACAO_CANTO_CABECALHO,
+		);
+		const colunaFixaCorpo = cn(
+			GRID_IMPORTACAO_COL_CHECK,
+			GRID_IMPORTACAO_CELULA_FIXA,
+			"bg-green-50 dark:bg-green-950",
+		);
+
+		expect(GRID_IMPORTACAO_CABECALHO).toContain("sticky");
+		expect(GRID_IMPORTACAO_CABECALHO).toContain("top-0");
+		expect(cabecalhoThead).toContain("sticky");
+		expect(cabecalhoThead).toContain("top-0");
+		expect(cabecalhoThead).not.toContain("dark:bg-transparent");
+		expect(fundoOpaco(cabecalhoThead)).toBe(true);
+		expect(cabecalhoNcm).toContain("sticky");
+		expect(cabecalhoNcm).toContain("top-0");
+		expect(fundoOpaco(cabecalhoNcm)).toBe(true);
+		expect(fundoOpaco(cantoFornecedor)).toBe(true);
+		expect(fundoOpaco(cantoAcoes)).toBe(true);
+		expect(colunaFixaCorpo).toContain("z-30");
+		expect(colunaFixaCorpo).not.toContain("z-20");
+
+		const zCelulaRolavel = 0;
+		const zColunaFixa = zIndexDaClasse(colunaFixaCorpo);
+		const zCabecalho = zIndexDaClasse(cabecalhoNcm);
+		const zCantoEsquerdo = zIndexDaClasse(cantoFornecedor);
+		const zCantoDireito = zIndexDaClasse(cantoAcoes);
+
+		expect(zColunaFixa).toBe(30);
+		expect(zCabecalho).toBeGreaterThan(zColunaFixa);
+		expect(zColunaFixa).toBeGreaterThan(zCelulaRolavel);
+		expect(zCantoEsquerdo).toBeGreaterThan(zCabecalho);
+		expect(zCantoDireito).toBeGreaterThan(zCabecalho);
+		expect(zCantoEsquerdo).toBeGreaterThan(zColunaFixa);
+	});
+
 	it("renderiza colunas fixas, texto truncado e rolagem sem sobrepor produto e valores", () => {
 		renderGrid();
 
@@ -239,11 +316,28 @@ describe("layout da grade de revisão da NF de compra", () => {
 		const cabecalhoFornecedor = screen.getByText("Produto (fornecedor)");
 		const cabecalhoEstoque = screen.getByText("Produto estoque");
 		const cabecalhoAcoes = screen.getByText("Ações");
+		const cabecalhoNcm = screen.getByText("NCM");
+		const cabecalhoThead = scroll.querySelector("[data-slot=table-header]");
+		expect(cabecalhoThead?.className).toContain("sticky");
+		expect(cabecalhoThead?.className).toContain("top-0");
+		expect(cabecalhoThead?.className).not.toContain("dark:bg-transparent");
+		expect(cabecalhoNcm.className).toContain("sticky");
+		expect(cabecalhoNcm.className).toContain("top-0");
+		expect(cabecalhoNcm.className).toContain("bg-muted");
+		expect(cabecalhoNcm.className).toContain("z-40");
 		expect(cabecalhoFornecedor.className).toContain("sticky");
 		expect(cabecalhoFornecedor.className).toContain("left-20");
 		expect(cabecalhoFornecedor.className).toContain("max-w-60");
+		expect(cabecalhoFornecedor.className).toContain("z-50");
+		expect(cabecalhoFornecedor.className).toContain("bg-muted");
 		expect(cabecalhoEstoque.className).toContain("left-80");
+		expect(cabecalhoEstoque.className).toContain("z-50");
 		expect(cabecalhoAcoes.className).toContain("right-0");
+		expect(cabecalhoAcoes.className).toContain("z-50");
+
+		const celulaFornecedor = screen.getByText(DESCRICAO_LONGA).closest("td");
+		expect(celulaFornecedor?.className).toContain("z-30");
+		expect(celulaFornecedor?.className).not.toContain("z-20");
 
 		const nomeFornecedor = screen.getByText(DESCRICAO_LONGA);
 		const nomeEstoque = screen.getByText(PRODUTO_ESTOQUE_LONGO);
