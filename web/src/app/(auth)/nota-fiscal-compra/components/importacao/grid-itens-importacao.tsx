@@ -38,6 +38,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import {
 	type BuscarRascunhoImportacaoResponse,
 	type DadosImportacaoItem,
@@ -49,6 +50,25 @@ import { CelulaCfopEntradaImportacao } from "./celula-cfop-entrada-importacao";
 import { CelulaFatorConversaoImportacao } from "./celula-fator-conversao-importacao";
 import { CelulaLocalEstoqueImportacao } from "./celula-local-estoque-importacao";
 import { DialogCadastrarEmMassaImportacao } from "./dialog-cadastrar-em-massa-importacao";
+import {
+	GRID_IMPORTACAO_CABECALHO,
+	GRID_IMPORTACAO_COL_ACOES,
+	GRID_IMPORTACAO_COL_CFOP,
+	GRID_IMPORTACAO_COL_CHECK,
+	GRID_IMPORTACAO_COL_CLASSTRIB,
+	GRID_IMPORTACAO_COL_ESTOQUE,
+	GRID_IMPORTACAO_COL_FATOR,
+	GRID_IMPORTACAO_COL_FORNECEDOR,
+	GRID_IMPORTACAO_COL_INDICE,
+	GRID_IMPORTACAO_COL_LOCAL,
+	GRID_IMPORTACAO_COL_NCM,
+	GRID_IMPORTACAO_COL_QTD,
+	GRID_IMPORTACAO_COL_STATUS,
+	GRID_IMPORTACAO_COL_VALOR,
+	GRID_IMPORTACAO_FUNDO_CABECALHO,
+	GRID_IMPORTACAO_SCROLL,
+	GRID_IMPORTACAO_TABELA,
+} from "./grid-itens-importacao-layout";
 import { LocalizarProdutoDialog } from "./localizar-produto-dialog";
 import { ModalComposicaoPrecoImportacao } from "./modal-composicao-preco-importacao";
 import { ModalItemImportacao } from "./modal-item-importacao";
@@ -78,6 +98,41 @@ function statusCor(item: NotaFiscalItemImportacao): string {
 	return "bg-red-50 dark:bg-red-950/20";
 }
 
+function statusCorSticky(item: NotaFiscalItemImportacao): string {
+	const dados = item.dadosimportacao;
+	if (dados?.produtoSugerido && dados.statusVinculo === "pendente") {
+		return "bg-yellow-50 dark:bg-yellow-950 group-hover:bg-yellow-100 dark:group-hover:bg-yellow-900";
+	}
+	if (!dados || dados.statusVinculo === "pendente") {
+		return "bg-red-50 dark:bg-red-950 group-hover:bg-red-100 dark:group-hover:bg-red-900";
+	}
+	const pendencias = listarPendenciasCamposImportacao([item]);
+	if (pendencias.length > 0) {
+		return "bg-yellow-50 dark:bg-yellow-950 group-hover:bg-yellow-100 dark:group-hover:bg-yellow-900";
+	}
+	if (dados.statusVinculo === "vinculado" || dados.statusVinculo === "novo") {
+		return "bg-green-50 dark:bg-green-950 group-hover:bg-green-100 dark:group-hover:bg-green-900";
+	}
+	return "bg-red-50 dark:bg-red-950 group-hover:bg-red-100 dark:group-hover:bg-red-900";
+}
+
+function TextoTruncado({
+	texto,
+	className,
+}: {
+	texto: string;
+	className?: string;
+}) {
+	return (
+		<Tooltip>
+			<TooltipTrigger asChild>
+				<p className={cn("truncate", className)}>{texto}</p>
+			</TooltipTrigger>
+			<TooltipContent className="max-w-sm">{texto}</TooltipContent>
+		</Tooltip>
+	);
+}
+
 function statusBadge(item: NotaFiscalItemImportacao) {
 	const dados = item.dadosimportacao;
 	if (!dados) return <Badge variant="destructive">Sem dados</Badge>;
@@ -86,7 +141,10 @@ function statusBadge(item: NotaFiscalItemImportacao) {
 
 	if (dados.statusVinculo === "pendente") {
 		return dados.produtoSugerido ? (
-			<Badge variant="outline" className="border-amber-500 text-amber-700 flex gap-1">
+			<Badge
+				variant="outline"
+				className="border-amber-500 text-amber-700 flex gap-1"
+			>
 				<IconAlertCircle className="size-3" />
 				Sugestão
 			</Badge>
@@ -99,7 +157,10 @@ function statusBadge(item: NotaFiscalItemImportacao) {
 	}
 	if (dados.statusVinculo === "vinculado") {
 		return temPendencia ? (
-			<Badge variant="outline" className="border-amber-500 text-amber-600 flex gap-1">
+			<Badge
+				variant="outline"
+				className="border-amber-500 text-amber-600 flex gap-1"
+			>
 				<IconAlertCircle className="size-3" />
 				Ajustar Vínculo
 			</Badge>
@@ -112,7 +173,10 @@ function statusBadge(item: NotaFiscalItemImportacao) {
 	}
 	if (dados.statusVinculo === "novo") {
 		return temPendencia ? (
-			<Badge variant="outline" className="border-amber-500 text-amber-600 flex gap-1">
+			<Badge
+				variant="outline"
+				className="border-amber-500 text-amber-600 flex gap-1"
+			>
 				<IconAlertCircle className="size-3" />
 				Ajustar Cadastro
 			</Badge>
@@ -133,58 +197,53 @@ function podeDesvincular(dados: DadosImportacaoItem): boolean {
 function exibirProdutoCadastro(dados: DadosImportacaoItem) {
 	if (dados.produtoEncontrado) {
 		return (
-			<div className="min-w-[180px] max-w-[280px] space-y-0.5">
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<p className="text-sm font-medium whitespace-normal">
-							{dados.produtoEncontrado.nome}
-						</p>
-					</TooltipTrigger>
-					<TooltipContent>{dados.produtoEncontrado.nome}</TooltipContent>
-				</Tooltip>
+			<div className="w-full min-w-0 space-y-0.5">
+				<TextoTruncado
+					texto={dados.produtoEncontrado.nome}
+					className="text-sm font-medium"
+				/>
 				<div className="flex gap-2 text-xs text-muted-foreground">
 					{dados.produtoEncontrado.codigo != null ? (
 						<span>Cód. {dados.produtoEncontrado.codigo}</span>
 					) : null}
 				</div>
 				{dados.motivoVinculoTexto ? (
-					<p className="text-xs text-muted-foreground whitespace-normal">
-						{dados.motivoVinculoTexto}
-					</p>
+					<TextoTruncado
+						texto={dados.motivoVinculoTexto}
+						className="text-xs text-muted-foreground"
+					/>
 				) : null}
 			</div>
 		);
 	}
 	if (dados.produtoSugerido) {
 		return (
-			<div className="min-w-[180px] max-w-[280px] space-y-0.5">
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<p className="text-sm font-medium whitespace-normal">
-							Sugestão: {dados.produtoSugerido.nome}
-						</p>
-					</TooltipTrigger>
-					<TooltipContent>{dados.produtoSugerido.nome}</TooltipContent>
-				</Tooltip>
+			<div className="w-full min-w-0 space-y-0.5">
+				<TextoTruncado
+					texto={`Sugestão: ${dados.produtoSugerido.nome}`}
+					className="text-sm font-medium"
+				/>
 				{dados.produtoSugerido.codigo != null ? (
 					<p className="text-xs text-muted-foreground">
 						Cód. {dados.produtoSugerido.codigo}
 					</p>
 				) : null}
 				{dados.motivoVinculoTexto ? (
-					<p className="text-xs text-amber-700 dark:text-amber-400 whitespace-normal">
-						{dados.motivoVinculoTexto}
-					</p>
+					<TextoTruncado
+						texto={dados.motivoVinculoTexto}
+						className="text-xs text-amber-700 dark:text-amber-400"
+					/>
 				) : null}
 			</div>
 		);
 	}
 	if (dados.statusVinculo === "novo") {
 		return (
-			<div className="min-w-[140px] max-w-[220px]">
-				<p className="text-sm font-medium text-amber-700 dark:text-amber-400">
-					Cadastrar na finalização
-				</p>
+			<div className="w-full min-w-0">
+				<TextoTruncado
+					texto="Cadastrar na finalização"
+					className="text-sm font-medium text-amber-700 dark:text-amber-400"
+				/>
 				{dados.codigoProduto != null ? (
 					<p className="text-xs text-muted-foreground">
 						Cód. {dados.codigoProduto}
@@ -202,37 +261,70 @@ const formatCurrency = (value: string | null | undefined) => {
 	if (!value) return "-";
 	const num = parseFloat(value);
 	if (Number.isNaN(num)) return value;
-	return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(num);
+	return new Intl.NumberFormat("pt-BR", {
+		style: "currency",
+		currency: "BRL",
+	}).format(num);
 };
 
-function listarItensPendentesCadastro(itens: NotaFiscalItemImportacao[]): NotaFiscalItemImportacao[] {
-	return itens.filter((item) => item.dadosimportacao?.statusVinculo === "pendente");
+function listarItensPendentesCadastro(
+	itens: NotaFiscalItemImportacao[],
+): NotaFiscalItemImportacao[] {
+	return itens.filter(
+		(item) => item.dadosimportacao?.statusVinculo === "pendente",
+	);
 }
 
-export function GridItensImportacao({ idempresa, idRascunho, itens, idgrupoPadrao }: GridItensImportacaoProps) {
+export function GridItensImportacao({
+	idempresa,
+	idRascunho,
+	itens,
+	idgrupoPadrao,
+}: GridItensImportacaoProps) {
 	const queryClient = useQueryClient();
 	const [selectedIds, setSelectedIds] = useState<string[]>([]);
-	const [itemLocalizar, setItemLocalizar] = useState<NotaFiscalItemImportacao | null>(null);
-	const [modoVinculo, setModoVinculo] = useState<"unitario" | "massa">("unitario");
+	const [itemLocalizar, setItemLocalizar] =
+		useState<NotaFiscalItemImportacao | null>(null);
+	const [modoVinculo, setModoVinculo] = useState<"unitario" | "massa">(
+		"unitario",
+	);
 	const [isBulkLinking, setIsBulkLinking] = useState(false);
-	const [itemModal, setItemModal] = useState<NotaFiscalItemImportacao | null>(null);
-	const [itemComposicao, setItemComposicao] = useState<NotaFiscalItemImportacao | null>(null);
+	const [itemModal, setItemModal] = useState<NotaFiscalItemImportacao | null>(
+		null,
+	);
+	const [itemComposicao, setItemComposicao] =
+		useState<NotaFiscalItemImportacao | null>(null);
 	const [dialogMassaAberto, setDialogMassaAberto] = useState(false);
 
 	const itensPendentes = listarItensPendentesCadastro(itens);
 
 	const { mutate: atualizarItem, isPending } = useMutation({
-		mutationFn: (params: { idItem: string; dados: Parameters<typeof notaFiscalService.atualizarItemRascunhoImportacao>[2] }) =>
-			notaFiscalService.atualizarItemRascunhoImportacao(idRascunho, params.idItem, params.dados),
-		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["rascunho-importacao-nf", idRascunho] }),
+		mutationFn: (params: {
+			idItem: string;
+			dados: Parameters<
+				typeof notaFiscalService.atualizarItemRascunhoImportacao
+			>[2];
+		}) =>
+			notaFiscalService.atualizarItemRascunhoImportacao(
+				idRascunho,
+				params.idItem,
+				params.dados,
+			),
+		onSuccess: () =>
+			queryClient.invalidateQueries({
+				queryKey: ["rascunho-importacao-nf", idRascunho],
+			}),
 		onError: (error: Error) => toast.error(error.message),
 	});
 
 	const alternarSelecao = (id: string) => {
-		setSelectedIds((atual) => atual.includes(id) ? atual.filter((i) => i !== id) : [...atual, id]);
+		setSelectedIds((atual) =>
+			atual.includes(id) ? atual.filter((i) => i !== id) : [...atual, id],
+		);
 	};
 
-	const selecionarTodosPendentes = () => setSelectedIds(itensPendentes.map((i) => i.id));
+	const selecionarTodosPendentes = () =>
+		setSelectedIds(itensPendentes.map((i) => i.id));
 	const desmarcarTodos = () => setSelectedIds([]);
 
 	const abrirLocalizarUnitario = (item: NotaFiscalItemImportacao) => {
@@ -248,9 +340,13 @@ export function GridItensImportacao({ idempresa, idRascunho, itens, idgrupoPadra
 	};
 
 	const marcarCadastro = (item: NotaFiscalItemImportacao) => {
-		atualizarItem({ idItem: item.id, dados: { idempresa, statusVinculo: "novo" } }, {
-			onSuccess: () => toast.success("Produto marcado para cadastro na finalização"),
-		});
+		atualizarItem(
+			{ idItem: item.id, dados: { idempresa, statusVinculo: "novo" } },
+			{
+				onSuccess: () =>
+					toast.success("Produto marcado para cadastro na finalização"),
+			},
+		);
 	};
 
 	const confirmarSugestao = (item: NotaFiscalItemImportacao) => {
@@ -268,17 +364,29 @@ export function GridItensImportacao({ idempresa, idRascunho, itens, idgrupoPadra
 	};
 
 	const desvincular = (item: NotaFiscalItemImportacao) => {
-		atualizarItem({ idItem: item.id, dados: { idempresa, statusVinculo: "pendente" } }, {
-			onSuccess: () => toast.success("Vínculo removido"),
-		});
+		atualizarItem(
+			{ idItem: item.id, dados: { idempresa, statusVinculo: "pendente" } },
+			{
+				onSuccess: () => toast.success("Vínculo removido"),
+			},
+		);
 	};
 
 	const atualizarCfop = (item: NotaFiscalItemImportacao, idcfop: string) => {
-		atualizarItem({ idItem: item.id, dados: { idempresa, idcfop: idcfop || undefined } });
+		atualizarItem({
+			idItem: item.id,
+			dados: { idempresa, idcfop: idcfop || undefined },
+		});
 	};
 
-	const atualizarLocalEstoque = (item: NotaFiscalItemImportacao, idlocalestoque: string | null) => {
-		atualizarItem({ idItem: item.id, dados: { idempresa, idlocalestoque: idlocalestoque || null } });
+	const atualizarLocalEstoque = (
+		item: NotaFiscalItemImportacao,
+		idlocalestoque: string | null,
+	) => {
+		atualizarItem({
+			idItem: item.id,
+			dados: { idempresa, idlocalestoque: idlocalestoque || null },
+		});
 	};
 
 	return (
@@ -287,10 +395,18 @@ export function GridItensImportacao({ idempresa, idRascunho, itens, idgrupoPadra
 				<div className="flex items-center gap-2">
 					<Checkbox
 						id="selecionar-todos-pendentes"
-						checked={selectedIds.length === itensPendentes.length && itensPendentes.length > 0}
-						onCheckedChange={(checked) => checked ? selecionarTodosPendentes() : desmarcarTodos()}
+						checked={
+							selectedIds.length === itensPendentes.length &&
+							itensPendentes.length > 0
+						}
+						onCheckedChange={(checked) =>
+							checked ? selecionarTodosPendentes() : desmarcarTodos()
+						}
 					/>
-					<Label htmlFor="selecionar-todos-pendentes" className="text-sm text-muted-foreground">
+					<Label
+						htmlFor="selecionar-todos-pendentes"
+						className="text-sm text-muted-foreground"
+					>
 						Selecionar todos os pendentes
 					</Label>
 				</div>
@@ -316,208 +432,381 @@ export function GridItensImportacao({ idempresa, idRascunho, itens, idgrupoPadra
 				</div>
 			</div>
 			<TooltipProvider>
-			<div className="max-h-[min(70vh,720px)] overflow-auto rounded-md border">
-				<Table className="min-w-[1280px]">
-					<TableHeader className="sticky top-0 z-10 bg-card">
-						<TableRow>
-							<TableHead className="sticky left-0 z-20 w-10 bg-card">
-								<Checkbox
-									id="todos-itens"
-									checked={selectedIds.length === itens.length && itens.length > 0}
-									onCheckedChange={(checked) => checked ? setSelectedIds(itens.map((i) => i.id)) : desmarcarTodos()}
-								/>
-							</TableHead>
-							<TableHead className="sticky left-10 z-20 w-10 bg-card">#</TableHead>
-							<TableHead className="sticky left-20 z-20 min-w-[220px] bg-card">Produto (fornecedor)</TableHead>
-							<TableHead className="sticky left-[300px] z-20 min-w-[220px] bg-card">Produto estoque</TableHead>
-							<TableHead>Local estoque</TableHead>
-							<TableHead>CFOP entrada</TableHead>
-							<TableHead>NCM</TableHead>
-							<TableHead>cClassTrib</TableHead>
-							<TableHead>IBS</TableHead>
-							<TableHead>CBS</TableHead>
-							<TableHead>Qtd NF</TableHead>
-							<TableHead className="w-24">Fator</TableHead>
-							<TableHead>Unit. estoque</TableHead>
-							<TableHead>Total</TableHead>
-							<TableHead>Status</TableHead>
-							<TableHead className="sticky right-0 z-20 w-52 bg-card text-right">Ações</TableHead>
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{itens.map((item) => {
-							const dados = item.dadosimportacao;
-							if (!dados) return (
-								<TableRow key={item.id}>
-									<TableCell />
-									<TableCell className="text-muted-foreground text-xs">{item.contador}</TableCell>
-									<TableCell colSpan={14}><span className="text-destructive text-sm">Sem dados de importação</span></TableCell>
-								</TableRow>
-							);
+				<div
+					className={GRID_IMPORTACAO_SCROLL}
+					data-testid="grid-itens-importacao-scroll"
+				>
+					<Table className={GRID_IMPORTACAO_TABELA}>
+						<TableHeader className={GRID_IMPORTACAO_CABECALHO}>
+							<TableRow>
+								<TableHead
+									className={cn(
+										GRID_IMPORTACAO_COL_CHECK,
+										GRID_IMPORTACAO_FUNDO_CABECALHO,
+									)}
+								>
+									<Checkbox
+										id="todos-itens"
+										checked={
+											selectedIds.length === itens.length && itens.length > 0
+										}
+										onCheckedChange={(checked) =>
+											checked
+												? setSelectedIds(itens.map((i) => i.id))
+												: desmarcarTodos()
+										}
+									/>
+								</TableHead>
+								<TableHead
+									className={cn(
+										GRID_IMPORTACAO_COL_INDICE,
+										GRID_IMPORTACAO_FUNDO_CABECALHO,
+									)}
+								>
+									#
+								</TableHead>
+								<TableHead
+									className={cn(
+										GRID_IMPORTACAO_COL_FORNECEDOR,
+										GRID_IMPORTACAO_FUNDO_CABECALHO,
+									)}
+								>
+									Produto (fornecedor)
+								</TableHead>
+								<TableHead
+									className={cn(
+										GRID_IMPORTACAO_COL_ESTOQUE,
+										GRID_IMPORTACAO_FUNDO_CABECALHO,
+									)}
+								>
+									Produto estoque
+								</TableHead>
+								<TableHead className={GRID_IMPORTACAO_COL_LOCAL}>
+									Local estoque
+								</TableHead>
+								<TableHead className={GRID_IMPORTACAO_COL_CFOP}>
+									CFOP entrada
+								</TableHead>
+								<TableHead className={GRID_IMPORTACAO_COL_NCM}>NCM</TableHead>
+								<TableHead className={GRID_IMPORTACAO_COL_CLASSTRIB}>
+									cClassTrib
+								</TableHead>
+								<TableHead className={GRID_IMPORTACAO_COL_VALOR}>IBS</TableHead>
+								<TableHead className={GRID_IMPORTACAO_COL_VALOR}>CBS</TableHead>
+								<TableHead className={GRID_IMPORTACAO_COL_QTD}>
+									Qtd NF
+								</TableHead>
+								<TableHead className={GRID_IMPORTACAO_COL_FATOR}>
+									Fator
+								</TableHead>
+								<TableHead className={GRID_IMPORTACAO_COL_VALOR}>
+									Unit. estoque
+								</TableHead>
+								<TableHead className={GRID_IMPORTACAO_COL_VALOR}>
+									Total
+								</TableHead>
+								<TableHead className={GRID_IMPORTACAO_COL_STATUS}>
+									Status
+								</TableHead>
+								<TableHead
+									className={cn(
+										GRID_IMPORTACAO_COL_ACOES,
+										GRID_IMPORTACAO_FUNDO_CABECALHO,
+									)}
+								>
+									Ações
+								</TableHead>
+							</TableRow>
+						</TableHeader>
+						<TableBody>
+							{itens.map((item) => {
+								const dados = item.dadosimportacao;
+								const fundoSticky = statusCorSticky(item);
+								if (!dados)
+									return (
+										<TableRow key={item.id} className="group">
+											<TableCell
+												className={cn(
+													GRID_IMPORTACAO_COL_CHECK,
+													"z-20 bg-background",
+												)}
+											/>
+											<TableCell
+												className={cn(
+													GRID_IMPORTACAO_COL_INDICE,
+													"z-20 bg-background text-muted-foreground text-xs",
+												)}
+											>
+												{item.contador}
+											</TableCell>
+											<TableCell colSpan={14}>
+												<span className="text-destructive text-sm">
+													Sem dados de importação
+												</span>
+											</TableCell>
+										</TableRow>
+									);
 
-							const pendente = dados.statusVinculo === "pendente";
-							const mostrarDesvincular = podeDesvincular(dados);
+								const pendente = dados.statusVinculo === "pendente";
+								const mostrarDesvincular = podeDesvincular(dados);
+								const descricaoFornecedor =
+									dados.descricaoFornecedor ?? item.descricao ?? "";
 
-							return (
-								<TableRow key={item.id} className={statusCor(item)}>
-									<TableCell className="sticky left-0 z-10 bg-inherit">
-										<Checkbox
-											id={`item-sel-${item.id}`}
-											checked={selectedIds.includes(item.id)}
-											onCheckedChange={() => alternarSelecao(item.id)}
-										/>
-									</TableCell>
-									<TableCell className="sticky left-10 z-10 bg-inherit text-muted-foreground text-xs">{item.contador}</TableCell>
-									<TableCell className="sticky left-20 z-10 bg-inherit">
-										<div className="min-w-[180px] max-w-[280px] space-y-0.5">
-											<Tooltip>
-												<TooltipTrigger asChild>
-													<p className="text-sm font-medium whitespace-normal">{dados.descricaoFornecedor ?? item.descricao}</p>
-												</TooltipTrigger>
-												<TooltipContent>{dados.descricaoFornecedor ?? item.descricao}</TooltipContent>
-											</Tooltip>
-											<div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-												{dados.codigoFornecedor ? <span>Cód. {dados.codigoFornecedor}</span> : null}
-												{dados.eanXml ? <span className="font-mono">EAN {dados.eanXml}</span> : null}
+								return (
+									<TableRow
+										key={item.id}
+										className={cn("group", statusCor(item))}
+									>
+										<TableCell
+											className={cn(
+												GRID_IMPORTACAO_COL_CHECK,
+												"z-20",
+												fundoSticky,
+											)}
+										>
+											<Checkbox
+												id={`item-sel-${item.id}`}
+												checked={selectedIds.includes(item.id)}
+												onCheckedChange={() => alternarSelecao(item.id)}
+											/>
+										</TableCell>
+										<TableCell
+											className={cn(
+												GRID_IMPORTACAO_COL_INDICE,
+												"z-20 text-muted-foreground text-xs",
+												fundoSticky,
+											)}
+										>
+											{item.contador}
+										</TableCell>
+										<TableCell
+											className={cn(
+												GRID_IMPORTACAO_COL_FORNECEDOR,
+												"z-20",
+												fundoSticky,
+											)}
+										>
+											<div className="w-full min-w-0 space-y-0.5">
+												<TextoTruncado
+													texto={descricaoFornecedor}
+													className="text-sm font-medium"
+												/>
+												<div className="flex min-w-0 flex-wrap gap-x-2 text-xs text-muted-foreground">
+													{dados.codigoFornecedor ? (
+														<span className="truncate">
+															Cód. {dados.codigoFornecedor}
+														</span>
+													) : null}
+													{dados.eanXml ? (
+														<span className="truncate font-mono">
+															EAN {dados.eanXml}
+														</span>
+													) : null}
+												</div>
 											</div>
-										</div>
-									</TableCell>
-									<TableCell className="sticky left-[300px] z-10 bg-inherit">{exibirProdutoCadastro(dados)}</TableCell>
-									<TableCell>
-										<CelulaLocalEstoqueImportacao
-											idempresa={idempresa}
-											idlocalestoque={dados.idlocalestoque ?? item.idlocalestoque}
-											disabled={isPending}
-											onChange={(idlocal) => atualizarLocalEstoque(item, idlocal)}
-										/>
-									</TableCell>
-									<TableCell>
-										<CelulaCfopEntradaImportacao
-											idempresa={idempresa}
-											idcfop={dados.idcfop}
-											disabled={isPending}
-											tributacao={dados.tributacao}
-											onChange={(idcfop) => atualizarCfop(item, idcfop)}
-										/>
-									</TableCell>
-									<TableCell>{dados.ncmXml ?? item.ncm ?? "-"}</TableCell>
-									<TableCell className="font-mono text-xs">
-										{dados.tributacao.classtributariaibs ??
-											item.classtributariaibs ??
-											"-"}
-									</TableCell>
-									<TableCell className="whitespace-nowrap">
-										{formatCurrency(
-											dados.tributacao.valoribs ?? item.valoribs,
-										)}
-									</TableCell>
-									<TableCell className="whitespace-nowrap">
-										{formatCurrency(
-											dados.tributacao.valorcbs ?? item.valorcbs,
-										)}
-									</TableCell>
-									<TableCell>{dados.quantidadeXml ?? item.quantidade}</TableCell>
-									<TableCell>
-										<CelulaFatorConversaoImportacao
-											idempresa={idempresa}
-											idRascunho={idRascunho}
-											idItem={item.id}
-											fatorAtual={dados.fatorConversao ?? "1"}
-											disabled={isPending}
-										/>
-									</TableCell>
-									<TableCell className="whitespace-nowrap">
-										<p>{formatCurrency(dados.precounitarioEstoque ?? dados.precounitarioXml ?? item.precounitario)}</p>
-										{dados.fatorConversao !== "1" ? (
-											<p className="text-xs text-muted-foreground">NF: {formatCurrency(dados.precounitarioXml ?? item.precounitario)}</p>
-										) : null}
-									</TableCell>
-									<TableCell className="whitespace-nowrap">{formatCurrency(item.total)}</TableCell>
-									<TableCell>{statusBadge(item)}</TableCell>
-									<TableCell className="sticky right-0 z-10 bg-inherit">
-										<div className="flex items-center justify-end gap-1">
-											{dados.produtoSugerido && pendente ? (
+										</TableCell>
+										<TableCell
+											className={cn(
+												GRID_IMPORTACAO_COL_ESTOQUE,
+												"z-20",
+												fundoSticky,
+											)}
+										>
+											{exibirProdutoCadastro(dados)}
+										</TableCell>
+										<TableCell className={GRID_IMPORTACAO_COL_LOCAL}>
+											<CelulaLocalEstoqueImportacao
+												idempresa={idempresa}
+												idlocalestoque={
+													dados.idlocalestoque ?? item.idlocalestoque
+												}
+												disabled={isPending}
+												onChange={(idlocal) =>
+													atualizarLocalEstoque(item, idlocal)
+												}
+											/>
+										</TableCell>
+										<TableCell className={GRID_IMPORTACAO_COL_CFOP}>
+											<CelulaCfopEntradaImportacao
+												idempresa={idempresa}
+												idcfop={dados.idcfop}
+												disabled={isPending}
+												tributacao={dados.tributacao}
+												onChange={(idcfop) => atualizarCfop(item, idcfop)}
+											/>
+										</TableCell>
+										<TableCell className={GRID_IMPORTACAO_COL_NCM}>
+											{dados.ncmXml ?? item.ncm ?? "-"}
+										</TableCell>
+										<TableCell
+											className={cn(
+												GRID_IMPORTACAO_COL_CLASSTRIB,
+												"font-mono text-xs",
+											)}
+										>
+											{dados.tributacao.classtributariaibs ??
+												item.classtributariaibs ??
+												"-"}
+										</TableCell>
+										<TableCell className={GRID_IMPORTACAO_COL_VALOR}>
+											{formatCurrency(
+												dados.tributacao.valoribs ?? item.valoribs,
+											)}
+										</TableCell>
+										<TableCell className={GRID_IMPORTACAO_COL_VALOR}>
+											{formatCurrency(
+												dados.tributacao.valorcbs ?? item.valorcbs,
+											)}
+										</TableCell>
+										<TableCell className={GRID_IMPORTACAO_COL_QTD}>
+											{dados.quantidadeXml ?? item.quantidade}
+										</TableCell>
+										<TableCell className={GRID_IMPORTACAO_COL_FATOR}>
+											<CelulaFatorConversaoImportacao
+												idempresa={idempresa}
+												idRascunho={idRascunho}
+												idItem={item.id}
+												fatorAtual={dados.fatorConversao ?? "1"}
+												disabled={isPending}
+											/>
+										</TableCell>
+										<TableCell className={GRID_IMPORTACAO_COL_VALOR}>
+											<p>
+												{formatCurrency(
+													dados.precounitarioEstoque ??
+														dados.precounitarioXml ??
+														item.precounitario,
+												)}
+											</p>
+											{dados.fatorConversao !== "1" ? (
+												<p className="text-xs text-muted-foreground">
+													NF:{" "}
+													{formatCurrency(
+														dados.precounitarioXml ?? item.precounitario,
+													)}
+												</p>
+											) : null}
+										</TableCell>
+										<TableCell className={GRID_IMPORTACAO_COL_VALOR}>
+											{formatCurrency(item.total)}
+										</TableCell>
+										<TableCell className={GRID_IMPORTACAO_COL_STATUS}>
+											{statusBadge(item)}
+										</TableCell>
+										<TableCell
+											className={cn(
+												GRID_IMPORTACAO_COL_ACOES,
+												"z-20",
+												fundoSticky,
+											)}
+										>
+											<div className="flex items-center justify-end gap-1 whitespace-nowrap">
+												{dados.produtoSugerido && pendente ? (
+													<Button
+														type="button"
+														size="sm"
+														variant="outline"
+														disabled={isPending}
+														onClick={() => confirmarSugestao(item)}
+													>
+														Confirmar
+													</Button>
+												) : null}
 												<Button
 													type="button"
 													size="sm"
 													variant="outline"
 													disabled={isPending}
-													onClick={() => confirmarSugestao(item)}
+													onClick={() => abrirLocalizarUnitario(item)}
 												>
-													Confirmar
+													<IconLink className="mr-1 size-3.5" />
+													{pendente ? "Vincular" : "Trocar vínculo"}
 												</Button>
-											) : null}
-											<Button
-												type="button"
-												size="sm"
-												variant="outline"
-												disabled={isPending}
-												onClick={() => abrirLocalizarUnitario(item)}
-											>
-												<IconLink className="mr-1 size-3.5" />
-												{pendente ? "Vincular" : "Trocar vínculo"}
-											</Button>
-											{!pendente ? (
-												<Button type="button" size="sm" variant="outline" onClick={() => setItemModal(item)}>
-													<IconPencil className="mr-1 size-3.5" />
-													Editar
-												</Button>
-											) : null}
-											<DropdownMenu>
-												<DropdownMenuTrigger asChild>
-													<Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" disabled={isPending}>
-														<IconDotsVertical className="size-4" />
+												{!pendente ? (
+													<Button
+														type="button"
+														size="sm"
+														variant="outline"
+														onClick={() => setItemModal(item)}
+													>
+														<IconPencil className="mr-1 size-3.5" />
+														Editar
 													</Button>
-												</DropdownMenuTrigger>
-												<DropdownMenuContent align="end">
-													<DropdownMenuItem onClick={() => setItemComposicao(item)}>
-														<IconCalculator className="mr-2 size-4" />
-														Composição de preço
-													</DropdownMenuItem>
-													{pendente ? (
-														<>
-															<DropdownMenuItem onClick={() => abrirLocalizarUnitario(item)}>
-																<IconLink className="mr-2 size-4" />
-																Localizar produto
-															</DropdownMenuItem>
-															<DropdownMenuItem onClick={() => marcarCadastro(item)}>
-																<IconPlus className="mr-2 size-4" />
-																Cadastrar produto
-															</DropdownMenuItem>
-															<DropdownMenuSeparator />
-															<DropdownMenuItem onClick={() => setItemModal(item)}>
-																<IconPencil className="mr-2 size-4" />
-																Editar detalhes
-															</DropdownMenuItem>
-														</>
-													) : (
-														<DropdownMenuItem onClick={() => abrirLocalizarUnitario(item)}>
-															<IconLink className="mr-2 size-4" />
-															Trocar vínculo
+												) : null}
+												<DropdownMenu>
+													<DropdownMenuTrigger asChild>
+														<Button
+															type="button"
+															variant="ghost"
+															size="icon"
+															className="size-8 shrink-0"
+															disabled={isPending}
+														>
+															<IconDotsVertical className="size-4" />
+														</Button>
+													</DropdownMenuTrigger>
+													<DropdownMenuContent align="end">
+														<DropdownMenuItem
+															onClick={() => setItemComposicao(item)}
+														>
+															<IconCalculator className="mr-2 size-4" />
+															Composição de preço
 														</DropdownMenuItem>
-													)}
-													{mostrarDesvincular ? (
-														<>
-															<DropdownMenuSeparator />
-															<DropdownMenuItem variant="destructive" onClick={() => desvincular(item)}>
-																<IconLinkOff className="mr-2 size-4" />
-																Desvincular
+														{pendente ? (
+															<>
+																<DropdownMenuItem
+																	onClick={() => abrirLocalizarUnitario(item)}
+																>
+																	<IconLink className="mr-2 size-4" />
+																	Localizar produto
+																</DropdownMenuItem>
+																<DropdownMenuItem
+																	onClick={() => marcarCadastro(item)}
+																>
+																	<IconPlus className="mr-2 size-4" />
+																	Cadastrar produto
+																</DropdownMenuItem>
+																<DropdownMenuSeparator />
+																<DropdownMenuItem
+																	onClick={() => setItemModal(item)}
+																>
+																	<IconPencil className="mr-2 size-4" />
+																	Editar detalhes
+																</DropdownMenuItem>
+															</>
+														) : (
+															<DropdownMenuItem
+																onClick={() => abrirLocalizarUnitario(item)}
+															>
+																<IconLink className="mr-2 size-4" />
+																Trocar vínculo
 															</DropdownMenuItem>
-														</>
-													) : null}
-												</DropdownMenuContent>
-											</DropdownMenu>
-										</div>
-									</TableCell>
-								</TableRow>
-							);
-						})}
-					</TableBody>
-				</Table>
-			</div>
+														)}
+														{mostrarDesvincular ? (
+															<>
+																<DropdownMenuSeparator />
+																<DropdownMenuItem
+																	variant="destructive"
+																	onClick={() => desvincular(item)}
+																>
+																	<IconLinkOff className="mr-2 size-4" />
+																	Desvincular
+																</DropdownMenuItem>
+															</>
+														) : null}
+													</DropdownMenuContent>
+												</DropdownMenu>
+											</div>
+										</TableCell>
+									</TableRow>
+								);
+							})}
+						</TableBody>
+					</Table>
+				</div>
 			</TooltipProvider>
 
-			{(itemLocalizar || isBulkLinking) ? (
+			{itemLocalizar || isBulkLinking ? (
 				<LocalizarProdutoDialog
 					idempresa={idempresa}
 					idRascunho={idRascunho}
@@ -570,7 +859,9 @@ export function GridItensImportacao({ idempresa, idRascunho, itens, idgrupoPadra
 	);
 }
 
-export function contarPendenciasItens(itens: BuscarRascunhoImportacaoResponse["itens"]): string[] {
+export function contarPendenciasItens(
+	itens: BuscarRascunhoImportacaoResponse["itens"],
+): string[] {
 	const pendencias: string[] = [];
 	for (const item of itens) {
 		const dados = item.dadosimportacao;
@@ -579,10 +870,14 @@ export function contarPendenciasItens(itens: BuscarRascunhoImportacaoResponse["i
 			continue;
 		}
 		if (dados.statusVinculo === "pendente") {
-			pendencias.push(`Item ${item.contador}: ${dados.descricaoFornecedor} — produto pendente`);
+			pendencias.push(
+				`Item ${item.contador}: ${dados.descricaoFornecedor} — produto pendente`,
+			);
 		}
 		if (dados.confiancaVinculo === "baixa" && dados.vinculoRevisado !== true) {
-			pendencias.push(`Item ${item.contador}: ${dados.descricaoFornecedor} — sugestão de baixa confiança não revisada`);
+			pendencias.push(
+				`Item ${item.contador}: ${dados.descricaoFornecedor} — sugestão de baixa confiança não revisada`,
+			);
 		}
 	}
 	return pendencias;

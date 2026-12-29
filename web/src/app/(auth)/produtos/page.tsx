@@ -32,8 +32,8 @@ import { GraficosProdutoModal } from "@/app/(auth)/produtos/components/graficos-
 import { HistoricoProdutoModal } from "@/app/(auth)/produtos/components/historico-produto-modal";
 import { ImportarProdutosDialog } from "@/app/(auth)/produtos/components/importar-produtos-dialog";
 import { ModalComposicaoPrecoProduto } from "@/app/(auth)/produtos/components/modal-composicao-preco-produto";
-import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
 import { BotaoExportarGrade } from "@/components/botao-exportar-grade";
+import type { OrdenacaoColunaTabela } from "@/components/cabecalho-coluna-tabela";
 import { PersonalizarColunasDropdown } from "@/components/personalizar-colunas-dropdown";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
@@ -83,13 +83,17 @@ import {
 } from "@/services/produtos.service";
 import { PageContainer } from "../components/page-container";
 import {
+	CLASSE_CABECALHO_ACOES_PRODUTOS,
+	CLASSE_CELULA_ACOES_PRODUTOS,
 	campoFiltroColunaProduto,
 	criarColunasProdutos,
 	criarFiltrosColunaProdutosVazios,
 	type FiltrosColunaProdutosState,
+	hrefEdicaoProduto,
 	idsColunasFiltravelProdutos,
 	listarDefinicoesColunasProdutos,
 	montarConfigFiltroColunasProdutos,
+	restaurarVisibilidadePadraoColunasProdutos,
 	visibilidadePadraoColunasProdutos,
 } from "./produtos-colunas";
 
@@ -115,9 +119,7 @@ function serializarFiltrosColunaProdutos(
 	const ativos = Object.fromEntries(
 		Object.entries(filtrosColuna).filter(([, v]) => v.trim() !== ""),
 	);
-	return Object.keys(ativos).length
-		? JSON.stringify(ativos)
-		: undefined;
+	return Object.keys(ativos).length ? JSON.stringify(ativos) : undefined;
 }
 
 function montarParamsFiltroProdutos(params: {
@@ -199,15 +201,18 @@ export default function ProdutosPage() {
 
 	const visibilidadePadrao = useMemo(
 		() =>
-			metaColunas.length
-				? visibilidadePadraoColunasProdutos(metaColunas)
-				: {},
+			metaColunas.length ? visibilidadePadraoColunasProdutos(metaColunas) : {},
 		[metaColunas],
 	);
 	const { columnVisibility, onColumnVisibilityChange, isLoadingPreferencias } =
 		useColunasTabelaPersistidas(TABELA_PRODUTOS, visibilidadePadrao, {
 			enabled: metaColunas.length > 0,
 		});
+	const retornarColunasAoPadrao = useCallback(() => {
+		onColumnVisibilityChange((atual) =>
+			restaurarVisibilidadePadraoColunasProdutos(atual, visibilidadePadrao),
+		);
+	}, [onColumnVisibilityChange, visibilidadePadrao]);
 
 	useEffect(() => {
 		setQInput(qAplicado);
@@ -341,7 +346,7 @@ export default function ProdutosPage() {
 
 	const handleEdit = useCallback(
 		(produto: Produto) => {
-			router.push(`/produtos/${produto.id}/editar`);
+			router.push(hrefEdicaoProduto(produto.id));
 		},
 		[router],
 	);
@@ -405,103 +410,103 @@ export default function ProdutosPage() {
 		() =>
 			metaColunas.length
 				? criarColunasProdutos({
-				metaColunas,
-				filtros: filtrosColuna,
-				ordenarPor,
-				ordem,
-				onOrdenarColuna,
-				onFiltrarColuna,
-				configFiltroPorColuna,
-				renderSelectHeader: (table) => (
-					<Checkbox
-						checked={
-							table.getIsAllPageRowsSelected() ||
-							(table.getIsSomePageRowsSelected() && "indeterminate")
-						}
-						onCheckedChange={(value) =>
-							table.toggleAllPageRowsSelected(!!value)
-						}
-						aria-label="Selecionar todos da página"
-					/>
-				),
-				renderSelectCell: (row) => (
-					<Checkbox
-						checked={row.getIsSelected()}
-						onCheckedChange={(value) => row.toggleSelected(!!value)}
-						aria-label={`Selecionar produto ${row.original.nome}`}
-					/>
-				),
-				renderAcoes: (produto) => {
-					const inativo = produto.inativo === 1;
-					return (
-						<div className="flex justify-end">
-							<DropdownMenu>
-								<DropdownMenuTrigger asChild>
-									<Button
-										variant="ghost"
-										size="icon"
-										className="h-8 w-8"
-										aria-label="Abrir menu de ações"
-									>
-										<IconDotsVertical className="size-4" />
-									</Button>
-								</DropdownMenuTrigger>
-								<DropdownMenuContent align="end">
-									<DropdownMenuItem onClick={() => handleEdit(produto)}>
-										<IconPencil className="size-4" />
-										Editar
-									</DropdownMenuItem>
-									<DropdownMenuItem onClick={() => handleClone(produto)}>
-										<IconCopy className="size-4" />
-										Clonar
-									</DropdownMenuItem>
-									<DropdownMenuItem
-										onClick={() => setProdutoMovimentos(produto)}
-									>
-										<IconHistory className="size-4" />
-										Histórico
-									</DropdownMenuItem>
-									<DropdownMenuItem
-										onClick={() => setProdutoGraficos(produto)}
-									>
-										<IconChartLine className="size-4" />
-										Gráficos
-									</DropdownMenuItem>
-									<DropdownMenuItem
-										onClick={() => setProdutoComposicao(produto)}
-									>
-										<IconCalculator className="size-4" />
-										Composição de preço
-									</DropdownMenuItem>
-									<DropdownMenuItem
-										onClick={() => handleToggleInativo(produto)}
-									>
-										{inativo ? (
-											<>
-												<IconCheck className="size-4" />
-												Reativar
-											</>
-										) : (
-											<>
-												<IconBan className="size-4" />
-												Inativar
-											</>
-										)}
-									</DropdownMenuItem>
-									<DropdownMenuSeparator />
-									<DropdownMenuItem
-										variant="destructive"
-										onClick={() => handleDelete(produto.id)}
-									>
-										<IconTrash className="size-4" />
-										Excluir
-									</DropdownMenuItem>
-								</DropdownMenuContent>
-							</DropdownMenu>
-						</div>
-					);
-				},
-			})
+						metaColunas,
+						filtros: filtrosColuna,
+						ordenarPor,
+						ordem,
+						onOrdenarColuna,
+						onFiltrarColuna,
+						configFiltroPorColuna,
+						renderSelectHeader: (table) => (
+							<Checkbox
+								checked={
+									table.getIsAllPageRowsSelected() ||
+									(table.getIsSomePageRowsSelected() && "indeterminate")
+								}
+								onCheckedChange={(value) =>
+									table.toggleAllPageRowsSelected(!!value)
+								}
+								aria-label="Selecionar todos da página"
+							/>
+						),
+						renderSelectCell: (row) => (
+							<Checkbox
+								checked={row.getIsSelected()}
+								onCheckedChange={(value) => row.toggleSelected(!!value)}
+								aria-label={`Selecionar produto ${row.original.nome}`}
+							/>
+						),
+						renderAcoes: (produto) => {
+							const inativo = produto.inativo === 1;
+							return (
+								<div className="flex justify-end">
+									<DropdownMenu>
+										<DropdownMenuTrigger asChild>
+											<Button
+												variant="ghost"
+												size="icon"
+												className="h-8 w-8"
+												aria-label="Abrir menu de ações"
+											>
+												<IconDotsVertical className="size-4" />
+											</Button>
+										</DropdownMenuTrigger>
+										<DropdownMenuContent align="end">
+											<DropdownMenuItem onClick={() => handleEdit(produto)}>
+												<IconPencil className="size-4" />
+												Editar
+											</DropdownMenuItem>
+											<DropdownMenuItem onClick={() => handleClone(produto)}>
+												<IconCopy className="size-4" />
+												Clonar
+											</DropdownMenuItem>
+											<DropdownMenuItem
+												onClick={() => setProdutoMovimentos(produto)}
+											>
+												<IconHistory className="size-4" />
+												Histórico
+											</DropdownMenuItem>
+											<DropdownMenuItem
+												onClick={() => setProdutoGraficos(produto)}
+											>
+												<IconChartLine className="size-4" />
+												Gráficos
+											</DropdownMenuItem>
+											<DropdownMenuItem
+												onClick={() => setProdutoComposicao(produto)}
+											>
+												<IconCalculator className="size-4" />
+												Composição de preço
+											</DropdownMenuItem>
+											<DropdownMenuItem
+												onClick={() => handleToggleInativo(produto)}
+											>
+												{inativo ? (
+													<>
+														<IconCheck className="size-4" />
+														Reativar
+													</>
+												) : (
+													<>
+														<IconBan className="size-4" />
+														Inativar
+													</>
+												)}
+											</DropdownMenuItem>
+											<DropdownMenuSeparator />
+											<DropdownMenuItem
+												variant="destructive"
+												onClick={() => handleDelete(produto.id)}
+											>
+												<IconTrash className="size-4" />
+												Excluir
+											</DropdownMenuItem>
+										</DropdownMenuContent>
+									</DropdownMenu>
+								</div>
+							);
+						},
+					})
 				: [],
 		[
 			metaColunas,
@@ -733,6 +738,7 @@ export default function ProdutosPage() {
 						<PersonalizarColunasDropdown
 							table={table}
 							definicoes={definicoesColunas}
+							onRetornarPadrao={retornarColunasAoPadrao}
 						/>
 					) : null}
 				</div>
@@ -750,7 +756,7 @@ export default function ProdutosPage() {
 									key={coluna.id}
 									className={
 										coluna.id === "acoes"
-											? "w-12 text-end"
+											? CLASSE_CABECALHO_ACOES_PRODUTOS
 											: coluna.id === "select"
 												? "w-10"
 												: undefined
@@ -768,7 +774,11 @@ export default function ProdutosPage() {
 										<TableRow key={headerGroup.id}>
 											{headerGroup.headers.map((header) => (
 												<TableHead
-													className={header.id === "acoes" ? "text-right" : ""}
+													className={
+														header.id === "acoes"
+															? CLASSE_CABECALHO_ACOES_PRODUTOS
+															: ""
+													}
 													key={header.id}
 												>
 													{header.isPlaceholder
@@ -787,10 +797,18 @@ export default function ProdutosPage() {
 										table.getRowModel().rows.map((row) => (
 											<TableRow
 												key={row.id}
+												className="group"
 												data-state={row.getIsSelected() && "selected"}
 											>
 												{row.getVisibleCells().map((cell) => (
-													<TableCell key={cell.id}>
+													<TableCell
+														key={cell.id}
+														className={
+															cell.column.id === "acoes"
+																? CLASSE_CELULA_ACOES_PRODUTOS
+																: undefined
+														}
+													>
 														{flexRender(
 															cell.column.columnDef.cell,
 															cell.getContext(),
