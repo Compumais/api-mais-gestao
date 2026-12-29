@@ -229,12 +229,9 @@ export function ProdutoForm(props: ProdutoFormProps) {
 	const nomeProdutoPai = props.nomeProdutoPai ?? produtoPai?.nome;
 
 	const form = useForm<ProdutoFormData>({
-		resolver: ((values, context, options) =>
-			zodResolver(criarProdutoFormSchema(precoObrigatorio))(
-				values,
-				context,
-				options,
-			)) as Resolver<ProdutoFormData>,
+		resolver: zodResolver(
+			criarProdutoFormSchema(precoObrigatorio),
+		) as Resolver<ProdutoFormData>,
 		shouldUnregister: false,
 		defaultValues: {
 			codigo: undefined,

@@ -327,7 +327,6 @@ export interface DadosImportacaoItem {
 	ncmXml?: string;
 	idncm?: string;
 	cestXml?: string;
-	tipoproduto?: string;
 	unidadeTributavelXml?: string;
 	quantidadeTributavelXml?: string;
 	precounitarioTributavelXml?: string;
