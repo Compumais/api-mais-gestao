@@ -3,11 +3,12 @@
 import { IconArrowLeft } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { PageContainer } from "@/app/(auth)/components/page-container";
 import { TableSkeleton } from "@/components/table-skeleton";
 import { Button } from "@/components/ui/button";
 import { TableCell } from "@/components/ui/table";
+import { useLayoutAlternativoEntrada } from "@/hooks/use-configuracao-nota-entrada";
 import { useEmpresa } from "@/hooks/use-empresa";
 import { useTituloAba } from "@/hooks/use-titulo-aba";
 import { notaFiscalService } from "@/services/nota-fiscal.service";
@@ -15,12 +16,18 @@ import { AvisoNotaEntradaJaExistente } from "../../components/importacao/aviso-n
 import { BarraFinalizarImportacao } from "../../components/importacao/barra-finalizar-importacao";
 import { CabecalhoNfImportacao } from "../../components/importacao/cabecalho-nf-importacao";
 import { CampoGrupoPadraoImportacao } from "../../components/importacao/campo-grupo-padrao-importacao";
+import { ConferenciaImportacaoLayout } from "../../components/importacao/conferencia-importacao-layout";
 import { GridItensImportacao } from "../../components/importacao/grid-itens-importacao";
+import { NotaCompraAlternativaLayout } from "../../components/importacao/nota-compra-alternativa-layout";
 
 export default function RascunhoImportacaoPage() {
 	const params = useParams<{ id: string }>();
+	const searchParams = useSearchParams();
 	const { localStorageEmpresa: empresa } = useEmpresa();
 	const idRascunho = params.id;
+	const { ativo: layoutAlternativo, carregando: carregandoLayout } =
+		useLayoutAlternativoEntrada(empresa?.id);
+	const etapa = searchParams.get("etapa") ?? "conferencia";
 
 	const { data, isLoading, isError } = useQuery({
 		queryKey: ["rascunho-importacao-nf", idRascunho, empresa?.id],
@@ -50,6 +57,7 @@ export default function RascunhoImportacaoPage() {
 	return (
 		<PageContainer>
 			<div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
+				{layoutAlternativo ? null : (
 				<div className="flex items-center gap-3 px-4">
 					<Button variant="ghost" size="icon" asChild>
 						<Link href="/nota-fiscal-compra" aria-label="Voltar para listagem">
@@ -63,9 +71,10 @@ export default function RascunhoImportacaoPage() {
 						</p>
 					</div>
 				</div>
+				)}
 
 				<div className="mx-4 flex flex-col gap-4">
-					{isLoading ? (
+					{isLoading || carregandoLayout ? (
 						<TableSkeleton rows={5} columns={8}>
 							<TableCell>Item</TableCell>
 						</TableSkeleton>
@@ -73,6 +82,18 @@ export default function RascunhoImportacaoPage() {
 						<p className="text-destructive">
 							Rascunho não encontrado ou indisponível.
 						</p>
+					) : layoutAlternativo && etapa !== "nota" ? (
+						<ConferenciaImportacaoLayout
+							idempresa={empresa.id}
+							idRascunho={idRascunho}
+							dados={data}
+						/>
+					) : layoutAlternativo ? (
+						<NotaCompraAlternativaLayout
+							idempresa={empresa.id}
+							idRascunho={idRascunho}
+							dados={data}
+						/>
 					) : (
 						<>
 							{data.notaExistenteConfirmada ? (

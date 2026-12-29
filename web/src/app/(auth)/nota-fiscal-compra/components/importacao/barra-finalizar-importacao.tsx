@@ -6,10 +6,23 @@ import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { usePrecoVendaObrigatorio } from "@/hooks/use-configuracao-nota-entrada";
+import {
+	useLayoutAlternativoEntrada,
+	usePrecoVendaObrigatorio,
+} from "@/hooks/use-configuracao-nota-entrada";
 import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
 	type FinalizarRascunhoFormData,
@@ -19,6 +32,10 @@ import {
 	type BuscarRascunhoImportacaoResponse,
 	notaFiscalService,
 } from "@/services/nota-fiscal.service";
+import {
+	diferencaParcelasNota,
+	parcelasConferemComTotal,
+} from "@/util/parcelas-importacao-nf";
 import { contarPendenciasItens } from "@/util/contar-pendencias-vinculo-importacao-nf";
 import {
 	listarAlertasCfopImportacao,
@@ -52,6 +69,7 @@ export function BarraFinalizarImportacao({
 	const notaJaConfirmada = Boolean(dados.notaExistenteConfirmada);
 	const pendencias = contarPendenciasItens(dados.itens);
 	const precoObrigatorio = usePrecoVendaObrigatorio(idempresa);
+	const { ativo: layoutAlternativo } = useLayoutAlternativoEntrada(idempresa);
 	const itensSemPrecoVenda = useMemo(
 		() => (precoObrigatorio ? listarItensSemPrecoVenda(dados.itens) : []),
 		[dados.itens, precoObrigatorio],
@@ -64,6 +82,16 @@ export function BarraFinalizarImportacao({
 		() => listarAlertasCfopImportacao(dados.itens),
 		[dados.itens],
 	);
+	const itensCstIpiSaida = useMemo(
+		() =>
+			dados.itens.filter((item) => {
+				const cst = item.dadosimportacao?.tributacao?.cstipi ?? "";
+				return /^5\d$/.test(cst);
+			}),
+		[dados.itens],
+	);
+	const [perguntasAgrupadasAbertas, setPerguntasAgrupadasAbertas] =
+		useState(false);
 	const [modalPrecoVendaAberto, setModalPrecoVendaAberto] = useState(false);
 	const [modalPendenciasAberto, setModalPendenciasAberto] = useState(false);
 	const [formDataPendente, setFormDataPendente] =
@@ -74,7 +102,9 @@ export function BarraFinalizarImportacao({
 		resolver: zodResolver(finalizarRascunhoSchema),
 		defaultValues: {
 			gerarCustos: true,
-			gerarFinanceiro: !!dados.nota.idcondicaopagto,
+			gerarFinanceiro:
+				!!dados.nota.idcondicaopagto ||
+				Boolean(dados.nota.dadosimportacao?.duplicatas?.length),
 			idcondicaopagto: dados.nota.idcondicaopagto ?? undefined,
 			idplanocontas: dados.nota.idplanocontas ?? undefined,
 			idtipodocumento: dados.nota.idtipodocumento ?? undefined,
@@ -154,8 +184,37 @@ export function BarraFinalizarImportacao({
 			return;
 		}
 
-		if (formData.gerarFinanceiro && !idcondicaopagto) {
-			toast.error("Informe a condição de pagamento para gerar financeiro");
+		const duplicatas = dados.nota.dadosimportacao?.duplicatas;
+		if (
+			formData.gerarFinanceiro &&
+			!idcondicaopagto &&
+			!(duplicatas && duplicatas.length > 0)
+		) {
+			toast.error(
+				"Informe a condição de pagamento ou as parcelas da nota para gerar financeiro",
+			);
+			return;
+		}
+
+		if (
+			formData.gerarFinanceiro &&
+			duplicatas &&
+			duplicatas.length > 0 &&
+			!parcelasConferemComTotal(duplicatas, dados.nota.valortotalnota)
+		) {
+			toast.error("A soma das parcelas difere do total da nota", {
+				description: `Diferença de ${diferencaParcelasNota(duplicatas, dados.nota.valortotalnota).toFixed(2)}`,
+			});
+			return;
+		}
+
+		if (
+			layoutAlternativo &&
+			itensCstIpiSaida.length > 0 &&
+			!perguntasAgrupadasAbertas
+		) {
+			setFormDataPendente(formData);
+			setPerguntasAgrupadasAbertas(true);
 			return;
 		}
 
@@ -182,8 +241,69 @@ export function BarraFinalizarImportacao({
 		onError: (error: Error) => toast.error(error.message),
 	});
 
+	const aplicarCstIpiEntrada = async () => {
+		for (const item of itensCstIpiSaida) {
+			await notaFiscalService.atualizarItemRascunhoImportacao(
+				idRascunho,
+				item.id,
+				{
+					idempresa,
+					tributacao: {
+						...item.dadosimportacao?.tributacao,
+						cstipi: "49",
+						cstpis: item.dadosimportacao?.tributacao.cstpis ?? "50",
+						cstcofins: item.dadosimportacao?.tributacao.cstcofins ?? "50",
+					},
+				},
+			);
+		}
+		await queryClient.invalidateQueries({
+			queryKey: ["rascunho-importacao-nf", idRascunho],
+		});
+	};
+
 	return (
 		<>
+			<AlertDialog
+				open={perguntasAgrupadasAbertas}
+				onOpenChange={setPerguntasAgrupadasAbertas}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>CST IPI incompatível com entrada</AlertDialogTitle>
+						<AlertDialogDescription>
+							{itensCstIpiSaida.length} item(ns) vieram com CST IPI de saída.
+							Alterar para 49 e ajustar PIS/COFINS de entrada?
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel
+							onClick={() => {
+								setPerguntasAgrupadasAbertas(false);
+								if (formDataPendente) continuarAposPendencias(formDataPendente);
+							}}
+						>
+							Manter como está
+						</AlertDialogCancel>
+						<AlertDialogAction
+							onClick={() => {
+								void aplicarCstIpiEntrada().then(() => {
+									setPerguntasAgrupadasAbertas(false);
+									if (formDataPendente) {
+										if (itensComCamposFaltando.length > 0) {
+											setModalPendenciasAberto(true);
+											return;
+										}
+										continuarAposPendencias(formDataPendente);
+									}
+								});
+							}}
+						>
+							Alterar para 49
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 			<ModalResolverPendenciasImportacao
 				idempresa={idempresa}
 				idRascunho={idRascunho}

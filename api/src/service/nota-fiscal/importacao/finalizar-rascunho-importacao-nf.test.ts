@@ -22,6 +22,9 @@ vi.mock(
 vi.mock(
 	"@/service/configuracao-nota-entrada/empresa-exige-lote-nota-entrada.js",
 );
+vi.mock(
+	"@/service/configuracao-nota-entrada/empresa-usa-layout-alternativo-entrada.js",
+);
 vi.mock("@/service/lote/persistir-lotes-entrada-item-nf.js");
 vi.mock("@/service/produto/valor-total-ibs-cbs-produto.js", async () => {
 	const actual = await vi.importActual<
@@ -40,6 +43,7 @@ import * as notaFiscalRepositories from "@/repositories/nota-fiscal-repositories
 import * as produtosRepositories from "@/repositories/produtos-repositories.js";
 import * as precoVendaFlag from "@/service/configuracao-nota-entrada/empresa-exige-preco-venda-produto.js";
 import * as loteFlag from "@/service/configuracao-nota-entrada/empresa-exige-lote-nota-entrada.js";
+import * as layoutFlag from "@/service/configuracao-nota-entrada/empresa-usa-layout-alternativo-entrada.js";
 import * as persistirLotes from "@/service/lote/persistir-lotes-entrada-item-nf.js";
 import * as arquivarXml from "@/service/nota-fiscal/arquivar-xml-nota-fiscal.js";
 import * as resolverReferencias from "@/service/nota-fiscal/importacao/resolver-referencias-importacao.js";
@@ -119,6 +123,12 @@ describe("finalizarRascunhoImportacaoNfService", () => {
 		] as never);
 		vi.mocked(fornecedorService.vincularOuCriarFornecedorNf).mockResolvedValue(
 			null,
+		);
+		vi.mocked(
+			fornecedorService.vincularOuCriarTransportadoraNf,
+		).mockResolvedValue(null);
+		vi.mocked(layoutFlag.empresaUsaLayoutAlternativoEntrada).mockResolvedValue(
+			false,
 		);
 		vi.mocked(empresaRepositories.buscarEmpresaPorId).mockResolvedValue({
 			id: parametros.idempresa,

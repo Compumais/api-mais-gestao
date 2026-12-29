@@ -12,6 +12,7 @@ const atualizarRascunhoMock = vi.fn();
 
 vi.mock("@/hooks/use-configuracao-nota-entrada", () => ({
 	usePrecoVendaObrigatorio: () => precoObrigatorioMock(),
+	useLayoutAlternativoEntrada: () => ({ ativo: false, carregando: false }),
 }));
 
 vi.mock("@/hooks/use-fechar-aba-formulario", () => ({

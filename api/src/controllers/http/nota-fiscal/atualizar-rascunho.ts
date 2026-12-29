@@ -20,9 +20,25 @@ const cabecalhoBodySchema = z.object({
 	idtipodocumento: z.string().optional().nullable(),
 	idoperacaofiscal: z.string().optional().nullable(),
 	observacao: z.string().optional().nullable(),
+	observacaoInterna: z.string().optional().nullable(),
 	entradasaida: z.string().optional().nullable(),
 	aplicarCfopItens: z.boolean().optional(),
 	aplicarLocalEstoqueItens: z.boolean().optional(),
+	duplicatas: z
+		.array(
+			z.object({
+				numero: z.string().optional(),
+				vencimento: z.string().optional(),
+				valor: z.string().optional(),
+			}),
+		)
+		.optional(),
+	incluirFornecedorAutomatico: z.boolean().optional(),
+	incluirTransportadoraAutomatico: z.boolean().optional(),
+	codigoFornecedorNaReferencia: z.boolean().optional(),
+	desconsiderarEan: z.boolean().optional(),
+	desconsiderarDescricao: z.boolean().optional(),
+	controlarLote: z.boolean().optional(),
 });
 
 const tributacaoSchema = z
@@ -38,6 +54,7 @@ const tributacaoSchema = z
 		pis: z.string().optional(),
 		cofins: z.string().optional(),
 		ipi: z.string().optional(),
+		cstipi: z.string().optional(),
 		origem: z.number().int().optional(),
 		baseicmsst: z.string().optional(),
 		icmsst: z.string().optional(),

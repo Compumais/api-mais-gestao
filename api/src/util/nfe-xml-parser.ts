@@ -88,6 +88,11 @@ export type NFeXmlParsed = {
 	ufemitente?: string | undefined;
 	razaosocial?: string | undefined;
 	inscricaoestadual?: string | undefined;
+	enderecoemitente?: string | undefined;
+	numeroenderecoemitente?: string | undefined;
+	bairroemitente?: string | undefined;
+	cepemitente?: string | undefined;
+	cidadeemitente?: string | undefined;
 	cfop?: string | undefined;
 	cfopOperacao?: string | undefined;
 	natOp?: string | undefined;
@@ -122,6 +127,14 @@ export type NFeXmlParsed = {
 	observacao?: string | undefined;
 	protocolonfe?: string | undefined;
 	duplicatas?: DuplicataNFeXml[] | undefined;
+	transportadora?: {
+		nome?: string | undefined;
+		cnpj?: string | undefined;
+		ie?: string | undefined;
+		endereco?: string | undefined;
+		municipio?: string | undefined;
+		uf?: string | undefined;
+	} | undefined;
 	itens: ItemNFeXml[];
 };
 
@@ -574,7 +587,11 @@ export function parseNFeXml(xmlString: string): NFeXmlParsed {
 	const total = infNFe.total as Record<string, unknown>;
 	const icmsTot = total?.ICMSTot as Record<string, unknown> | undefined;
 	const transp = infNFe.transp as Record<string, unknown> | undefined;
-	const vol = transp?.vol as Record<string, unknown> | undefined;
+	const volBruto = transp?.vol;
+	const vol = (Array.isArray(volBruto) ? volBruto[0] : volBruto) as
+		| Record<string, unknown>
+		| undefined;
+	const transporta = transp?.transporta as Record<string, unknown> | undefined;
 	const infAdic = infNFe.infAdic as Record<string, unknown> | undefined;
 
 	const protNFe = (raiz.protNFe as Record<string, unknown>) ?? undefined;
@@ -688,6 +705,11 @@ export function parseNFeXml(xmlString: string): NFeXmlParsed {
 		ufemitente: paraStr(enderEmit?.UF)?.toUpperCase(),
 		razaosocial: paraStr(emit?.xNome),
 		inscricaoestadual: paraStr(emit?.IE),
+		enderecoemitente: paraStr(enderEmit?.xLgr),
+		numeroenderecoemitente: paraStr(enderEmit?.nro),
+		bairroemitente: paraStr(enderEmit?.xBairro),
+		cepemitente: paraStr(enderEmit?.CEP),
+		cidadeemitente: paraStr(enderEmit?.xMun),
 		cfop: cfopOperacao,
 		cfopOperacao,
 		natOp,
@@ -726,6 +748,18 @@ export function parseNFeXml(xmlString: string): NFeXmlParsed {
 		pesoliquido: paraStr(vol?.pesoL),
 		observacao: paraStr(infAdic?.infCpl),
 		duplicatas: duplicatas.length > 0 ? duplicatas : undefined,
+		...(transporta
+			? {
+					transportadora: {
+						nome: paraStr(transporta.xNome),
+						cnpj: paraStr(transporta.CNPJ ?? transporta.CPF),
+						ie: paraStr(transporta.IE),
+						endereco: paraStr(transporta.xEnder),
+						municipio: paraStr(transporta.xMun),
+						uf: paraStr(transporta.UF)?.toUpperCase(),
+					},
+				}
+			: {}),
 		itens,
 	};
 }

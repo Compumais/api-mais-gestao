@@ -214,7 +214,9 @@ export function ModalItemImportacao({
 		Boolean(rastro.numeroLote?.trim()),
 	);
 	const mostrarCamposLote =
-		produtoVinculado?.controlalote === 1 || xmlTemLote;
+		produtoVinculado?.controlalote === 1 ||
+		xmlTemLote ||
+		Boolean(dados?.rastrosXml?.[0]?.numeroLote);
 
 	useEffect(() => {
 		if (dados && aberto) {
@@ -393,7 +395,9 @@ export function ModalItemImportacao({
 								</p>
 							) : null}
 							{dados.motivoVinculoTexto ? (
-								<p className="text-muted-foreground">{dados.motivoVinculoTexto}</p>
+								<p className="text-muted-foreground">
+									{dados.motivoVinculoTexto}
+								</p>
 							) : null}
 						</div>
 					) : sugestoesHabilitadas && dados.produtoSugerido ? (
@@ -401,7 +405,9 @@ export function ModalItemImportacao({
 							<p className="font-medium">Sugestão ainda não confirmada</p>
 							<p>{dados.produtoSugerido.nome}</p>
 							{dados.motivoVinculoTexto ? (
-								<p className="text-muted-foreground">{dados.motivoVinculoTexto}</p>
+								<p className="text-muted-foreground">
+									{dados.motivoVinculoTexto}
+								</p>
 							) : null}
 						</div>
 					) : null}
@@ -476,7 +482,7 @@ export function ModalItemImportacao({
 								<FieldGroup>
 									<Field>
 										<FieldLabel htmlFor="fatorConversao">
-											Fator de conversão
+											Unidade de conversão / fator
 										</FieldLabel>
 										<Input
 											id="fatorConversao"
@@ -491,7 +497,7 @@ export function ModalItemImportacao({
 									<div className="grid grid-cols-2 gap-3">
 										<Field>
 											<FieldLabel htmlFor="quantidadeEstoque">
-												Qtd. estoque (calculada)
+												Quantidade (entrada estoque)
 											</FieldLabel>
 											<Input
 												id="quantidadeEstoque"
@@ -589,7 +595,9 @@ export function ModalItemImportacao({
 										label="Local de estoque"
 										value={watch("idlocalestoque")}
 										onChange={(idlocal) => {
-											setValue("idlocalestoque", idlocal, { shouldDirty: true });
+											setValue("idlocalestoque", idlocal, {
+												shouldDirty: true,
+											});
 										}}
 									/>
 									<Field>

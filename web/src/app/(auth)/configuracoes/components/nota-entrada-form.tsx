@@ -23,6 +23,7 @@ export function NotaEntradaForm({ idempresa }: NotaEntradaFormProps) {
 	const salvar = useSalvarConfiguracaoNotaEntrada();
 	const sugestoesLigadas = data?.sugestoes_vinculo_produto !== "0";
 	const precoObrigatorio = data?.obrigatoriedade_preco_venda !== "0";
+	const layoutAlternativo = data?.layout_alternativo_entrada === "1";
 	const exigirLote = data?.exigir_lote_entrada !== "0";
 
 	return (
@@ -116,6 +117,37 @@ export function NotaEntradaForm({ idempresa }: NotaEntradaFormProps) {
 						/>
 						<Label htmlFor="exigir-lote-entrada">
 							Exigir lote na nota de entrada
+						</Label>
+					</div>
+				</CardContent>
+			</Card>
+			<Card>
+				<CardHeader>
+					<CardTitle>Layout alternativo de entrada</CardTitle>
+					<CardDescription>
+						Quando ligado, a nova nota abre em página única, a importação passa
+						pela conferência com legenda Localizar / Conferir / Conferido e o
+						fator de conversão é editado na própria grade. O padrão permanece o
+						fluxo atual de rascunho.
+					</CardDescription>
+				</CardHeader>
+				<CardContent>
+					<div className="flex items-center gap-3">
+						<Switch
+							id="layout-alternativo-entrada"
+							checked={layoutAlternativo}
+							disabled={isLoading || salvar.isPending}
+							onCheckedChange={(checked) =>
+								salvar.mutate({
+									idempresa,
+									dados: {
+										layout_alternativo_entrada: checked ? "1" : "0",
+									},
+								})
+							}
+						/>
+						<Label htmlFor="layout-alternativo-entrada">
+							Usar o layout de conferência na entrada de notas
 						</Label>
 					</div>
 				</CardContent>

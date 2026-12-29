@@ -132,6 +132,7 @@ export function montarDadosProdutoNfImportacao(
 		cstpisentrada: truncarTexto(trib.cstpis, 2) ?? undefined,
 		cstcofinsentrada: truncarTexto(trib.cstcofins, 2) ?? undefined,
 		cstipientrada: truncarTexto(trib.cstipi, 3) ?? undefined,
+		classtributariaibs: truncarTexto(trib.classtributariaibs, 6) ?? undefined,
 		...(ultimaaliquotaicmsst ? { ultimaaliquotaicmsst } : {}),
 		...(ultimovaloricmsst ? { ultimovaloricmsst } : {}),
 		...(ultimovaloricmssubstituto ? { ultimovaloricmssubstituto } : {}),

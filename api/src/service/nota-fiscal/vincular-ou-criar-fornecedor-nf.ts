@@ -88,3 +88,45 @@ export async function vincularOuCriarFornecedorNf(
 
 	return novaEntidade?.id ?? null;
 }
+
+export async function vincularOuCriarTransportadoraNf(dados: {
+	idempresa: string;
+	cnpj?: string | null | undefined;
+	nome?: string | null | undefined;
+	ie?: string | null | undefined;
+}): Promise<string | null> {
+	const cnpjNormalizado = normalizarCnpjCpf(dados.cnpj);
+	if (!cnpjNormalizado) {
+		return null;
+	}
+
+	const existente = await buscarEntidadePorCnpj(dados.idempresa, cnpjNormalizado);
+	if (existente) {
+		if (existente.transportador !== 1) {
+			await atualizarEntidade(existente.id, {
+				transportador: 1,
+				atualizadoem: new Date().toISOString(),
+			});
+		}
+		return existente.id;
+	}
+
+	const nome = truncarTexto(dados.nome, 60) ?? `Transportadora ${cnpjNormalizado}`;
+	const agora = new Date().toISOString();
+	const novaEntidade = await criarEntidade({
+		id: uuidv4(),
+		idempresa: dados.idempresa,
+		nome,
+		razaosocial: truncarTexto(dados.nome, 60),
+		cnpjcpf: cnpjNormalizado,
+		inscricaoestadual: truncarTexto(dados.ie, 20),
+		tipopessoa: inferirTipoPessoa(cnpjNormalizado),
+		fornecedor: 0,
+		cliente: 0,
+		transportador: 1,
+		representante: 0,
+		atualizadoem: agora,
+	});
+
+	return novaEntidade?.id ?? null;
+}

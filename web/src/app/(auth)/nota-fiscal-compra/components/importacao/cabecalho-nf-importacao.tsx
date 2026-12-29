@@ -32,6 +32,7 @@ type CabecalhoNfImportacaoProps = {
 	natOpXml?: string | undefined;
 	finNFe?: number | undefined;
 	ipiDevolvidoXml?: string | undefined;
+	variante?: "completa" | "operacao";
 };
 
 const formatDate = (date: string | null | undefined) => {
@@ -63,35 +64,39 @@ export function CabecalhoNfImportacao({
 	natOpXml,
 	finNFe,
 	ipiDevolvidoXml,
+	variante = "completa",
 }: CabecalhoNfImportacaoProps) {
+	const somenteOperacao = variante === "operacao";
 	const queryClient = useQueryClient();
 	const [cfopPendente, setCfopPendente] = useState<string | null>(null);
 	const [dialogAberto, setDialogAberto] = useState(false);
 	const [localPendente, setLocalPendente] = useState<string | null>(null);
 	const [dialogLocalAberto, setDialogLocalAberto] = useState(false);
 
-	const { mutate: salvarLocalEstoque, isPending: isPendingLocal } = useMutation({
-		mutationFn: (params: {
-			idlocalestoque: string | null;
-			aplicarLocalEstoqueItens?: boolean;
-		}) =>
-			notaFiscalService.atualizarRascunhoImportacao(idRascunho, {
-				idempresa,
-				idlocalestoque: params.idlocalestoque,
-				aplicarLocalEstoqueItens: params.aplicarLocalEstoqueItens,
-			}),
-		onSuccess: (_data, variables) => {
-			toast.success(
-				variables.aplicarLocalEstoqueItens
-					? "Local de estoque aplicado ao cabeçalho e aos itens"
-					: "Local de estoque da nota atualizado",
-			);
-			queryClient.invalidateQueries({
-				queryKey: ["rascunho-importacao-nf", idRascunho],
-			});
+	const { mutate: salvarLocalEstoque, isPending: isPendingLocal } = useMutation(
+		{
+			mutationFn: (params: {
+				idlocalestoque: string | null;
+				aplicarLocalEstoqueItens?: boolean;
+			}) =>
+				notaFiscalService.atualizarRascunhoImportacao(idRascunho, {
+					idempresa,
+					idlocalestoque: params.idlocalestoque,
+					aplicarLocalEstoqueItens: params.aplicarLocalEstoqueItens,
+				}),
+			onSuccess: (_data, variables) => {
+				toast.success(
+					variables.aplicarLocalEstoqueItens
+						? "Local de estoque aplicado ao cabeçalho e aos itens"
+						: "Local de estoque da nota atualizado",
+				);
+				queryClient.invalidateQueries({
+					queryKey: ["rascunho-importacao-nf", idRascunho],
+				});
+			},
+			onError: (error: Error) => toast.error(error.message),
 		},
-		onError: (error: Error) => toast.error(error.message),
-	});
+	);
 
 	function solicitarAlteracaoLocalEstoque(idlocalestoque: string | null) {
 		if (isPendingLocal) return;
@@ -156,7 +161,9 @@ export function CabecalhoNfImportacao({
 	return (
 		<section className="rounded-lg border bg-card p-4">
 			<div className="flex items-center gap-2 mb-4">
-				<h2 className="text-lg font-semibold">Cabeçalho da NF-e</h2>
+				<h2 className="text-lg font-semibold">
+					{somenteOperacao ? "CFOP e local de entrada" : "Cabeçalho da NF-e"}
+				</h2>
 				{finNFe === 4 && (
 					<Badge variant="outline" className="border-amber-500 text-amber-700">
 						Devolução
@@ -164,94 +171,106 @@ export function CabecalhoNfImportacao({
 				)}
 			</div>
 			<div className="grid gap-4 lg:grid-cols-2">
-				<div className="grid gap-3 sm:grid-cols-2 text-sm">
-					<div>
-						<span className="text-muted-foreground">Número / Série</span>
-						<p className="font-medium">
-							{nota.numero ?? nota.numeronotafiscal ?? "-"} / {nota.serie ?? "-"}
-						</p>
-					</div>
-					<div>
-						<span className="text-muted-foreground">Emissão</span>
-						<p className="font-medium">{formatDate(nota.emissao)}</p>
-					</div>
-					<div>
-						<label
-							htmlFor="entradasaida-rascunho"
-							className="text-muted-foreground text-sm"
-						>
-							Data de entrada
-						</label>
-						<input
-							id="entradasaida-rascunho"
-							type="date"
-							className="mt-1 flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
-							defaultValue={nota.entradasaida?.substring(0, 10) ?? ""}
-							onBlur={(evento) => {
-								const valor = evento.target.value;
-								if (!valor || valor === nota.entradasaida?.substring(0, 10)) {
-									return;
-								}
-								void notaFiscalService
-									.atualizarRascunhoImportacao(idRascunho, {
-										idempresa,
-										entradasaida: valor,
-									})
-									.then(() => {
-										toast.success("Data de entrada atualizada");
-										void queryClient.invalidateQueries({
-											queryKey: ["rascunho-importacao-nf", idRascunho],
-										});
-									})
-									.catch((erro: Error) => toast.error(erro.message));
-							}}
-						/>
-					</div>
-					<div className="sm:col-span-2">
-						<span className="text-muted-foreground">Chave NF-e</span>
-						<p className="font-medium break-all text-xs">{nota.chavenfe ?? "-"}</p>
-					</div>
-					<div>
-						<span className="text-muted-foreground">Fornecedor (XML)</span>
-						<p className="font-medium">{nota.razaosocial ?? "-"}</p>
-						<p className="text-xs text-muted-foreground">
-							CNPJ: {nota.cnpjemissor ?? fornecedor.cnpj ?? "-"}
-						</p>
-					</div>
-					<div>
-						<span className="text-muted-foreground">Vínculo fornecedor</span>
-						<p>
-							{fornecedor.encontrado ? (
-								<Badge className="bg-green-600">Cadastrado</Badge>
-							) : (
-								<Badge variant="destructive">Não vinculado</Badge>
-							)}
-						</p>
-					</div>
-					<div>
-						<span className="text-muted-foreground">Valor total</span>
-						<p className="font-medium">{formatCurrency(nota.valortotalnota)}</p>
-					</div>
-					<div>
-						<span className="text-muted-foreground">Total produtos</span>
-						<p className="font-medium">{formatCurrency(nota.totalproduto)}</p>
-					</div>
-					{natOpXml && (
-						<div className="sm:col-span-2">
-							<span className="text-muted-foreground">Natureza da operação (XML)</span>
-							<p className="font-medium">{natOpXml}</p>
-						</div>
-					)}
-					{cfopXmlOperacao ? (
-						<div className="sm:col-span-2">
-							<span className="text-muted-foreground">CFOP do XML (emitente)</span>
-							<p className="font-mono text-sm">{cfopXmlOperacao}</p>
-							<p className="text-xs text-muted-foreground">
-								Referência histórica — selecione o CFOP de entrada da operação ao lado.
+				{somenteOperacao ? null : (
+					<div className="grid gap-3 sm:grid-cols-2 text-sm">
+						<div>
+							<span className="text-muted-foreground">Número / Série</span>
+							<p className="font-medium">
+								{nota.numero ?? nota.numeronotafiscal ?? "-"} /{" "}
+								{nota.serie ?? "-"}
 							</p>
 						</div>
-					) : null}
-				</div>
+						<div>
+							<span className="text-muted-foreground">Emissão</span>
+							<p className="font-medium">{formatDate(nota.emissao)}</p>
+						</div>
+						<div>
+							<label
+								htmlFor="entradasaida-rascunho"
+								className="text-muted-foreground text-sm"
+							>
+								Data de entrada
+							</label>
+							<input
+								id="entradasaida-rascunho"
+								type="date"
+								className="mt-1 flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
+								defaultValue={nota.entradasaida?.substring(0, 10) ?? ""}
+								onBlur={(evento) => {
+									const valor = evento.target.value;
+									if (!valor || valor === nota.entradasaida?.substring(0, 10)) {
+										return;
+									}
+									void notaFiscalService
+										.atualizarRascunhoImportacao(idRascunho, {
+											idempresa,
+											entradasaida: valor,
+										})
+										.then(() => {
+											toast.success("Data de entrada atualizada");
+											void queryClient.invalidateQueries({
+												queryKey: ["rascunho-importacao-nf", idRascunho],
+											});
+										})
+										.catch((erro: Error) => toast.error(erro.message));
+								}}
+							/>
+						</div>
+						<div className="sm:col-span-2">
+							<span className="text-muted-foreground">Chave NF-e</span>
+							<p className="font-medium break-all text-xs">
+								{nota.chavenfe ?? "-"}
+							</p>
+						</div>
+						<div>
+							<span className="text-muted-foreground">Fornecedor (XML)</span>
+							<p className="font-medium">{nota.razaosocial ?? "-"}</p>
+							<p className="text-xs text-muted-foreground">
+								CNPJ: {nota.cnpjemissor ?? fornecedor.cnpj ?? "-"}
+							</p>
+						</div>
+						<div>
+							<span className="text-muted-foreground">Vínculo fornecedor</span>
+							<p>
+								{fornecedor.encontrado ? (
+									<Badge className="bg-green-600">Cadastrado</Badge>
+								) : (
+									<Badge variant="destructive">Não vinculado</Badge>
+								)}
+							</p>
+						</div>
+						<div>
+							<span className="text-muted-foreground">Valor total</span>
+							<p className="font-medium">
+								{formatCurrency(nota.valortotalnota)}
+							</p>
+						</div>
+						<div>
+							<span className="text-muted-foreground">Total produtos</span>
+							<p className="font-medium">{formatCurrency(nota.totalproduto)}</p>
+						</div>
+						{natOpXml && (
+							<div className="sm:col-span-2">
+								<span className="text-muted-foreground">
+									Natureza da operação (XML)
+								</span>
+								<p className="font-medium">{natOpXml}</p>
+							</div>
+						)}
+						{cfopXmlOperacao ? (
+							<div className="sm:col-span-2">
+								<span className="text-muted-foreground">
+									CFOP do XML (emitente)
+								</span>
+								<p className="font-mono text-sm">{cfopXmlOperacao}</p>
+								<p className="text-xs text-muted-foreground">
+									Referência histórica — selecione o CFOP de entrada da operação
+									ao lado.
+								</p>
+							</div>
+						) : null}
+					</div>
+				)}
 
 				<div className="flex flex-col gap-4">
 					<CampoLocalEstoqueImportacao
@@ -274,75 +293,81 @@ export function CabecalhoNfImportacao({
 						}}
 					/>
 
-					<div className="rounded-md border p-3">
-						<h3 className="text-sm font-semibold mb-2">Tributos da nota (XML)</h3>
-						<div className="grid grid-cols-2 gap-2 text-sm">
-							<div>
-								<span className="text-muted-foreground">Base ICMS</span>
-								<p>{formatCurrency(nota.baseicms)}</p>
-							</div>
-							<div>
-								<span className="text-muted-foreground">ICMS</span>
-								<p>{formatCurrency(nota.icms)}</p>
-							</div>
-							<div>
-								<span className="text-muted-foreground">IPI</span>
-								<p>{formatCurrency(nota.ipi)}</p>
-							</div>
-							{(ipiDevolvidoXml || nota.dadosimportacao?.ipiDevolvidoXml) && (
+					{somenteOperacao ? null : (
+						<div className="rounded-md border p-3">
+							<h3 className="text-sm font-semibold mb-2">
+								Tributos da nota (XML)
+							</h3>
+							<div className="grid grid-cols-2 gap-2 text-sm">
 								<div>
-									<span className="text-muted-foreground">IPI Devolvido</span>
-									<p>
-										{formatCurrency(
-											ipiDevolvidoXml ??
-												nota.dadosimportacao?.ipiDevolvidoXml,
-										)}
-									</p>
+									<span className="text-muted-foreground">Base ICMS</span>
+									<p>{formatCurrency(nota.baseicms)}</p>
 								</div>
-							)}
-							<div>
-								<span className="text-muted-foreground">PIS</span>
-								<p>{formatCurrency(nota.pis)}</p>
+								<div>
+									<span className="text-muted-foreground">ICMS</span>
+									<p>{formatCurrency(nota.icms)}</p>
+								</div>
+								<div>
+									<span className="text-muted-foreground">IPI</span>
+									<p>{formatCurrency(nota.ipi)}</p>
+								</div>
+								{(ipiDevolvidoXml || nota.dadosimportacao?.ipiDevolvidoXml) && (
+									<div>
+										<span className="text-muted-foreground">IPI Devolvido</span>
+										<p>
+											{formatCurrency(
+												ipiDevolvidoXml ??
+													nota.dadosimportacao?.ipiDevolvidoXml,
+											)}
+										</p>
+									</div>
+								)}
+								<div>
+									<span className="text-muted-foreground">PIS</span>
+									<p>{formatCurrency(nota.pis)}</p>
+								</div>
+								<div>
+									<span className="text-muted-foreground">COFINS</span>
+									<p>{formatCurrency(nota.cofins)}</p>
+								</div>
+								{(nota.valoribs ||
+									nota.valorcbs ||
+									nota.baseibscbs ||
+									nota.dadosimportacao?.valoribsXml ||
+									nota.dadosimportacao?.valorcbsXml) && (
+									<>
+										<div>
+											<span className="text-muted-foreground">
+												Base IBS/CBS
+											</span>
+											<p>
+												{formatCurrency(
+													nota.baseibscbs ??
+														nota.dadosimportacao?.baseibscbsXml,
+												)}
+											</p>
+										</div>
+										<div>
+											<span className="text-muted-foreground">IBS</span>
+											<p>
+												{formatCurrency(
+													nota.valoribs ?? nota.dadosimportacao?.valoribsXml,
+												)}
+											</p>
+										</div>
+										<div>
+											<span className="text-muted-foreground">CBS</span>
+											<p>
+												{formatCurrency(
+													nota.valorcbs ?? nota.dadosimportacao?.valorcbsXml,
+												)}
+											</p>
+										</div>
+									</>
+								)}
 							</div>
-							<div>
-								<span className="text-muted-foreground">COFINS</span>
-								<p>{formatCurrency(nota.cofins)}</p>
-							</div>
-							{(nota.valoribs ||
-								nota.valorcbs ||
-								nota.baseibscbs ||
-								nota.dadosimportacao?.valoribsXml ||
-								nota.dadosimportacao?.valorcbsXml) && (
-								<>
-									<div>
-										<span className="text-muted-foreground">Base IBS/CBS</span>
-										<p>
-											{formatCurrency(
-												nota.baseibscbs ??
-													nota.dadosimportacao?.baseibscbsXml,
-											)}
-										</p>
-									</div>
-									<div>
-										<span className="text-muted-foreground">IBS</span>
-										<p>
-											{formatCurrency(
-												nota.valoribs ?? nota.dadosimportacao?.valoribsXml,
-											)}
-										</p>
-									</div>
-									<div>
-										<span className="text-muted-foreground">CBS</span>
-										<p>
-											{formatCurrency(
-												nota.valorcbs ?? nota.dadosimportacao?.valorcbsXml,
-											)}
-										</p>
-									</div>
-								</>
-							)}
 						</div>
-					</div>
+					)}
 				</div>
 			</div>
 

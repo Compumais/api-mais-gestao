@@ -39,6 +39,16 @@ export function useExigirLoteNotaEntrada(
 	return data?.exigir_lote_entrada !== "0";
 }
 
+export function useLayoutAlternativoEntrada(
+	idempresa: string | null | undefined,
+) {
+	const { data, isLoading } = useConfiguracaoNotaEntrada(idempresa);
+	return {
+		ativo: data?.layout_alternativo_entrada === "1",
+		carregando: isLoading,
+	};
+}
+
 export function useSalvarConfiguracaoNotaEntrada() {
 	const queryClient = useQueryClient();
 

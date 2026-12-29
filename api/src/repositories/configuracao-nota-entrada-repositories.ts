@@ -26,6 +26,7 @@ export async function salvarConfiguracaoNotaEntrada(
 			set: {
 				sugestoesvinculoproduto: dados.sugestoesvinculoproduto,
 				obrigatoriedadeprecovenda: dados.obrigatoriedadeprecovenda,
+				layoutalternativoentrada: dados.layoutalternativoentrada,
 				exigirloteentrada: dados.exigirloteentrada,
 				atualizadoem: dados.atualizadoem,
 			},

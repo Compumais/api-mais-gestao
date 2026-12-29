@@ -1023,6 +1023,12 @@
                         "when": 1798391200000,
                         "tag": "0143_configuracao_nota_entrada_exigir_lote",
                         "breakpoints": true
-                    }
-                    ]
+                    },		{
+			"idx": 145,
+			"version": "7",
+			"when": 1798304800000,
+			"tag": "0144_layout_alternativo_entrada",
+			"breakpoints": true
+		}
+	]
 }

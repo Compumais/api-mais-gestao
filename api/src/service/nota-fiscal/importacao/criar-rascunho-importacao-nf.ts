@@ -11,6 +11,8 @@ import { buscarCfopPorId } from "@/repositories/cfop-repositories.js";
 import { buscarEntidadePorCnpj, verificarUsuarioPertenceEmpresa } from "@/repositories/entidade-repositories.js";
 import { buscarPrimeiroLocalEstoqueEmpresa } from "@/repositories/local-estoque-repositories.js";
 import { criarNotaFiscalComItens } from "@/repositories/nota-fiscal-repositories.js";
+import { buscarProdutoFornecedorPorCodigo } from "@/repositories/produto-fornecedor-repositories.js";
+import { empresaUsaLayoutAlternativoEntrada } from "@/service/configuracao-nota-entrada/empresa-usa-layout-alternativo-entrada.js";
 import { empresaUsaSugestoesVinculoProdutoImportacao } from "@/service/configuracao-nota-entrada/empresa-usa-sugestoes-vinculo-produto-importacao.js";
 import { garantirDestinatarioNfeEntradaDaEmpresa } from "@/service/nota-fiscal/garantir-destinatario-nfe-entrada.js";
 import { garantirNotaEntradaNaoDuplicada } from "@/service/nota-fiscal/garantir-nota-entrada-nao-duplicada.js";
@@ -70,8 +72,21 @@ async function montarDadosImportacaoItem(
 	ufEmitente?: string | undefined,
 	idlocalestoquePadrao?: string | undefined,
 	sugestoesHabilitadas = true,
+	layoutAlternativo = false,
 ): Promise<ItemMontadoImportacao> {
-	const fatorConversao = "1";
+	const codigoFornecedor =
+		itemXml.referenciafornecedor ?? itemXml.codigoproduto?.toString();
+	let fatorConversao = "1";
+	if (layoutAlternativo && idfornecedor && codigoFornecedor?.trim()) {
+		const vinculoSalvo = await buscarProdutoFornecedorPorCodigo(
+			idempresa,
+			idfornecedor,
+			codigoFornecedor.trim(),
+		);
+		if (vinculoSalvo?.fatorconversao?.trim()) {
+			fatorConversao = vinculoSalvo.fatorconversao.trim();
+		}
+	}
 	const quantidadeXml = itemXml.quantidade ?? "0";
 	const precounitarioXml = itemXml.precounitario ?? "0";
 	const { quantidadeEstoque, precounitarioEstoque } = recalcularDadosConversao(
@@ -83,18 +98,33 @@ async function montarDadosImportacaoItem(
 	const vinculo = await resolverVinculoProdutoImportacao({
 		idempresa,
 		idfornecedor,
-		codigoFornecedor:
-			itemXml.referenciafornecedor ?? itemXml.codigoproduto?.toString(),
+		codigoFornecedor,
 		ean: itemXml.ean,
 		descricao: itemXml.descricaoproduto,
 		ncm: itemXml.ncm,
 		unidade: itemXml.unidade,
 		sugestoesHabilitadas,
 	});
-	const produtoEncontrado = vinculo.produto;
-	const produtoSugerido = sugestoesHabilitadas
-		? vinculo.produtoSugerido
-		: undefined;
+	const produtoAutoLocalizado = vinculo.produto;
+	const conferirAutoLocalizado = Boolean(
+		layoutAlternativo && produtoAutoLocalizado,
+	);
+	const produtoEncontrado = conferirAutoLocalizado
+		? undefined
+		: produtoAutoLocalizado;
+	const produtoSugerido =
+		conferirAutoLocalizado && produtoAutoLocalizado
+			? {
+					id: produtoAutoLocalizado.id,
+					nome:
+						produtoAutoLocalizado.nome ??
+						produtoAutoLocalizado.descricao ??
+						"",
+					codigo: produtoAutoLocalizado.codigo ?? undefined,
+				}
+		: sugestoesHabilitadas
+			? vinculo.produtoSugerido
+			: undefined;
 
 	const ncm = await resolverNcmImportacao(idempresa, itemXml.ncm);
 	const cest = await resolverCestImportacao(idempresa, itemXml.cest);
@@ -109,10 +139,11 @@ async function montarDadosImportacaoItem(
 	let idcfopEntrada: string | undefined;
 	let codigoCfopEntrada: string | undefined;
 
-	if (produtoEncontrado?.idcfopentrada) {
-		const cfopProduto = await buscarCfopPorId(produtoEncontrado.idcfopentrada);
+	const produtoParaCfop = produtoEncontrado ?? produtoAutoLocalizado;
+	if (produtoParaCfop?.idcfopentrada) {
+		const cfopProduto = await buscarCfopPorId(produtoParaCfop.idcfopentrada);
 		if (cfopProduto?.codigo && isCfopEntrada(cfopProduto.codigo)) {
-			idcfopEntrada = produtoEncontrado.idcfopentrada;
+			idcfopEntrada = produtoParaCfop.idcfopentrada;
 			codigoCfopEntrada = cfopProduto.codigo;
 		}
 	}
@@ -130,7 +161,7 @@ async function montarDadosImportacaoItem(
 	}
 
 	const tipoprodutoResolvido =
-		produtoEncontrado?.tipoproduto?.trim() ||
+		produtoParaCfop?.tipoproduto?.trim() ||
 		(await resolverTipoprodutoPorCfopEntrada(idcfopEntrada));
 
 	return {
@@ -151,22 +182,26 @@ async function montarDadosImportacaoItem(
 					}
 				: undefined,
 			...(produtoSugerido ? { produtoSugerido } : {}),
-			...(sugestoesHabilitadas && vinculo.motivoVinculo
+			...((sugestoesHabilitadas || conferirAutoLocalizado) &&
+			vinculo.motivoVinculo
 				? { motivoVinculo: vinculo.motivoVinculo }
 				: produtoEncontrado && vinculo.motivoVinculo
 					? { motivoVinculo: vinculo.motivoVinculo }
 					: {}),
-			...(sugestoesHabilitadas && vinculo.motivoTexto
+			...((sugestoesHabilitadas || conferirAutoLocalizado) && vinculo.motivoTexto
 				? { motivoVinculoTexto: vinculo.motivoTexto }
 				: produtoEncontrado && vinculo.motivoTexto
 					? { motivoVinculoTexto: vinculo.motivoTexto }
 					: {}),
-			...(sugestoesHabilitadas && vinculo.confiancaVinculo
+			...((sugestoesHabilitadas || conferirAutoLocalizado) &&
+			vinculo.confiancaVinculo
 				? { confiancaVinculo: vinculo.confiancaVinculo }
 				: produtoEncontrado && vinculo.confiancaVinculo
 					? { confiancaVinculo: vinculo.confiancaVinculo }
 					: {}),
-			vinculoRevisado: Boolean(produtoEncontrado),
+			vinculoRevisado: conferirAutoLocalizado
+				? false
+				: Boolean(produtoEncontrado),
 			confirmarCadastro: false,
 			unidadeXml: itemXml.unidade,
 			unidadeEstoque: unidade?.codigo ?? itemXml.unidade,
@@ -342,6 +377,8 @@ async function executarCriarRascunhoImportacaoNf({
 	const localPadrao = await buscarPrimeiroLocalEstoqueEmpresa(idempresa);
 	const sugestoesHabilitadas =
 		await empresaUsaSugestoesVinculoProdutoImportacao(idempresa);
+	const layoutAlternativo =
+		await empresaUsaLayoutAlternativoEntrada(idempresa);
 
 	const notaFiscal: NovaNotaFiscal = {
 		id: notaFiscalId,
@@ -366,6 +403,12 @@ async function executarCriarRascunhoImportacaoNf({
 		cnpjemissor: truncarTexto(dadosXml.cnpjemissor, 14),
 		razaosocial: truncarTexto(dadosXml.razaosocial, 60),
 		inscricaoestadual: truncarTexto(dadosXml.inscricaoestadual, 20),
+		endereco: truncarTexto(dadosXml.enderecoemitente, 60),
+		numeroendereco: truncarTexto(dadosXml.numeroenderecoemitente, 6),
+		bairro: truncarTexto(dadosXml.bairroemitente, 50),
+		cep: truncarTexto(dadosXml.cepemitente, 9),
+		cidade: truncarTexto(dadosXml.cidadeemitente, 50),
+		estado: truncarTexto(dadosXml.ufemitente, 2),
 		totalproduto: dadosXml.totalproduto ?? null,
 		frete: dadosXml.frete ?? null,
 		seguro: dadosXml.seguro ?? null,
@@ -392,6 +435,12 @@ async function executarCriarRascunhoImportacaoNf({
 		pesobruto: dadosXml.pesobruto ?? null,
 		pesoliquido: dadosXml.pesoliquido ?? null,
 		observacao: dadosXml.observacao ?? null,
+		nometransportadora: truncarTexto(dadosXml.transportadora?.nome, 60),
+		cnpjcpftransportadora: truncarTexto(dadosXml.transportadora?.cnpj, 18),
+		ietransportadora: truncarTexto(dadosXml.transportadora?.ie, 20),
+		enderecotransportadora: truncarTexto(dadosXml.transportadora?.endereco, 50),
+		cidadetransportadora: truncarTexto(dadosXml.transportadora?.municipio, 50),
+		estadotransportadora: truncarTexto(dadosXml.transportadora?.uf, 2),
 		protocolonfe: truncarTexto(dadosXml.protocolonfe, 18),
 		// CFOP do XML é do emitente (saída) — cabeçalho de entrada inicia vazio
 		idcfop: null,
@@ -418,6 +467,12 @@ async function executarCriarRascunhoImportacaoNf({
 			...(dadosXml.valoribs ? { valoribsXml: dadosXml.valoribs } : {}),
 			...(dadosXml.valorcbs ? { valorcbsXml: dadosXml.valorcbs } : {}),
 			...(duplicatasNota ? { duplicatas: duplicatasNota } : {}),
+			...(dadosXml.observacao ? { infCplXml: dadosXml.observacao } : {}),
+			incluirFornecedorAutomatico: true,
+			incluirTransportadoraAutomatico: true,
+			...(dadosXml.transportadora
+				? { transportadoraXml: dadosXml.transportadora }
+				: {}),
 		},
 		tipoorigem: 0,
 		status: STATUS_RASCUNHO_IMPORTACAO,
@@ -438,12 +493,21 @@ async function executarCriarRascunhoImportacaoNf({
 					dadosXml.ufemitente,
 					localPadrao?.id,
 					sugestoesHabilitadas,
+					layoutAlternativo,
 				),
 			),
 		);
 	} catch (erro) {
 		console.error("Erro ao montar itens do rascunho:", erro);
 		return httpBadRequest(extrairMensagemErroBanco(erro));
+	}
+
+	if (layoutAlternativo) {
+		const cfopCabecalho = itensMontados.find((item) => item.dados.idcfop)?.dados
+			.idcfop;
+		if (cfopCabecalho) {
+			notaFiscal.idcfop = cfopCabecalho;
+		}
 	}
 
 	const itensParaInserir: NovoNotaFiscalItem[] = itensMontados.map(

@@ -11,13 +11,20 @@ import {
 	IconPlus,
 } from "@tabler/icons-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-	getCoreRowModel,
-	useReactTable,
-} from "@tanstack/react-table";
+import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PersonalizarColunasDropdown } from "@/components/personalizar-colunas-dropdown";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -55,12 +62,21 @@ import {
 	notaFiscalService,
 } from "@/services/nota-fiscal.service";
 import { contarPendenciasItens } from "@/util/contar-pendencias-vinculo-importacao-nf";
+import { separarCstCsosn } from "@/util/cst-csosn-conferencia-nf";
 import { listarPendenciasCamposImportacao } from "@/util/pendencias-finalizacao-importacao-nf";
+import {
+	CLASSES_LINHA_CONFERENCIA,
+	CLASSES_LINHA_CONFERENCIA_STICKY,
+	contarStatusConferencia,
+	statusConferenciaItem,
+} from "@/util/status-conferencia-importacao-nf";
 import { itemTemSugestaoVinculo } from "@/util/sugestao-vinculo-importacao-nf";
 import { CelulaCfopEntradaImportacao } from "./celula-cfop-entrada-importacao";
 import { CelulaFatorConversaoImportacao } from "./celula-fator-conversao-importacao";
+import { CelulaFatorInlineConferencia } from "./celula-fator-inline-conferencia";
 import { CelulaLocalEstoqueImportacao } from "./celula-local-estoque-importacao";
 import { DialogCadastrarEmMassaImportacao } from "./dialog-cadastrar-em-massa-importacao";
+import { DialogSimularFatorConversao } from "./dialog-simular-fator-conversao";
 import {
 	COLUNAS_ITENS_IMPORTACAO,
 	colunaItemImportacaoVisivel,
@@ -91,6 +107,7 @@ import {
 	GRID_IMPORTACAO_SCROLL,
 	GRID_IMPORTACAO_TABELA,
 } from "./grid-itens-importacao-layout";
+import { LegendaStatusConferencia } from "./legenda-status-conferencia";
 import { LocalizarProdutoDialog } from "./localizar-produto-dialog";
 import { ModalComposicaoPrecoImportacao } from "./modal-composicao-preco-importacao";
 import { ModalItemImportacao } from "./modal-item-importacao";
@@ -100,6 +117,8 @@ type GridItensImportacaoProps = {
 	idRascunho: string;
 	itens: NotaFiscalItemImportacao[];
 	idgrupoPadrao?: string | null;
+	modoConferencia?: boolean;
+	modoNotaAlternativa?: boolean;
 };
 
 function statusCor(
@@ -228,6 +247,7 @@ function podeDesvincular(dados: DadosImportacaoItem): boolean {
 function exibirProdutoCadastro(
 	dados: DadosImportacaoItem,
 	sugestoesHabilitadas: boolean,
+	modoConferencia = false,
 ) {
 	if (dados.produtoEncontrado) {
 		return (
@@ -251,8 +271,8 @@ function exibirProdutoCadastro(
 		);
 	}
 	if (
-		itemTemSugestaoVinculo(dados, sugestoesHabilitadas) &&
-		dados.produtoSugerido
+		dados.produtoSugerido &&
+		(modoConferencia || itemTemSugestaoVinculo(dados, sugestoesHabilitadas))
 	) {
 		return (
 			<div className="w-full min-w-0 space-y-0.5">
@@ -317,17 +337,17 @@ export function GridItensImportacao({
 	idRascunho,
 	itens,
 	idgrupoPadrao,
+	modoConferencia = false,
+	modoNotaAlternativa = false,
 }: GridItensImportacaoProps) {
+	const gradeEnxuta = modoConferencia || modoNotaAlternativa;
 	const queryClient = useQueryClient();
 	const visibilidadePadrao = useMemo(
 		() => visibilidadePadraoColunasItensImportacao(),
 		[],
 	);
 	const { columnVisibility, onColumnVisibilityChange } =
-		useColunasTabelaPersistidas(
-			TABELA_ITENS_NOTA_ENTRADA,
-			visibilidadePadrao,
-		);
+		useColunasTabelaPersistidas(TABELA_ITENS_NOTA_ENTRADA, visibilidadePadrao);
 	const colunasTabela = useMemo(
 		() =>
 			COLUNAS_ITENS_IMPORTACAO.map((coluna) => ({
@@ -345,11 +365,22 @@ export function GridItensImportacao({
 		getCoreRowModel: getCoreRowModel(),
 		getRowId: (row) => row.id,
 	});
-	const visivel = (id: string) =>
-		colunaItemImportacaoVisivel(columnVisibility, id);
-	const colunasExtrasVisiveis = IDS_COLUNAS_EXTRAS_ITENS_IMPORTACAO.filter(
-		(id) => visivel(id),
-	);
+	const visivel = (id: string) => {
+		if (gradeEnxuta) {
+			if (["check", "indice", "fornecedor", "estoque"].includes(id)) {
+				return true;
+			}
+			if (id === "acoes" || id === "status") return false;
+			if (modoConferencia) {
+				return ["qtd", "unitario", "total", "fator", "cfop"].includes(id);
+			}
+			return ["ncm", "cfop", "qtd", "unitario", "total"].includes(id);
+		}
+		return colunaItemImportacaoVisivel(columnVisibility, id);
+	};
+	const colunasExtrasVisiveis = gradeEnxuta
+		? ["unidadeXml"]
+		: IDS_COLUNAS_EXTRAS_ITENS_IMPORTACAO.filter((id) => visivel(id));
 	const [selectedIds, setSelectedIds] = useState<string[]>([]);
 	const [itemLocalizar, setItemLocalizar] =
 		useState<NotaFiscalItemImportacao | null>(null);
@@ -363,6 +394,14 @@ export function GridItensImportacao({
 	const [itemComposicao, setItemComposicao] =
 		useState<NotaFiscalItemImportacao | null>(null);
 	const [dialogMassaAberto, setDialogMassaAberto] = useState(false);
+	const [itemSelecionadoId, setItemSelecionadoId] = useState<string | null>(
+		null,
+	);
+	const [itemDesvincular, setItemDesvincular] =
+		useState<NotaFiscalItemImportacao | null>(null);
+	const [itemFator, setItemFator] = useState<NotaFiscalItemImportacao | null>(
+		null,
+	);
 
 	const itensPendentes = listarItensPendentesCadastro(itens);
 	const sugestoesHabilitadas = useSugestoesVinculoProdutoImportacao(idempresa);
@@ -441,6 +480,13 @@ export function GridItensImportacao({
 		);
 	};
 
+	const itemSelecionado =
+		itens.find((item) => item.id === itemSelecionadoId) ?? itens[0] ?? null;
+	const contagemConferencia = contarStatusConferencia(
+		itens,
+		sugestoesHabilitadas,
+	);
+
 	const atualizarCfop = (item: NotaFiscalItemImportacao, idcfop: string) => {
 		atualizarItem({
 			idItem: item.id,
@@ -460,62 +506,64 @@ export function GridItensImportacao({
 
 	return (
 		<>
-			<div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-				<div className="flex items-center gap-2">
-					<Checkbox
-						id="selecionar-todos-pendentes"
-						checked={
-							selectedIds.length === itensPendentes.length &&
-							itensPendentes.length > 0
-						}
-						onCheckedChange={(checked) =>
-							checked ? selecionarTodosPendentes() : desmarcarTodos()
-						}
-					/>
-					<Label
-						htmlFor="selecionar-todos-pendentes"
-						className="text-sm text-muted-foreground"
-					>
-						Selecionar todos os pendentes
-					</Label>
+			{gradeEnxuta ? null : (
+				<div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+					<div className="flex items-center gap-2">
+						<Checkbox
+							id="selecionar-todos-pendentes"
+							checked={
+								selectedIds.length === itensPendentes.length &&
+								itensPendentes.length > 0
+							}
+							onCheckedChange={(checked) =>
+								checked ? selecionarTodosPendentes() : desmarcarTodos()
+							}
+						/>
+						<Label
+							htmlFor="selecionar-todos-pendentes"
+							className="text-sm text-muted-foreground"
+						>
+							Selecionar todos os pendentes
+						</Label>
+					</div>
+					<div className="flex items-center gap-2">
+						<Button
+							type="button"
+							variant="outline"
+							disabled={selectedIds.length === 0}
+							onClick={abrirVinculoMassa}
+						>
+							<IconLink className="mr-1 size-4" />
+							Vincular selecionados ({selectedIds.length})
+						</Button>
+						<Button
+							type="button"
+							variant="outline"
+							disabled={itensPendentes.length === 0}
+							onClick={() => setDialogMassaAberto(true)}
+						>
+							<IconPlus className="mr-1 size-4" />
+							Cadastrar pendentes
+						</Button>
+						<PersonalizarColunasDropdown
+							table={table}
+							definicoes={COLUNAS_ITENS_IMPORTACAO.map((coluna) => ({
+								id: coluna.id,
+								label: coluna.label,
+								enableHiding: coluna.enableHiding,
+							}))}
+							onRetornarPadrao={() =>
+								onColumnVisibilityChange((atual) =>
+									restaurarVisibilidadePadraoColunasItensImportacao(
+										atual,
+										visibilidadePadrao,
+									),
+								)
+							}
+						/>
+					</div>
 				</div>
-				<div className="flex items-center gap-2">
-					<Button
-						type="button"
-						variant="outline"
-						disabled={selectedIds.length === 0}
-						onClick={abrirVinculoMassa}
-					>
-						<IconLink className="mr-1 size-4" />
-						Vincular selecionados ({selectedIds.length})
-					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						disabled={itensPendentes.length === 0}
-						onClick={() => setDialogMassaAberto(true)}
-					>
-						<IconPlus className="mr-1 size-4" />
-						Cadastrar pendentes
-					</Button>
-					<PersonalizarColunasDropdown
-						table={table}
-						definicoes={COLUNAS_ITENS_IMPORTACAO.map((coluna) => ({
-							id: coluna.id,
-							label: coluna.label,
-							enableHiding: coluna.enableHiding,
-						}))}
-						onRetornarPadrao={() =>
-							onColumnVisibilityChange((atual) =>
-								restaurarVisibilidadePadraoColunasItensImportacao(
-									atual,
-									visibilidadePadrao,
-								),
-							)
-						}
-					/>
-				</div>
-			</div>
+			)}
 			<TooltipProvider>
 				<div
 					className={GRID_IMPORTACAO_SCROLL}
@@ -562,7 +610,11 @@ export function GridItensImportacao({
 										GRID_IMPORTACAO_CANTO_CABECALHO,
 									)}
 								>
-									Produto (fornecedor)
+									{modoConferencia
+										? "Descrição do fornecedor"
+										: modoNotaAlternativa
+											? "Descrição"
+											: "Produto (fornecedor)"}
 								</TableHead>
 								<TableHead
 									className={cn(
@@ -572,7 +624,9 @@ export function GridItensImportacao({
 										GRID_IMPORTACAO_CANTO_CABECALHO,
 									)}
 								>
-									Produto estoque
+									{modoConferencia
+										? "Descrição do cadastro de estoque"
+										: "Produto estoque"}
 								</TableHead>
 								{visivel("local") ? (
 									<TableHead
@@ -584,7 +638,7 @@ export function GridItensImportacao({
 										Local estoque
 									</TableHead>
 								) : null}
-								{visivel("cfop") ? (
+								{visivel("cfop") && !gradeEnxuta ? (
 									<TableHead
 										className={cn(
 											GRID_IMPORTACAO_COL_CFOP,
@@ -641,10 +695,10 @@ export function GridItensImportacao({
 											GRID_IMPORTACAO_CELULA_CABECALHO,
 										)}
 									>
-										Qtd NF
+										{gradeEnxuta ? "Quant." : "Qtd NF"}
 									</TableHead>
 								) : null}
-								{visivel("fator") ? (
+								{visivel("fator") && !gradeEnxuta ? (
 									<TableHead
 										className={cn(
 											GRID_IMPORTACAO_COL_FATOR,
@@ -661,7 +715,7 @@ export function GridItensImportacao({
 											GRID_IMPORTACAO_CELULA_CABECALHO,
 										)}
 									>
-										Unit. estoque
+										{gradeEnxuta ? "Unitário" : "Unit. estoque"}
 									</TableHead>
 								) : null}
 								{visivel("total") ? (
@@ -672,6 +726,46 @@ export function GridItensImportacao({
 										)}
 									>
 										Total
+									</TableHead>
+								) : null}
+								{visivel("fator") && gradeEnxuta ? (
+									<TableHead
+										className={cn(
+											GRID_IMPORTACAO_COL_FATOR,
+											GRID_IMPORTACAO_CELULA_CABECALHO,
+										)}
+									>
+										Unidade de conversão
+									</TableHead>
+								) : null}
+								{gradeEnxuta ? (
+									<>
+										<TableHead
+											className={cn(
+												GRID_IMPORTACAO_COL_VALOR,
+												GRID_IMPORTACAO_CELULA_CABECALHO,
+											)}
+										>
+											CST
+										</TableHead>
+										<TableHead
+											className={cn(
+												GRID_IMPORTACAO_COL_VALOR,
+												GRID_IMPORTACAO_CELULA_CABECALHO,
+											)}
+										>
+											CSOSN
+										</TableHead>
+									</>
+								) : null}
+								{visivel("cfop") && gradeEnxuta ? (
+									<TableHead
+										className={cn(
+											GRID_IMPORTACAO_COL_CFOP,
+											GRID_IMPORTACAO_CELULA_CABECALHO,
+										)}
+									>
+										CFOP
 									</TableHead>
 								) : null}
 								{colunasExtrasVisiveis.map((id) => {
@@ -700,25 +794,30 @@ export function GridItensImportacao({
 										Status
 									</TableHead>
 								) : null}
-								<TableHead
-									className={cn(
-										GRID_IMPORTACAO_COL_ACOES,
-										GRID_IMPORTACAO_CELULA_CABECALHO,
-										GRID_IMPORTACAO_FUNDO_CABECALHO,
-										GRID_IMPORTACAO_CANTO_CABECALHO,
-									)}
-								>
-									Ações
-								</TableHead>
+								{gradeEnxuta ? null : (
+									<TableHead
+										className={cn(
+											GRID_IMPORTACAO_COL_ACOES,
+											GRID_IMPORTACAO_CELULA_CABECALHO,
+											GRID_IMPORTACAO_FUNDO_CABECALHO,
+											GRID_IMPORTACAO_CANTO_CABECALHO,
+										)}
+									>
+										Ações
+									</TableHead>
+								)}
 							</TableRow>
 						</TableHeader>
 						<TableBody>
 							{itens.map((item) => {
 								const dados = item.dadosimportacao;
-								const fundoSticky = statusCorSticky(
+								const statusConferencia = statusConferenciaItem(
 									item,
 									sugestoesHabilitadas,
 								);
+								const fundoSticky = modoConferencia
+									? CLASSES_LINHA_CONFERENCIA_STICKY[statusConferencia]
+									: statusCorSticky(item, sugestoesHabilitadas);
 								if (!dados)
 									return (
 										<TableRow key={item.id} className="group">
@@ -761,9 +860,17 @@ export function GridItensImportacao({
 									<TableRow
 										key={item.id}
 										className={cn(
-											"group",
-											statusCor(item, sugestoesHabilitadas),
+											"group cursor-pointer",
+											modoConferencia
+												? CLASSES_LINHA_CONFERENCIA[statusConferencia]
+												: statusCor(item, sugestoesHabilitadas),
+											modoConferencia && itemSelecionado?.id === item.id
+												? "ring-1 ring-primary"
+												: null,
 										)}
+										onClick={() => {
+											if (modoConferencia) setItemSelecionadoId(item.id);
+										}}
 									>
 										<TableCell
 											className={cn(
@@ -821,7 +928,11 @@ export function GridItensImportacao({
 												fundoSticky,
 											)}
 										>
-											{exibirProdutoCadastro(dados, sugestoesHabilitadas)}
+											{exibirProdutoCadastro(
+												dados,
+												sugestoesHabilitadas,
+												modoConferencia,
+											)}
 										</TableCell>
 										{visivel("local") ? (
 											<TableCell className={GRID_IMPORTACAO_COL_LOCAL}>
@@ -837,7 +948,7 @@ export function GridItensImportacao({
 												/>
 											</TableCell>
 										) : null}
-										{visivel("cfop") ? (
+										{visivel("cfop") && !gradeEnxuta ? (
 											<TableCell className={GRID_IMPORTACAO_COL_CFOP}>
 												<CelulaCfopEntradaImportacao
 													idempresa={idempresa}
@@ -884,7 +995,7 @@ export function GridItensImportacao({
 												{dados.quantidadeXml ?? item.quantidade}
 											</TableCell>
 										) : null}
-										{visivel("fator") ? (
+										{visivel("fator") && !gradeEnxuta ? (
 											<TableCell className={GRID_IMPORTACAO_COL_FATOR}>
 												<CelulaFatorConversaoImportacao
 													idempresa={idempresa}
@@ -899,12 +1010,14 @@ export function GridItensImportacao({
 											<TableCell className={GRID_IMPORTACAO_COL_VALOR}>
 												<p>
 													{formatCurrency(
-														dados.precounitarioEstoque ??
-															dados.precounitarioXml ??
-															item.precounitario,
+														gradeEnxuta
+															? (dados.precounitarioXml ?? item.precounitario)
+															: (dados.precounitarioEstoque ??
+																	dados.precounitarioXml ??
+																	item.precounitario),
 													)}
 												</p>
-												{dados.fatorConversao !== "1" ? (
+												{!gradeEnxuta && dados.fatorConversao !== "1" ? (
 													<p className="text-xs text-muted-foreground">
 														NF:{" "}
 														{formatCurrency(
@@ -919,11 +1032,52 @@ export function GridItensImportacao({
 												{formatCurrency(item.total)}
 											</TableCell>
 										) : null}
+										{visivel("fator") && gradeEnxuta ? (
+											<TableCell className={GRID_IMPORTACAO_COL_FATOR}>
+												<CelulaFatorInlineConferencia
+													idempresa={idempresa}
+													idRascunho={idRascunho}
+													idItem={item.id}
+													fatorAtual={dados.fatorConversao ?? "1"}
+													quantidadeXml={
+														dados.quantidadeXml ?? item.quantidade ?? "0"
+													}
+													precounitarioXml={
+														dados.precounitarioXml ?? item.precounitario ?? "0"
+													}
+													unidadeXml={
+														dados.unidadeXml ?? item.unidade ?? undefined
+													}
+													unidadeEstoque={dados.unidadeEstoque}
+													disabled={isPending}
+												/>
+											</TableCell>
+										) : null}
+										{gradeEnxuta ? (
+											<>
+												<TableCell className={GRID_IMPORTACAO_COL_VALOR}>
+													{separarCstCsosn(dados.tributacao.situacaotributaria)
+														.cst || "-"}
+												</TableCell>
+												<TableCell className={GRID_IMPORTACAO_COL_VALOR}>
+													{separarCstCsosn(dados.tributacao.situacaotributaria)
+														.csosn || "-"}
+												</TableCell>
+											</>
+										) : null}
+										{visivel("cfop") && gradeEnxuta ? (
+											<TableCell className={GRID_IMPORTACAO_COL_CFOP}>
+												<CelulaCfopEntradaImportacao
+													idempresa={idempresa}
+													idcfop={dados.idcfop}
+													disabled={isPending}
+													tributacao={dados.tributacao}
+													onChange={(idcfop) => atualizarCfop(item, idcfop)}
+												/>
+											</TableCell>
+										) : null}
 										{colunasExtrasVisiveis.map((id) => (
-											<TableCell
-												key={id}
-												className={GRID_IMPORTACAO_COL_VALOR}
-											>
+											<TableCell key={id} className={GRID_IMPORTACAO_COL_VALOR}>
 												{textoColunaExtraItemImportacao(item, id)}
 											</TableCell>
 										))}
@@ -932,114 +1086,120 @@ export function GridItensImportacao({
 												{statusBadge(item, sugestoesHabilitadas)}
 											</TableCell>
 										) : null}
-										<TableCell
-											className={cn(
-												GRID_IMPORTACAO_COL_ACOES,
-												GRID_IMPORTACAO_CELULA_FIXA,
-												fundoSticky,
-											)}
-										>
-											<div className="flex items-center justify-end gap-1 whitespace-nowrap">
-												{itemTemSugestaoVinculo(
-													dados,
-													sugestoesHabilitadas,
-												) ? (
+										{gradeEnxuta ? null : (
+											<TableCell
+												className={cn(
+													GRID_IMPORTACAO_COL_ACOES,
+													GRID_IMPORTACAO_CELULA_FIXA,
+													fundoSticky,
+												)}
+											>
+												<div className="flex items-center justify-end gap-1 whitespace-nowrap">
+													{itemTemSugestaoVinculo(
+														dados,
+														sugestoesHabilitadas,
+													) ? (
+														<Button
+															type="button"
+															size="sm"
+															variant="outline"
+															disabled={isPending}
+															onClick={() => confirmarSugestao(item)}
+														>
+															Confirmar
+														</Button>
+													) : null}
 													<Button
 														type="button"
 														size="sm"
 														variant="outline"
 														disabled={isPending}
-														onClick={() => confirmarSugestao(item)}
+														onClick={() => abrirLocalizarUnitario(item)}
 													>
-														Confirmar
+														<IconLink className="mr-1 size-3.5" />
+														{pendente ? "Vincular" : "Trocar vínculo"}
 													</Button>
-												) : null}
-												<Button
-													type="button"
-													size="sm"
-													variant="outline"
-													disabled={isPending}
-													onClick={() => abrirLocalizarUnitario(item)}
-												>
-													<IconLink className="mr-1 size-3.5" />
-													{pendente ? "Vincular" : "Trocar vínculo"}
-												</Button>
-												{!pendente ? (
-													<Button
-														type="button"
-														size="sm"
-														variant="outline"
-														onClick={() => setItemModal(item)}
-													>
-														<IconPencil className="mr-1 size-3.5" />
-														Editar
-													</Button>
-												) : null}
-												<DropdownMenu>
-													<DropdownMenuTrigger asChild>
+													{!pendente ? (
 														<Button
 															type="button"
-															variant="ghost"
-															size="icon"
-															className="size-8 shrink-0"
-															disabled={isPending}
+															size="sm"
+															variant="outline"
+															onClick={() => setItemModal(item)}
 														>
-															<IconDotsVertical className="size-4" />
+															<IconPencil className="mr-1 size-3.5" />
+															Editar
 														</Button>
-													</DropdownMenuTrigger>
-													<DropdownMenuContent align="end">
-														<DropdownMenuItem
-															onClick={() => setItemComposicao(item)}
-														>
-															<IconCalculator className="mr-2 size-4" />
-															Composição de preço
-														</DropdownMenuItem>
-														{pendente ? (
-															<>
+													) : null}
+													<DropdownMenu>
+														<DropdownMenuTrigger asChild>
+															<Button
+																type="button"
+																variant="ghost"
+																size="icon"
+																className="size-8 shrink-0"
+																disabled={isPending}
+															>
+																<IconDotsVertical className="size-4" />
+															</Button>
+														</DropdownMenuTrigger>
+														<DropdownMenuContent align="end">
+															<DropdownMenuItem
+																onClick={() => setItemComposicao(item)}
+															>
+																<IconCalculator className="mr-2 size-4" />
+																Composição de preço
+															</DropdownMenuItem>
+															{pendente ? (
+																<>
+																	<DropdownMenuItem
+																		onClick={() => abrirLocalizarUnitario(item)}
+																	>
+																		<IconLink className="mr-2 size-4" />
+																		Localizar produto
+																	</DropdownMenuItem>
+																	<DropdownMenuItem
+																		onClick={() => marcarCadastro(item)}
+																	>
+																		<IconPlus className="mr-2 size-4" />
+																		Cadastrar produto
+																	</DropdownMenuItem>
+																	<DropdownMenuSeparator />
+																	<DropdownMenuItem
+																		onClick={() => setItemModal(item)}
+																	>
+																		<IconPencil className="mr-2 size-4" />
+																		Editar detalhes
+																	</DropdownMenuItem>
+																</>
+															) : (
 																<DropdownMenuItem
 																	onClick={() => abrirLocalizarUnitario(item)}
 																>
 																	<IconLink className="mr-2 size-4" />
-																	Localizar produto
+																	Trocar vínculo
 																</DropdownMenuItem>
-																<DropdownMenuItem
-																	onClick={() => marcarCadastro(item)}
-																>
-																	<IconPlus className="mr-2 size-4" />
-																	Cadastrar produto
-																</DropdownMenuItem>
-																<DropdownMenuSeparator />
-																<DropdownMenuItem
-																	onClick={() => setItemModal(item)}
-																>
-																	<IconPencil className="mr-2 size-4" />
-																	Editar detalhes
-																</DropdownMenuItem>
-															</>
-														) : (
-															<DropdownMenuItem
-																onClick={() => abrirLocalizarUnitario(item)}
-															>
-																<IconLink className="mr-2 size-4" />
-																Trocar vínculo
-															</DropdownMenuItem>
-														)}
-														{mostrarDesvincular ? (
-															<>
-																<DropdownMenuSeparator />
-																<DropdownMenuItem
-																	variant="destructive"
-																	onClick={() => desvincular(item)}
-																>
-																	<IconLinkOff className="mr-2 size-4" />
-																	Desvincular
-																</DropdownMenuItem>
-															</>
-														) : null}
-													</DropdownMenuContent>
-												</DropdownMenu>
-											</div>
-										</TableCell>
+															)}
+															{mostrarDesvincular ? (
+																<>
+																	<DropdownMenuSeparator />
+																	<DropdownMenuItem
+																		variant="destructive"
+																		onClick={() =>
+																			modoConferencia
+																				? setItemDesvincular(item)
+																				: desvincular(item)
+																		}
+																	>
+																		<IconLinkOff className="mr-2 size-4" />
+																		Desvincular
+																	</DropdownMenuItem>
+																</>
+															) : null}
+														</DropdownMenuContent>
+													</DropdownMenu>
+												</div>
+											</TableCell>
+										)}
 									</TableRow>
 								);
 							})}
@@ -1047,6 +1207,120 @@ export function GridItensImportacao({
 					</Table>
 				</div>
 			</TooltipProvider>
+
+			{gradeEnxuta && itemSelecionado?.dadosimportacao ? (
+				<div
+					className="mt-3 flex flex-wrap items-center justify-between gap-3"
+					data-testid="acoes-item-conferencia"
+				>
+					<div className="flex flex-wrap gap-2">
+						<Button
+							type="button"
+							variant="outline"
+							onClick={() => abrirLocalizarUnitario(itemSelecionado)}
+						>
+							Localizar
+						</Button>
+						<Button
+							type="button"
+							variant="outline"
+							onClick={() => marcarCadastro(itemSelecionado)}
+						>
+							Cadastrar
+						</Button>
+						<Button
+							type="button"
+							variant="outline"
+							onClick={() => setItemModal(itemSelecionado)}
+						>
+							Editar produto
+						</Button>
+						<Button
+							type="button"
+							variant="outline"
+							disabled={!podeDesvincular(itemSelecionado.dadosimportacao)}
+							onClick={() => setItemDesvincular(itemSelecionado)}
+						>
+							Desvincular
+						</Button>
+						{modoConferencia ? (
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => setItemFator(itemSelecionado)}
+							>
+								Fator conversão
+							</Button>
+						) : null}
+						{itemTemSugestaoVinculo(itemSelecionado.dadosimportacao, true) ? (
+							<Button
+								type="button"
+								onClick={() => confirmarSugestao(itemSelecionado)}
+							>
+								Conferir vínculo
+							</Button>
+						) : null}
+					</div>
+					{modoConferencia ? (
+						<LegendaStatusConferencia contagem={contagemConferencia} />
+					) : null}
+				</div>
+			) : null}
+
+			{itemFator?.dadosimportacao ? (
+				<DialogSimularFatorConversao
+					aberto={!!itemFator}
+					onAbertoChange={(aberto) => {
+						if (!aberto) setItemFator(null);
+					}}
+					quantidadeXml={
+						itemFator.dadosimportacao.quantidadeXml ??
+						itemFator.quantidade ??
+						"0"
+					}
+					precounitarioXml={
+						itemFator.dadosimportacao.precounitarioXml ??
+						itemFator.precounitario ??
+						"0"
+					}
+					fatorAtual={itemFator.dadosimportacao.fatorConversao ?? "1"}
+					unidadeXml={itemFator.dadosimportacao.unidadeXml}
+					unidadeEstoque={itemFator.dadosimportacao.unidadeEstoque}
+					onAplicar={(fator) =>
+						atualizarItem({
+							idItem: itemFator.id,
+							dados: { idempresa, fatorConversao: fator },
+						})
+					}
+				/>
+			) : null}
+
+			<AlertDialog
+				open={!!itemDesvincular}
+				onOpenChange={(aberto) => {
+					if (!aberto) setItemDesvincular(null);
+				}}
+			>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>Desvincular este item?</AlertDialogTitle>
+						<AlertDialogDescription>
+							A descrição do estoque será limpa e o item volta para Localizar.
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>Cancelar</AlertDialogCancel>
+						<AlertDialogAction
+							onClick={() => {
+								if (itemDesvincular) desvincular(itemDesvincular);
+								setItemDesvincular(null);
+							}}
+						>
+							Desvincular
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 
 			{itemLocalizar || isBulkLinking ? (
 				<LocalizarProdutoDialog

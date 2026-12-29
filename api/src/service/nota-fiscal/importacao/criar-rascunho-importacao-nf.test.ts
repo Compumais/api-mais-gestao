@@ -14,12 +14,18 @@ vi.mock("@/service/nota-fiscal/montar-dados-produto-nf-importacao.js");
 vi.mock(
 	"@/service/configuracao-nota-entrada/empresa-usa-sugestoes-vinculo-produto-importacao.js",
 );
+vi.mock(
+	"@/service/configuracao-nota-entrada/empresa-usa-layout-alternativo-entrada.js",
+);
+vi.mock("@/repositories/produto-fornecedor-repositories.js");
 vi.mock("./resolver-referencias-importacao.js");
 
 import * as empresaRepo from "@/repositories/empresa-repositories.js";
 import * as entidadeRepo from "@/repositories/entidade-repositories.js";
 import * as localEstoqueRepo from "@/repositories/local-estoque-repositories.js";
 import * as notaFiscalRepo from "@/repositories/nota-fiscal-repositories.js";
+import * as produtoFornecedorRepo from "@/repositories/produto-fornecedor-repositories.js";
+import * as layoutFlag from "@/service/configuracao-nota-entrada/empresa-usa-layout-alternativo-entrada.js";
 import * as sugestoesFlag from "@/service/configuracao-nota-entrada/empresa-usa-sugestoes-vinculo-produto-importacao.js";
 import * as vinculoProduto from "@/service/nota-fiscal/importacao/resolver-vinculo-produto-importacao.js";
 import * as tipoProduto from "@/service/nota-fiscal/montar-dados-produto-nf-importacao.js";
@@ -56,6 +62,12 @@ describe("criarRascunhoImportacaoNfService IBS/CBS", () => {
 		vi.mocked(
 			sugestoesFlag.empresaUsaSugestoesVinculoProdutoImportacao,
 		).mockResolvedValue(true);
+		vi.mocked(layoutFlag.empresaUsaLayoutAlternativoEntrada).mockResolvedValue(
+			false,
+		);
+		vi.mocked(
+			produtoFornecedorRepo.buscarProdutoFornecedorPorCodigo,
+		).mockResolvedValue(undefined);
 		vi.mocked(referencias.resolverNcmImportacao).mockResolvedValue(undefined);
 		vi.mocked(referencias.resolverCestImportacao).mockResolvedValue(undefined);
 		vi.mocked(referencias.resolverUnidadeImportacao).mockResolvedValue(
@@ -311,6 +323,49 @@ describe("criarRascunhoImportacaoNfService IBS/CBS", () => {
 		];
 		expect(itens[0]?.dadosimportacao?.produtoSugerido?.id).toBe("prod-desc");
 		expect(itens[0]?.dadosimportacao?.statusVinculo).toBe("pendente");
+	});
+
+	it("no layout alternativo deixa o auto-localizado pendente de conferência", async () => {
+		vi.mocked(layoutFlag.empresaUsaLayoutAlternativoEntrada).mockResolvedValue(
+			true,
+		);
+		vi.mocked(vinculoProduto.resolverVinculoProdutoImportacao).mockResolvedValue(
+			{
+				produto: {
+					id: "prod-ean",
+					nome: "Produto EAN",
+					codigo: 10,
+					idempresa: "empresa-1",
+				} as never,
+				motivoVinculo: "ean",
+				motivoTexto: "EAN exato.",
+				confiancaVinculo: "alta",
+			},
+		);
+
+		const resultado = await criarRascunhoImportacaoNfService({
+			idusuario: "usuario-1",
+			idempresa: "empresa-1",
+			xml: xmlIbsCbs,
+		});
+
+		expect(resultado.success).toBe(true);
+		const [, itens] = vi.mocked(notaFiscalRepo.criarNotaFiscalComItens).mock
+			.calls[0] as [
+			unknown,
+			Array<{
+				dadosimportacao?: {
+					produtoSugerido?: { id: string };
+					statusVinculo?: string;
+					vinculoRevisado?: boolean;
+					idproduto?: string;
+				};
+			}>,
+		];
+		expect(itens[0]?.dadosimportacao?.statusVinculo).toBe("pendente");
+		expect(itens[0]?.dadosimportacao?.produtoSugerido?.id).toBe("prod-ean");
+		expect(itens[0]?.dadosimportacao?.vinculoRevisado).toBe(false);
+		expect(itens[0]?.dadosimportacao?.idproduto).toBeUndefined();
 	});
 
 	it("com sugestões desligadas não grava produto sugerido e deixa o item pendente", async () => {

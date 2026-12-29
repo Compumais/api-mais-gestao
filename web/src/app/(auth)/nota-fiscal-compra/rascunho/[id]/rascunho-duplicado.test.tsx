@@ -11,6 +11,7 @@ const finalizarRascunhoImportacao = vi.fn();
 
 vi.mock("next/navigation", () => ({
 	useParams: () => ({ id: "rascunho-1" }),
+	useSearchParams: () => new URLSearchParams(),
 	usePathname: () => "/nota-fiscal-compra/rascunho/rascunho-1",
 	useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
 }));
@@ -25,6 +26,12 @@ vi.mock("@/hooks/use-empresa", () => ({
 	useEmpresa: () => ({
 		localStorageEmpresa: { id: "empresa-1" },
 	}),
+}));
+
+vi.mock("@/hooks/use-configuracao-nota-entrada", () => ({
+	useLayoutAlternativoEntrada: () => ({ ativo: false, carregando: false }),
+	usePrecoVendaObrigatorio: () => true,
+	useSugestoesVinculoProdutoImportacao: () => true,
 }));
 
 vi.mock("@/hooks/use-titulo-aba", () => ({

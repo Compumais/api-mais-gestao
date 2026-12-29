@@ -17,6 +17,7 @@ import {
 	FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useLayoutAlternativoEntrada } from "@/hooks/use-configuracao-nota-entrada";
 import { useEmpresa } from "@/hooks/use-empresa";
 import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
@@ -79,6 +80,7 @@ export function FormImportarChaveNotaFiscalCompra() {
 	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
+	const { ativo: layoutAlternativo } = useLayoutAlternativoEntrada(empresa?.id);
 	const inputXmlRef = useRef<HTMLInputElement>(null);
 	const [xmlOpcional, setXmlOpcional] = useState<string | undefined>();
 	const [nomeArquivoXml, setNomeArquivoXml] = useState<string | null>(null);
@@ -121,7 +123,11 @@ export function FormImportarChaveNotaFiscalCompra() {
 			toast.success("Rascunho criado a partir da chave NF-e.");
 			queryClient.invalidateQueries({ queryKey: ["notas-fiscais-compra"] });
 			queryClient.invalidateQueries({ queryKey: ["rascunhos-importacao-nf"] });
-			fecharAposSalvar(`/nota-fiscal-compra/rascunho/${data.idRascunho}`);
+			fecharAposSalvar(
+				layoutAlternativo
+					? `/nota-fiscal-compra/rascunho/${data.idRascunho}?etapa=conferencia`
+					: `/nota-fiscal-compra/rascunho/${data.idRascunho}`,
+			);
 		},
 		onError: (error: unknown) => {
 			const detalhe = extrairErroImportarChave(error);

@@ -106,6 +106,27 @@ describe("parseNFeXml IBS/CBS", () => {
 		expect(parsed.cnpjdestinatario).toBe("98765432000111");
 	});
 
+	it("extrai o endereço do emitente para o cabeçalho da conferência", () => {
+		const xmlComEndereco = xmlIbsCbs.replace(
+			/<enderEmit>\s*<UF>SP<\/UF>\s*<\/enderEmit>/,
+			`<enderEmit>
+          <xLgr>Avenida Maringa</xLgr>
+          <nro>1364</nro>
+          <xBairro>Emiliano Perneta</xBairro>
+          <xMun>Pinhais</xMun>
+          <UF>PR</UF>
+          <CEP>83324442</CEP>
+        </enderEmit>`,
+		);
+		const parsed = parseNFeXml(xmlComEndereco);
+		expect(parsed.enderecoemitente).toBe("Avenida Maringa");
+		expect(parsed.numeroenderecoemitente).toBe("1364");
+		expect(parsed.bairroemitente).toBe("Emiliano Perneta");
+		expect(parsed.cidadeemitente).toBe("Pinhais");
+		expect(parsed.ufemitente).toBe("PR");
+		expect(parsed.cepemitente).toBe("83324442");
+	});
+
 	it("extrai o CPF do destinatário quando a nota é de pessoa física", () => {
 		const xmlCpf = xmlIbsCbs.replace(
 			"<CNPJ>98765432000111</CNPJ>",

@@ -49,6 +49,7 @@ describe("configuracao nota entrada", () => {
 			expect(resultado.body).toEqual({
 				sugestoes_vinculo_produto: "1",
 				obrigatoriedade_preco_venda: "1",
+				layout_alternativo_entrada: "0",
 				exigir_lote_entrada: "1",
 			});
 		}
@@ -74,6 +75,7 @@ describe("configuracao nota entrada", () => {
 					idempresa: "empresa-1",
 					sugestoesvinculoproduto: 1,
 					obrigatoriedadeprecovenda: 1,
+					layoutalternativoentrada: 0,
 					atualizadoem: "2026-01-01T00:00:00.000Z",
 				};
 			}
@@ -100,6 +102,7 @@ describe("configuracao nota entrada", () => {
 				idempresa: "empresa-1",
 				sugestoesvinculoproduto: 0,
 				obrigatoriedadeprecovenda: 1,
+				layoutalternativoentrada: 0,
 			}),
 		);
 
@@ -112,6 +115,7 @@ describe("configuracao nota entrada", () => {
 					idempresa: "empresa-1",
 					sugestoesvinculoproduto: 0,
 					obrigatoriedadeprecovenda: 1,
+					layoutalternativoentrada: 0,
 					atualizadoem: "2026-01-01T00:00:00.000Z",
 				};
 			}
@@ -137,6 +141,7 @@ describe("configuracao nota entrada", () => {
 			idempresa: "empresa-1",
 			sugestoesvinculoproduto: 1,
 			obrigatoriedadeprecovenda: 1,
+			layoutalternativoentrada: 0,
 			atualizadoem: "2026-01-01T00:00:00.000Z",
 		});
 		vi.mocked(
@@ -161,6 +166,7 @@ describe("configuracao nota entrada", () => {
 				idempresa: "empresa-1",
 				obrigatoriedadeprecovenda: 0,
 				sugestoesvinculoproduto: 1,
+				layoutalternativoentrada: 0,
 			}),
 		);
 
@@ -173,6 +179,7 @@ describe("configuracao nota entrada", () => {
 					idempresa: "empresa-1",
 					sugestoesvinculoproduto: 1,
 					obrigatoriedadeprecovenda: 0,
+					layoutalternativoentrada: 0,
 					atualizadoem: "2026-01-01T00:00:00.000Z",
 				};
 			}
@@ -198,6 +205,7 @@ describe("configuracao nota entrada", () => {
 			idempresa: "empresa-1",
 			sugestoesvinculoproduto: 1,
 			obrigatoriedadeprecovenda: 1,
+			layoutalternativoentrada: 0,
 			exigirloteentrada: 1,
 			atualizadoem: "2026-01-01T00:00:00.000Z",
 		});
@@ -233,6 +241,7 @@ describe("configuracao nota entrada", () => {
 					idempresa: "empresa-1",
 					sugestoesvinculoproduto: 1,
 					obrigatoriedadeprecovenda: 1,
+					layoutalternativoentrada: 0,
 					exigirloteentrada: 0,
 					atualizadoem: "2026-01-01T00:00:00.000Z",
 				};

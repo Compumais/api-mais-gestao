@@ -133,11 +133,9 @@ vi.mock("@/components/ui/dropdown-menu", () => ({
 		</button>
 	),
 	DropdownMenuSeparator: () => <hr />,
-	DropdownMenuCheckboxItem: ({
-		children,
-	}: {
-		children: ReactNode;
-	}) => <div>{children}</div>,
+	DropdownMenuCheckboxItem: ({ children }: { children: ReactNode }) => (
+		<div>{children}</div>
+	),
 }));
 
 const visibilidadeColunasMock = vi.hoisted(() => ({
@@ -256,6 +254,7 @@ function itemSugestaoFixture(): NotaFiscalItemImportacao {
 	}
 	return {
 		...base,
+		id: "item-2",
 		idproduto: null,
 		dadosimportacao: {
 			...dados,
@@ -494,5 +493,65 @@ describe("colunas da grade de revisão", () => {
 		expect(thead?.textContent).toContain("CST/CSOSN");
 		expect(screen.getByText("1708700")).toBeTruthy();
 		expect(screen.getByText("102")).toBeTruthy();
+	});
+});
+
+describe("grade no modo conferência", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		sugestoesHabilitadasMock.mockReturnValue(true);
+		visibilidadeColunasMock.atual = null;
+	});
+
+	it("mostra a legenda, pinta a linha e expõe CST e ações abaixo do grid", () => {
+		const client = new QueryClient({
+			defaultOptions: {
+				queries: { retry: false },
+				mutations: { retry: false },
+			},
+		});
+		render(
+			<QueryClientProvider client={client}>
+				<GridItensImportacao
+					idempresa="empresa-1"
+					idRascunho="rascunho-1"
+					itens={[itemFixture(), itemSugestaoFixture()]}
+					modoConferencia
+				/>
+			</QueryClientProvider>,
+		);
+
+		expect(screen.getByTestId("legenda-status-conferencia")).toBeTruthy();
+		expect(screen.getAllByText("Localizar").length).toBeGreaterThan(0);
+		expect(screen.getAllByText("Conferir").length).toBeGreaterThan(0);
+		expect(screen.getByText("Conferido")).toBeTruthy();
+		expect(screen.getByTestId("acoes-item-conferencia")).toBeTruthy();
+		expect(screen.getByRole("button", { name: /^Cadastrar$/i })).toBeTruthy();
+		expect(
+			screen.getByRole("button", { name: /^Fator conversão$/i }),
+		).toBeTruthy();
+		expect(
+			screen.getAllByRole("button", { name: /^Desvincular$/i }).length,
+		).toBeGreaterThan(0);
+
+		const thead = screen
+			.getByTestId("grid-itens-importacao-scroll")
+			.querySelector("thead");
+		expect(thead?.textContent).toContain("Descrição do fornecedor");
+		expect(thead?.textContent).toContain("Descrição do cadastro de estoque");
+		expect(thead?.textContent).toContain("Unidade de conversão");
+		expect(thead?.textContent).toContain("CST");
+		expect(thead?.textContent).toContain("CSOSN");
+		expect(thead?.textContent).toContain("Unidade XML");
+		expect(thead?.textContent).not.toContain("Ações");
+
+		const linhaVinculada = screen
+			.getByText(PRODUTO_ESTOQUE_LONGO)
+			.closest("tr");
+		expect(linhaVinculada?.className).toContain("bg-green-50");
+		const linhaConferir = screen
+			.getByText("Sugestão: Batata Mais Batata")
+			.closest("tr");
+		expect(linhaConferir?.className).toContain("bg-orange-50");
 	});
 });

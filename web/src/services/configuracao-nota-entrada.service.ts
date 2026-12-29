@@ -3,6 +3,7 @@ import { api } from "@/lib/axios";
 export interface ConfiguracaoNotaEntrada {
 	sugestoes_vinculo_produto: "0" | "1";
 	obrigatoriedade_preco_venda: "0" | "1";
+	layout_alternativo_entrada: "0" | "1";
 	exigir_lote_entrada: "0" | "1";
 }
 

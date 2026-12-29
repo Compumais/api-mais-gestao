@@ -148,6 +148,22 @@ export type DadosImportacaoNota = {
 	valoribsXml?: string | undefined;
 	valorcbsXml?: string | undefined;
 	duplicatas?: DuplicataImportacaoNf[] | undefined;
+	infCplXml?: string | undefined;
+	observacaoInterna?: string | undefined;
+	incluirFornecedorAutomatico?: boolean | undefined;
+	incluirTransportadoraAutomatico?: boolean | undefined;
+	codigoFornecedorNaReferencia?: boolean | undefined;
+	desconsiderarEan?: boolean | undefined;
+	desconsiderarDescricao?: boolean | undefined;
+	controlarLote?: boolean | undefined;
+	transportadoraXml?: {
+		nome?: string | undefined;
+		cnpj?: string | undefined;
+		ie?: string | undefined;
+		endereco?: string | undefined;
+		municipio?: string | undefined;
+		uf?: string | undefined;
+	} | undefined;
 	idgrupoPadrao?: string | undefined;
 	finalizadoEm?: string | undefined;
 	versao?: number | undefined;

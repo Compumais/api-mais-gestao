@@ -18,7 +18,7 @@ import {
 	finalizarRascunhoNotaFiscal,
 	listarItensPorNotaFiscal,
 } from "@/repositories/nota-fiscal-repositories.js";
-import { vincularProdutoFornecedorSeNaoExistir } from "@/repositories/produto-fornecedor-repositories.js";
+import { salvarVinculoProdutoFornecedor } from "@/repositories/produto-fornecedor-repositories.js";
 import {
 	atualizarProduto,
 	buscarProdutoPorId,
@@ -26,6 +26,7 @@ import {
 import { criarAuditoriaService } from "@/service/auditoria/criar-auditoria.js";
 import { empresaExigeLoteNotaEntrada } from "@/service/configuracao-nota-entrada/empresa-exige-lote-nota-entrada.js";
 import { empresaExigePrecoVendaProduto } from "@/service/configuracao-nota-entrada/empresa-exige-preco-venda-produto.js";
+import { empresaUsaLayoutAlternativoEntrada } from "@/service/configuracao-nota-entrada/empresa-usa-layout-alternativo-entrada.js";
 import { precoVendaProdutoInformado } from "@/service/configuracao-nota-entrada/mapear-configuracao-nota-entrada.js";
 import { registrarCustosNfService } from "@/service/custo-produto/registrar-custos-nf.js";
 import { persistirLotesEntradaItemNf } from "@/service/lote/persistir-lotes-entrada-item-nf.js";
@@ -41,7 +42,10 @@ import {
 } from "@/service/nota-fiscal/montar-dados-produto-nf-importacao.js";
 import { registrarMovimentosEstoqueNf } from "@/service/nota-fiscal/registrar-movimentos-estoque-nf.js";
 import { validarEanProdutoNf } from "@/service/nota-fiscal/validar-ean-produto-nf.js";
-import { vincularOuCriarFornecedorNf } from "@/service/nota-fiscal/vincular-ou-criar-fornecedor-nf.js";
+import {
+	vincularOuCriarFornecedorNf,
+	vincularOuCriarTransportadoraNf,
+} from "@/service/nota-fiscal/vincular-ou-criar-fornecedor-nf.js";
 import {
 	criarProdutoParaNf,
 	type DadosProdutoNF,
@@ -417,16 +421,40 @@ export async function finalizarRascunhoImportacaoNfService({
 		produtosVinculados.set(item.id, produto);
 	}
 
-	const identidadeFornecedor = await vincularOuCriarFornecedorNf({
-		idempresa,
-		identidade: nota.identidade,
-		cnpj: nota.cnpjemissor,
-		razaosocial: nota.razaosocial,
-		inscricaoestadual: nota.inscricaoestadual,
-	});
+	const incluirFornecedorAutomatico =
+		dadosNotaImportacao.incluirFornecedorAutomatico !== false;
+	const identidadeFornecedor = incluirFornecedorAutomatico
+		? await vincularOuCriarFornecedorNf({
+				idempresa,
+				identidade: nota.identidade,
+				cnpj: nota.cnpjemissor,
+				razaosocial: nota.razaosocial,
+				inscricaoestadual: nota.inscricaoestadual,
+			})
+		: (nota.identidade ?? null);
 
 	if (nota.cnpjemissor && !identidadeFornecedor) {
-		return httpBadRequest("Falha ao cadastrar o fornecedor da nota fiscal");
+		return httpBadRequest(
+			incluirFornecedorAutomatico
+				? "Falha ao cadastrar o fornecedor da nota fiscal"
+				: "Fornecedor não cadastrado. Ative a inclusão automática ou cadastre o fornecedor antes de finalizar.",
+		);
+	}
+
+	if (
+		dadosNotaImportacao.incluirTransportadoraAutomatico !== false &&
+		(nota.cnpjcpftransportadora || dadosNotaImportacao.transportadoraXml?.cnpj)
+	) {
+		await vincularOuCriarTransportadoraNf({
+			idempresa,
+			cnpj:
+				nota.cnpjcpftransportadora ??
+				dadosNotaImportacao.transportadoraXml?.cnpj,
+			nome:
+				nota.nometransportadora ??
+				dadosNotaImportacao.transportadoraXml?.nome,
+			ie: nota.ietransportadora ?? dadosNotaImportacao.transportadoraXml?.ie,
+		});
 	}
 
 	const empresa = await buscarEmpresaPorId(idempresa);
@@ -543,7 +571,7 @@ export async function finalizarRascunhoImportacaoNfService({
 			produtosResolvidos.set(item.id, dados.idproduto);
 
 			if (identidadeFornecedor && dados.codigoFornecedor) {
-				await vincularProdutoFornecedorSeNaoExistir({
+				await salvarVinculoProdutoFornecedor({
 					id: uuidv4(),
 					idempresa,
 					identidade: identidadeFornecedor,
@@ -551,6 +579,7 @@ export async function finalizarRascunhoImportacaoNfService({
 					idproduto: dados.idproduto,
 					codigofornecedor: dados.codigoFornecedor,
 					descricaofornecedor: dados.descricaoFornecedor,
+					fatorconversao: dados.fatorConversao,
 					criadoem: finalizadoEm,
 				});
 			}
@@ -607,7 +636,7 @@ export async function finalizarRascunhoImportacaoNfService({
 			produtosResolvidos.set(item.id, novoProduto.id);
 
 			if (identidadeFornecedor && dados.codigoFornecedor) {
-				await vincularProdutoFornecedorSeNaoExistir({
+				await salvarVinculoProdutoFornecedor({
 					id: uuidv4(),
 					idempresa,
 					identidade: identidadeFornecedor,
@@ -615,6 +644,7 @@ export async function finalizarRascunhoImportacaoNfService({
 					idproduto: novoProduto.id,
 					codigofornecedor: dados.codigoFornecedor,
 					descricaofornecedor: dados.descricaoFornecedor,
+					fatorconversao: dados.fatorConversao,
 					criadoem: finalizadoEm,
 				});
 			}
@@ -957,6 +987,9 @@ export async function finalizarRascunhoImportacaoNfService({
 				emissao: dataEntrada,
 				numero: nota.numero ?? nota.numeronotafiscal ?? undefined,
 				serie: nota.serie ?? undefined,
+				...((await empresaUsaLayoutAlternativoEntrada(idempresa))
+					? { modelo: nota.modelo ?? "55" }
+					: {}),
 				chavenfe: nota.chavenfe ?? undefined,
 				razaosocial: nota.razaosocial ?? undefined,
 			});

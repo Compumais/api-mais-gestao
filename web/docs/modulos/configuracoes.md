@@ -30,7 +30,7 @@ O menu aponta explicitamente para `?tab=integracoes-contabeis` e a busca para `?
 - `src/services/configuracao-usuario.service.ts` — `["preferencias-ui-usuario"]` (menu e colunas de várias listas, inclusive `itens-nota-entrada`)
 - `src/services/empresa-fiscal.service.ts`
 - `src/services/nfe-configuracao.service.ts`, `nfce-configuracao.service.ts`, `nfse-configuracao.service.ts`
-- `src/services/configuracao-nota-entrada.service.ts` — hook `use-configuracao-nota-entrada.ts`. Flags `sugestoes_vinculo_produto`, `obrigatoriedade_preco_venda` e `exigir_lote_entrada` (padrão `"1"`) na aba `nota-entrada`.
+- `src/services/configuracao-nota-entrada.service.ts` — hook `use-configuracao-nota-entrada.ts`. Flags `sugestoes_vinculo_produto`, `obrigatoriedade_preco_venda` e `exigir_lote_entrada` (padrão `"1"`) e `layout_alternativo_entrada` (padrão `"0"`) na aba `nota-entrada`.
 - `src/services/terminal-pdv.service.ts` — `["terminais-pdv"]`, `["nfce-series"]`
 - `src/services/usuarios.service.ts`, `src/services/auditoria.service.ts`, `src/services/email.service.ts`, `src/services/automacao.service.ts` (agendamentos), `src/services/notificacoes.service.ts`
 - `src/services/dominio.service.ts` na aba contábil

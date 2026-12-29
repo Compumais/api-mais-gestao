@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import {
 	FieldGroup,
 } from "@/components/ui/field";
+import { useLayoutAlternativoEntrada } from "@/hooks/use-configuracao-nota-entrada";
 import { useEmpresa } from "@/hooks/use-empresa";
 import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import {
@@ -29,6 +30,7 @@ export function FormImportarXmlNotaFiscalCompra() {
 	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
+	const { ativo: layoutAlternativo } = useLayoutAlternativoEntrada(empresa?.id);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [nomeArquivo, setNomeArquivo] = useState<string | null>(null);
 	const [conteudoXml, setConteudoXml] = useState<string>("");
@@ -66,7 +68,11 @@ export function FormImportarXmlNotaFiscalCompra() {
 			toast.success("Rascunho criado. Revise os itens antes de finalizar.");
 			queryClient.invalidateQueries({ queryKey: ["notas-fiscais-compra"] });
 			queryClient.invalidateQueries({ queryKey: ["rascunhos-importacao-nf"] });
-			fecharAposSalvar(`/nota-fiscal-compra/rascunho/${data.idRascunho}`);
+			fecharAposSalvar(
+				layoutAlternativo
+					? `/nota-fiscal-compra/rascunho/${data.idRascunho}?etapa=conferencia`
+					: `/nota-fiscal-compra/rascunho/${data.idRascunho}`,
+			);
 		},
 		onError: (error: Error) => {
 			const mensagem = error.message || "Erro ao importar XML";
