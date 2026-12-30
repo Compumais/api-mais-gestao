@@ -348,6 +348,7 @@ export interface CarrinhoLocalItem {
 	unidademedida: string;
 	observacao?: string;
 	codigo?: number | null;
+	pesado?: boolean;
 }
 
 export type MeioPagamentoPdv =

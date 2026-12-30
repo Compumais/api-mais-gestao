@@ -1,6 +1,6 @@
 "use client";
 
-import { IconMinus, IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconMinus, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -9,14 +9,20 @@ import {
 	formatCurrency,
 	parseValor,
 } from "@/lib/gourmet-utils";
+import { formatarQuantidade, produtoEhKg } from "@/lib/produto-kg";
 
 interface CarrinhoVendaRapidaProps {
 	itens: CarrinhoLocalItem[];
 	onAtualizarQuantidade: (index: number, novaQuantidade: number) => void;
 	onRemover: (index: number) => void;
 	onFinalizar: () => void;
+	onEditarPeso?: (index: number) => void;
 	ocultarRodape?: boolean;
 	titulo?: string;
+}
+
+function itemEhPesado(item: CarrinhoLocalItem): boolean {
+	return Boolean(item.pesado) || produtoEhKg({ unidademedida: item.unidademedida });
 }
 
 export function CarrinhoVendaRapida({
@@ -24,6 +30,7 @@ export function CarrinhoVendaRapida({
 	onAtualizarQuantidade,
 	onRemover,
 	onFinalizar,
+	onEditarPeso,
 	ocultarRodape = false,
 	titulo = "Carrinho",
 }: CarrinhoVendaRapidaProps) {
@@ -47,6 +54,7 @@ export function CarrinhoVendaRapida({
 				{itens.map((item, index) => {
 					const qty = parseValor(item.quantidade);
 					const totalItem = qty * parseValor(item.precounitario);
+					const pesado = itemEhPesado(item);
 					return (
 						<div
 							key={`${item.idproduto}-${index}`}
@@ -56,7 +64,8 @@ export function CarrinhoVendaRapida({
 								<div className="min-w-0 flex-1">
 									<p className="truncate font-medium">{item.nomeproduto}</p>
 									<p className="text-sm text-muted-foreground">
-										{formatCurrency(item.precounitario)} un.
+										{formatCurrency(item.precounitario)}
+										{pesado ? "/kg" : " un."}
 									</p>
 								</div>
 								<Button
@@ -69,31 +78,49 @@ export function CarrinhoVendaRapida({
 								</Button>
 							</div>
 							<div className="mt-2 flex items-center justify-between">
-								<div className="flex items-center gap-1">
-									<Button
-										variant="outline"
-										size="icon-sm"
-										onClick={() =>
-											onAtualizarQuantidade(
-												index,
-												Math.max(0.001, qty - 1),
-											)
-										}
-										disabled={qty <= 1}
-									>
-										<IconMinus className="size-3" />
-									</Button>
-									<span className="w-10 text-center text-sm font-medium">
-										{qty}
-									</span>
-									<Button
-										variant="outline"
-										size="icon-sm"
-										onClick={() => onAtualizarQuantidade(index, qty + 1)}
-									>
-										<IconPlus className="size-3" />
-									</Button>
-								</div>
+								{pesado ? (
+									<div className="flex items-center gap-2">
+										<span className="text-sm font-medium tabular-nums">
+											{formatarQuantidade(qty)} kg
+										</span>
+										{onEditarPeso && (
+											<Button
+												variant="outline"
+												size="icon-sm"
+												onClick={() => onEditarPeso(index)}
+												aria-label="Editar peso"
+											>
+												<IconPencil className="size-3" />
+											</Button>
+										)}
+									</div>
+								) : (
+									<div className="flex items-center gap-1">
+										<Button
+											variant="outline"
+											size="icon-sm"
+											onClick={() =>
+												onAtualizarQuantidade(
+													index,
+													Math.max(0.001, qty - 1),
+												)
+											}
+											disabled={qty <= 1}
+										>
+											<IconMinus className="size-3" />
+										</Button>
+										<span className="w-10 text-center text-sm font-medium">
+											{qty}
+										</span>
+										<Button
+											variant="outline"
+											size="icon-sm"
+											onClick={() => onAtualizarQuantidade(index, qty + 1)}
+										>
+											<IconPlus className="size-3" />
+										</Button>
+									</div>
+								)}
 								<span className="font-semibold">
 									{formatCurrency(totalItem)}
 								</span>

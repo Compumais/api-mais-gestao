@@ -71,6 +71,24 @@ assertTrue(
 	str_contains($textoRtc, '000001') || str_contains($textoRtc, 'cClassTrib') || str_contains($textoRtc, 'ClassTrib'),
 	'PDF IBS/CBS contém cClassTrib ou classificação',
 );
+assertTrue(
+	str_contains($textoRtc, '4,50') || str_contains($textoRtc, '4.50'),
+	'PDF IBS/CBS destaca o valor da CBS 4,50',
+);
+assertTrue(
+	str_contains($textoRtc, '0,50') || str_contains($textoRtc, '0.50'),
+	'PDF IBS/CBS destaca o valor do IBS 0,50',
+);
+
+$textoAntigo = pdfTexto((string) $pdfAntigo);
+assertTrue(
+	str_contains($textoAntigo, 'VALOR DA CBS') || str_contains($textoAntigo, 'CBS'),
+	'PDF antigo gera no leiaute RTC',
+);
+assertTrue(
+	!str_contains($textoAntigo, 'cClassTrib'),
+	'PDF antigo não inventa cClassTrib de item',
+);
 
 if ($falhas > 0) {
 	fwrite(STDERR, "{$falhas} falha(s)\n");

@@ -17,6 +17,7 @@ export interface Produto {
 	idgrupogourmet?: string | null;
 	espizza?: number | null;
 	exportaBalanca?: number | null;
+	pesavel?: number | null;
 	controlalote?: number | null;
 	controlavalidade?: number | null;
 	diasValidade?: number | null;

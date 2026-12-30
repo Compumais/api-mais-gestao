@@ -371,6 +371,7 @@ function montarWhereProdutosListagem({
 			ilike(sql`${produtos.codigo}::text`, termo),
 			ilike(sql`${produtos.ean}::text`, termo),
 			ilike(sql`${produtos.preco}::text`, termo),
+			ilike(produtos.referencia, termo),
 		);
 		if (buscaOr) where.push(buscaOr);
 	}

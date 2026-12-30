@@ -2,6 +2,7 @@
 
 import { IconPlus, IconSearch } from "@tabler/icons-react";
 import { useState } from "react";
+import { PdvPaginacaoProdutos } from "@/components/pdv/pdv-paginacao-produtos";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,8 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/gourmet-utils";
+import type { PaginacaoProdutosPdv } from "@/lib/pdv-paginacao-produtos";
+import { devePedirPeso } from "@/lib/produto-kg";
 import type { Produto } from "@/services/produtos.service";
 
 interface ProdutoTabelaProps {
@@ -25,6 +28,12 @@ interface ProdutoTabelaProps {
 	/** Mapa codigoProduto → quantidade em estoque vindo de saldoestoque */
 	saldoPorCodigo?: Record<string, number>;
 	vendaSemEstoque?: boolean;
+	busca?: string;
+	onBuscaChange?: (valor: string) => void;
+	filtrarLocalmente?: boolean;
+	paginacao?: PaginacaoProdutosPdv;
+	onPaginaAnterior?: () => void;
+	onProximaPagina?: () => void;
 }
 
 function getSaldoInfo(
@@ -59,18 +68,27 @@ export function ProdutoTabela({
 	isAdding,
 	saldoPorCodigo,
 	vendaSemEstoque = false,
+	busca: buscaControlada,
+	onBuscaChange,
+	filtrarLocalmente = true,
+	paginacao,
+	onPaginaAnterior,
+	onProximaPagina,
 }: ProdutoTabelaProps) {
-	const [busca, setBusca] = useState("");
+	const [buscaLocal, setBuscaLocal] = useState("");
+	const busca = buscaControlada ?? buscaLocal;
 
-	const produtosFiltrados = produtos.filter((p) => {
-		if (!busca.trim()) return true;
-		const termo = busca.toLowerCase();
-		return (
-			p.nome.toLowerCase().includes(termo) ||
-			p.codigo?.toString().includes(termo) ||
-			p.referencia?.toLowerCase().includes(termo)
-		);
-	});
+	const produtosFiltrados = filtrarLocalmente
+		? produtos.filter((p) => {
+				if (!busca.trim()) return true;
+				const termo = busca.toLowerCase();
+				return (
+					p.nome.toLowerCase().includes(termo) ||
+					p.codigo?.toString().includes(termo) ||
+					p.referencia?.toLowerCase().includes(termo)
+				);
+			})
+		: produtos;
 
 	return (
 		<div className="flex h-full flex-col gap-4 p-4">
@@ -79,7 +97,11 @@ export function ProdutoTabela({
 				<Input
 					placeholder="Buscar por código ou nome..."
 					value={busca}
-					onChange={(e) => setBusca(e.target.value)}
+					onChange={(e) => {
+						const valor = e.target.value;
+						if (onBuscaChange) onBuscaChange(valor);
+						else setBuscaLocal(valor);
+					}}
 					className="pl-9"
 				/>
 			</div>
@@ -139,6 +161,11 @@ export function ProdutoTabela({
 											</TableCell>
 											<TableCell className="font-medium">
 												{produto.nome}
+												{devePedirPeso(produto) && (
+													<Badge variant="outline" className="ml-2 text-xs">
+														KG
+													</Badge>
+												)}
 												{bloqueado && (
 													<Badge
 														variant="destructive"
@@ -159,6 +186,7 @@ export function ProdutoTabela({
 											</TableCell>
 											<TableCell className="text-right font-semibold text-primary">
 												{formatCurrency(produto.preco)}
+												{devePedirPeso(produto) ? "/kg" : ""}
 											</TableCell>
 											<TableCell className="text-right">
 												<Button
@@ -192,6 +220,13 @@ export function ProdutoTabela({
 				<p className="text-center text-sm text-muted-foreground">
 					Adicionando item...
 				</p>
+			)}
+			{paginacao && onPaginaAnterior && onProximaPagina && (
+				<PdvPaginacaoProdutos
+					paginacao={paginacao}
+					onAnterior={onPaginaAnterior}
+					onProxima={onProximaPagina}
+				/>
 			)}
 		</div>
 	);

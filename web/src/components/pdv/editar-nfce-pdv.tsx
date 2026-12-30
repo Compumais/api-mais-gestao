@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ProdutoTabela } from "@/app/(gourmet)/gourmet/components/produto-tabela";
 import { AbrirCaixaDialog } from "@/components/pdv/abrir-caixa-dialog";
 import { CarrinhoVendaRapida } from "@/components/pdv/carrinho-venda-rapida";
+import { DialogQuantidadePesoPdv } from "@/components/pdv/dialog-quantidade-peso-pdv";
 import { PagamentoPdvDialog } from "@/components/pdv/pagamento-pdv-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,17 @@ import {
 	calcularSubtotalItens,
 	vendaPagamentosToFecharContaForm,
 } from "@/lib/gourmet-utils";
+import {
+	adicionarProdutoPesadoNoCarrinho,
+	adicionarProdutoUnitarioNoCarrinho,
+	atualizarQuantidadeCarrinho,
+	montarItemCarrinhoPdv,
+} from "@/lib/pdv-carrinho";
+import {
+	PDV_PRODUTOS_POR_PAGINA,
+	paginaProdutosPdvValida,
+} from "@/lib/pdv-paginacao-produtos";
+import { devePedirPeso, formatarKg } from "@/lib/produto-kg";
 import type { FecharContaFormData } from "@/schemas/fechar-conta.schema";
 import { nfceService } from "@/services/nfce.service";
 import { type Produto, produtosService } from "@/services/produtos.service";
@@ -52,6 +64,11 @@ export function EditarNfcePdv() {
 	const [pagamentoDialogAberto, setPagamentoDialogAberto] = useState(false);
 	const [carrinhoCarregado, setCarrinhoCarregado] = useState(false);
 	const [abrirCaixaDialog, setAbrirCaixaDialog] = useState(false);
+	const [busca, setBusca] = useState("");
+	const [buscaAplicada, setBuscaAplicada] = useState("");
+	const [pagina, setPagina] = useState(1);
+	const [produtoPeso, setProdutoPeso] = useState<Produto | null>(null);
+	const [indicePesoEdicao, setIndicePesoEdicao] = useState<number | null>(null);
 
 	const { saldoPorCodigo } = useSaldosEstoque(empresa?.id);
 	const vendaSemEstoque = useVendaSemEstoque(empresa?.id);
@@ -96,15 +113,52 @@ export function EditarNfcePdv() {
 			}),
 	});
 
+	useEffect(() => {
+		const timer = window.setTimeout(() => {
+			setBuscaAplicada(busca.trim());
+			setPagina(1);
+		}, 300);
+		return () => window.clearTimeout(timer);
+	}, [busca]);
+
 	const { data: produtosData, isLoading: isLoadingProdutos } = useQuery({
-		queryKey: ["produtos", empresa?.id, { inativo: 0 }],
-		queryFn: () =>
-			produtosService.listarTodos({
-				idempresa: empresa!.id,
+		queryKey: [
+			"produtos-pdv-edicao",
+			empresa?.id,
+			{
 				inativo: 0,
+				page: pagina,
+				limit: PDV_PRODUTOS_POR_PAGINA,
+				q: buscaAplicada,
+			},
+		],
+		queryFn: () =>
+			produtosService.listar({
+				idempresa: empresa?.id ?? "",
+				inativo: 0,
+				page: pagina,
+				limit: PDV_PRODUTOS_POR_PAGINA,
+				...(buscaAplicada ? { q: buscaAplicada } : {}),
 			}),
 		enabled: !!empresa?.id && isAuthenticated && !authLoading,
 	});
+
+	const produtosPagina = produtosData?.data ?? [];
+	const paginacao = produtosData?.paginacao ?? {
+		page: pagina,
+		limit: PDV_PRODUTOS_POR_PAGINA,
+		total: 0,
+		totalPages: 0,
+	};
+
+	useEffect(() => {
+		if (!produtosData) return;
+		const paginaValida = paginaProdutosPdvValida(
+			pagina,
+			produtosData.paginacao.totalPages,
+		);
+		if (paginaValida !== pagina) setPagina(paginaValida);
+	}, [pagina, produtosData]);
 
 	useEffect(() => {
 		if (!editarNfceId) {
@@ -123,6 +177,7 @@ export function EditarNfcePdv() {
 				precounitario: item.precounitario,
 				unidademedida: item.unidademedida ?? "",
 				codigo: item.codigo,
+				pesado: devePedirPeso({ unidademedida: item.unidademedida }),
 			})),
 		);
 		setCarrinhoCarregado(true);
@@ -155,6 +210,12 @@ export function EditarNfcePdv() {
 			return;
 		}
 
+		if (devePedirPeso(produto)) {
+			setIndicePesoEdicao(null);
+			setProdutoPeso(produto);
+			return;
+		}
+
 		try {
 			const itemBase = buildContaMesaItemFromProduto({
 				produto,
@@ -162,29 +223,16 @@ export function EditarNfcePdv() {
 				idgarcom: "local",
 			});
 
-			setCarrinho((prev) => {
-				const existente = prev.findIndex((i) => i.idproduto === produto.id);
-				if (existente >= 0) {
-					const updated = [...prev];
-					const qty = Number.parseFloat(updated[existente].quantidade) + 1;
-					updated[existente] = {
-						...updated[existente],
-						quantidade: qty.toFixed(3),
-					};
-					return updated;
-				}
-				return [
-					...prev,
-					{
-						idproduto: itemBase.idproduto,
-						nomeproduto: itemBase.nomeproduto,
-						quantidade: itemBase.quantidade,
+			setCarrinho((prev) =>
+				adicionarProdutoUnitarioNoCarrinho(
+					prev,
+					montarItemCarrinhoPdv({
+						produto,
+						quantidade: Number.parseFloat(itemBase.quantidade),
 						precounitario: itemBase.precounitario,
-						unidademedida: itemBase.unidademedida,
-						codigo: produto.codigo,
-					},
-				];
-			});
+					}),
+				),
+			);
 			toast.success("Item adicionado");
 		} catch (error) {
 			toast.error(
@@ -193,15 +241,68 @@ export function EditarNfcePdv() {
 		}
 	};
 
+	const confirmarPeso = (pesoKg: number) => {
+		if (pesoKg <= 0) {
+			toast.error("Informe um peso maior que zero");
+			return;
+		}
+
+		if (indicePesoEdicao != null) {
+			setCarrinho((prev) =>
+				atualizarQuantidadeCarrinho(prev, indicePesoEdicao, pesoKg),
+			);
+			setIndicePesoEdicao(null);
+			setProdutoPeso(null);
+			toast.success("Peso atualizado");
+			return;
+		}
+
+		const produto = produtoPeso;
+		if (!produto) return;
+
+		try {
+			const itemBase = buildContaMesaItemFromProduto({
+				produto,
+				idcontamesa: "local",
+				idgarcom: "local",
+				quantidade: pesoKg.toFixed(3),
+			});
+
+			setCarrinho((prev) =>
+				adicionarProdutoPesadoNoCarrinho(
+					prev,
+					montarItemCarrinhoPdv({
+						produto,
+						quantidade: pesoKg,
+						precounitario: itemBase.precounitario,
+					}),
+				),
+			);
+			toast.success("Item adicionado");
+		} catch (error) {
+			toast.error(
+				error instanceof Error ? error.message : "Erro ao adicionar item",
+			);
+		} finally {
+			setProdutoPeso(null);
+		}
+	};
+
 	const atualizarQuantidade = (index: number, qty: number) => {
-		setCarrinho((prev) => {
-			const updated = [...prev];
-			updated[index] = {
-				...updated[index],
-				quantidade: qty.toFixed(3),
-			};
-			return updated;
-		});
+		setCarrinho((prev) => atualizarQuantidadeCarrinho(prev, index, qty));
+	};
+
+	const editarPeso = (index: number) => {
+		const item = carrinho[index];
+		if (!item) return;
+		setIndicePesoEdicao(index);
+		setProdutoPeso({
+			id: item.idproduto,
+			nome: item.nomeproduto,
+			preco: item.precounitario,
+			unidademedida: item.unidademedida,
+			idunidademedida: null,
+		} as Produto);
 	};
 
 	const removerItem = (index: number) => {
@@ -259,6 +360,9 @@ export function EditarNfcePdv() {
 			nfce: buildCupomNfceInfo(resultado.emissaoNfce, ambienteNfce),
 		};
 	};
+
+	const itemEdicaoPeso =
+		indicePesoEdicao != null ? carrinho[indicePesoEdicao] : null;
 
 	const numeroNfce =
 		dadosEdicao?.nota.numeronotafiscal && dadosEdicao.nota.serie
@@ -363,11 +467,25 @@ export function EditarNfcePdv() {
 			<div className="mx-4 flex min-h-[60vh] flex-col overflow-hidden rounded-md border lg:flex-row">
 				<div className="min-h-0 flex-1 lg:w-3/5">
 					<ProdutoTabela
-						produtos={produtosData ?? []}
+						produtos={produtosPagina}
 						isLoading={isLoadingProdutos}
 						onAdicionar={adicionarProduto}
 						saldoPorCodigo={saldoPorCodigo}
 						vendaSemEstoque={vendaSemEstoque}
+						busca={busca}
+						onBuscaChange={setBusca}
+						filtrarLocalmente={false}
+						paginacao={paginacao}
+						onPaginaAnterior={() =>
+							setPagina((atual) => Math.max(1, atual - 1))
+						}
+						onProximaPagina={() =>
+							setPagina((atual) =>
+								paginacao.totalPages > 0
+									? Math.min(paginacao.totalPages, atual + 1)
+									: atual,
+							)
+						}
 					/>
 				</div>
 				<div className="min-h-0 lg:w-2/5">
@@ -375,6 +493,7 @@ export function EditarNfcePdv() {
 						itens={carrinho}
 						onAtualizarQuantidade={atualizarQuantidade}
 						onRemover={removerItem}
+						onEditarPeso={editarPeso}
 						onFinalizar={() => {
 							if (!estaAberto) {
 								toast.error("Abra o caixa antes de realizar vendas");
@@ -403,6 +522,22 @@ export function EditarNfcePdv() {
 				onConfirmarVenda={handleConfirmarVenda}
 				onVendaConcluida={() => fecharAposSalvar("/nfce")}
 				isPending={atualizarNfceMutation.isPending}
+			/>
+
+			<DialogQuantidadePesoPdv
+				aberto={produtoPeso != null}
+				nomeProduto={produtoPeso?.nome ?? ""}
+				precoKg={produtoPeso?.preco ?? "0"}
+				pesoInicial={
+					itemEdicaoPeso
+						? formatarKg(Number.parseFloat(itemEdicaoPeso.quantidade))
+						: ""
+				}
+				onCancelar={() => {
+					setProdutoPeso(null);
+					setIndicePesoEdicao(null);
+				}}
+				onConfirmar={confirmarPeso}
 			/>
 
 			<AbrirCaixaDialog
