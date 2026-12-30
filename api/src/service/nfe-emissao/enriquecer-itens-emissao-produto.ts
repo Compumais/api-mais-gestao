@@ -5,9 +5,14 @@ import {
 	type TaxaUf,
 } from "@/repositories/taxauf-repositories.js";
 import type { ItemPayloadNfe } from "@/service/nfe-emissao/contexto-emissao-nfe.js";
+import {
+	aplicarTributacaoPadraoCfopNoItem,
+	type CfopTributacaoPadrao,
+	resolverCfopTributacaoPadraoItem,
+} from "@/util/aplicar-tributacao-padrao-cfop-item.js";
 import { calcularDifalItemEmissaoNfe } from "@/util/calcular-difal-item-emissao-nfe.js";
-import { normalizarCodigoAnp } from "@/util/cfop-combustivel.js";
 import { buscarClassificacaoIbsCbs } from "@/util/catalogo-ibs-cbs.js";
+import { normalizarCodigoAnp } from "@/util/cfop-combustivel.js";
 import {
 	aplicarGRedIbsCbsNoPayload,
 	montarIbsCbsItemPayload,
@@ -21,6 +26,7 @@ import { UFS_BRASIL } from "@/util/ufs-brasil.js";
 import { normalizarCodigoCest } from "@/util/validar-cest-item-emissao-nfe.js";
 
 export type ContextoEnriquecimentoProduto = {
+	idempresa?: string | undefined;
 	ufEmitente?: string | undefined;
 	ufDestinatario?: string | undefined;
 	idDest?: number | undefined;
@@ -188,8 +194,7 @@ function aplicarAnpDoProduto(
 	item: ItemPayloadNfe,
 	produto: NonNullable<Awaited<ReturnType<typeof buscarProdutoPorId>>>,
 ): ItemPayloadNfe {
-	const codigoAnp =
-		normalizarCodigoAnp(produto.codigoanp) ?? item.codigoAnp;
+	const codigoAnp = normalizarCodigoAnp(produto.codigoanp) ?? item.codigoAnp;
 	const descricaoAnp = produto.descricaoanp?.trim() || item.descricaoAnp;
 	const percentualProduto = paraNumeroOpcional(produto.percentualbiodiesel);
 	const percentualBiodiesel = percentualProduto ?? item.percentualBiodiesel;
@@ -272,7 +277,9 @@ function resolverTributacaoTaxaUf(
 						? undefined
 						: (ufDestinatario ?? ufEmitente);
 
-	const campoUf = ufAlvo ? (`uf_${ufAlvo.toLowerCase()}` as keyof TaxaUf) : null;
+	const campoUf = ufAlvo
+		? (`uf_${ufAlvo.toLowerCase()}` as keyof TaxaUf)
+		: null;
 	const aliquotaUf = campoUf
 		? paraNumeroOpcional(taxa[campoUf] as string | number | null | undefined)
 		: undefined;
@@ -455,9 +462,7 @@ function aplicarIcmsETaxaUfDoProduto(
 			if (resultado.pRedBC == null) {
 				resultado.pRedBC = reducaoCalculada;
 			}
-			resultado.baseIcms = round2(
-				liquidoItem * ((100 - reducaoProduto) / 100),
-			);
+			resultado.baseIcms = round2(liquidoItem * ((100 - reducaoProduto) / 100));
 		} else if (taxaResolvida?.percentualBaseBc != null) {
 			if (
 				taxaResolvida.percentualBaseBc > 0 &&
@@ -482,13 +487,12 @@ function aplicarIcmsETaxaUfDoProduto(
 			if (resultado.pRedBC == null) {
 				resultado.pRedBC = reducaoCalculada;
 			}
-			resultado.baseIcms = round2(
-				liquidoItem * ((100 - reducaoProduto) / 100),
-			);
+			resultado.baseIcms = round2(liquidoItem * ((100 - reducaoProduto) / 100));
 		}
 	}
 
-	const diferimentoExplicito = resultado.percentualDiferimento ?? resultado.pDif;
+	const diferimentoExplicito =
+		resultado.percentualDiferimento ?? resultado.pDif;
 	if (
 		!ehSimples &&
 		diferimentoExplicito == null &&
@@ -582,11 +586,7 @@ function aplicarUltimaStDoProduto(
 		resultado.baseFcpStRet = round2(bcFcpUnit * qtd);
 	}
 
-	if (
-		resultado.aliquotaFcpStRet == null &&
-		pFcpProd != null &&
-		pFcpProd > 0
-	) {
+	if (resultado.aliquotaFcpStRet == null && pFcpProd != null && pFcpProd > 0) {
 		resultado.aliquotaFcpStRet = round4(pFcpProd);
 	}
 
@@ -676,7 +676,9 @@ function aplicarIbsCbsDoProduto(
 	const aliquotaCbsInformada = paraNumeroOpcional(produto.aliquotacbs);
 	const aliquotaIbs =
 		aliquotaIbsInformada ??
-		(classificacao ? paraNumeroOpcional(classificacao.aliquotaiibs) : undefined);
+		(classificacao
+			? paraNumeroOpcional(classificacao.aliquotaiibs)
+			: undefined);
 	const aliquotaCbs =
 		aliquotaCbsInformada ??
 		(classificacao ? paraNumeroOpcional(classificacao.aliquotacbs) : undefined);
@@ -723,6 +725,14 @@ export async function enriquecerItensEmissaoComProduto(
 	contexto?: ContextoEnriquecimentoProduto,
 ): Promise<ItemEnriquecidoProduto[]> {
 	const cacheTaxaUfPorId = new Map<string, Promise<TaxaUf | undefined>>();
+	const cacheCfopPorId = new Map<
+		string,
+		Promise<CfopTributacaoPadrao | undefined>
+	>();
+	const cacheCfopPorCodigo = new Map<
+		string,
+		Promise<CfopTributacaoPadrao | undefined>
+	>();
 
 	return Promise.all(
 		itens.map(async (item) => {
@@ -730,6 +740,13 @@ export async function enriquecerItensEmissaoComProduto(
 				...item,
 				cest: normalizarCodigoCest(item.cest),
 			};
+
+			const cfopNatureza = await resolverCfopTributacaoPadraoItem(
+				resultado,
+				contexto,
+				cacheCfopPorId,
+				cacheCfopPorCodigo,
+			);
 
 			if (resultado.ean) {
 				resultado = aplicarGtinNoItem(
@@ -740,11 +757,21 @@ export async function enriquecerItensEmissaoComProduto(
 			}
 
 			if (!item.idproduto) {
+				resultado = aplicarTributacaoPadraoCfopNoItem(
+					resultado,
+					cfopNatureza,
+					contexto,
+				);
 				return completarGRedIbsCbsDoItem(resultado);
 			}
 
 			const produto = await buscarProdutoPorId(item.idproduto);
 			if (!produto) {
+				resultado = aplicarTributacaoPadraoCfopNoItem(
+					resultado,
+					cfopNatureza,
+					contexto,
+				);
 				return completarGRedIbsCbsDoItem(resultado);
 			}
 
@@ -761,6 +788,12 @@ export async function enriquecerItensEmissaoComProduto(
 				resultado,
 				produto,
 				taxaUf,
+				contexto,
+			);
+			// Natureza com CST padrão prevalece sobre o produto; campo vazio mantém o produto.
+			resultado = aplicarTributacaoPadraoCfopNoItem(
+				resultado,
+				cfopNatureza,
 				contexto,
 			);
 			resultado = aplicarUltimaStDoProduto(resultado, produto);

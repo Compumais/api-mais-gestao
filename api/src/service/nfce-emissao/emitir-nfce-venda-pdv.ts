@@ -28,18 +28,27 @@ import {
 } from "@/repositories/venda-pdv-gourmet-repositories.js";
 import { enfileirarEnvioDominioSilencioso } from "@/service/dominio/enfileirar-envio-dominio.js";
 import { ErroCalculoRtc } from "@/service/fiscal/aplicar-calculo-rtc.js";
+import { conciliarNfceDocumento } from "@/service/nfce-emissao/conciliar-nfce-documento.js";
 import {
 	carregarContextoEmissaoNfce,
 	montarPayloadGatewayEmissaoNfce,
 } from "@/service/nfce-emissao/contexto-emissao-nfce.js";
-import { conciliarNfceDocumento } from "@/service/nfce-emissao/conciliar-nfce-documento.js";
 import { montarItensEmissaoPdv } from "@/service/nfce-emissao/montar-itens-emissao-pdv.js";
 import { registrarTentativaEmissaoNfce } from "@/service/nfce-emissao/registrar-tentativa-emissao-nfce.js";
 import { transmitirNfceContingenciaService } from "@/service/nfce-emissao/transmitir-nfce-contingencia.js";
 import { aplicarCreditoIcmsSnItensEmissao } from "@/service/nfe-emissao/aplicar-credito-icms-sn-itens.js";
 import { enriquecerItensEmissaoComProduto } from "@/service/nfe-emissao/enriquecer-itens-emissao-produto.js";
 import { arquivarXmlNotaFiscal } from "@/service/nota-fiscal/arquivar-xml-nota-fiscal.js";
+import { ajustarBaseIcmsLiquidaItensCrt3 } from "@/util/ajustar-base-icms-liquida-itens-crt3.js";
 import { resolverAmbienteSefaz } from "@/util/ambiente-sefaz.js";
+import { aplicarGrupoCombustivelItens } from "@/util/aplicar-grupo-combustivel-item-nfe.js";
+import {
+	distribuirValoresComerciaisEmissaoNfe,
+	type LinhaDistribuicaoComercialNfe,
+	recalcularIcmsStItensEmissao,
+} from "@/util/calcular-icms-st-item-emissao-nfe.js";
+import { calcularTotaisFiscaisEmissaoNfe } from "@/util/calcular-totais-fiscais-emissao-nfe.js";
+import { camposTributariosItemEmissao } from "@/util/campos-tributarios-item-emissao.js";
 import { classificarResultadoTransmissaoNfce } from "@/util/conciliacao-nfce/classificar-resultado-transmissao-nfce.js";
 import {
 	lerConciliacaoPersistida,
@@ -53,14 +62,6 @@ import {
 	mensagemNfceRecuperada,
 } from "@/util/conciliacao-nfce/mensagens-conciliacao-nfce.js";
 import { decidirProximaAcaoEmissaoNfce } from "@/util/conciliacao-nfce/regras-conciliacao-nfce.js";
-import {
-	distribuirValoresComerciaisEmissaoNfe,
-	type LinhaDistribuicaoComercialNfe,
-	recalcularIcmsStItensEmissao,
-} from "@/util/calcular-icms-st-item-emissao-nfe.js";
-import { ajustarBaseIcmsLiquidaItensCrt3 } from "@/util/ajustar-base-icms-liquida-itens-crt3.js";
-import { calcularTotaisFiscaisEmissaoNfe } from "@/util/calcular-totais-fiscais-emissao-nfe.js";
-import { camposTributariosItemEmissao } from "@/util/campos-tributarios-item-emissao.js";
 import { montarDadosImportacaoItemEmissaoNfe } from "@/util/dados-emissao-nfe-nota.js";
 import {
 	agoraBrasiliaIsoOffset,
@@ -75,6 +76,7 @@ import {
 	httpOk,
 	httpProibido,
 } from "@/util/http-util.js";
+import { validarIbsCbsItensEmissao } from "@/util/ibs-cbs-emissao-nfe.js";
 import { obterCodigoUfIbge } from "@/util/montar-config-sped-nfe.js";
 import { montarDestinatarioPorIdentidade } from "@/util/montar-destinatario-entidade-nfe.js";
 import { montarPagamentosPdvParaNfce } from "@/util/montar-pagamentos-pdv-nfce.js";
@@ -90,8 +92,6 @@ import {
 	normalizarCodigoStatusNfe,
 	normalizarCStatGateway,
 } from "@/util/resolver-status-emissao-nfe.js";
-import { aplicarGrupoCombustivelItens } from "@/util/aplicar-grupo-combustivel-item-nfe.js";
-import { validarIbsCbsItensEmissao } from "@/util/ibs-cbs-emissao-nfe.js";
 import { validarCestItensEmissaoNfe } from "@/util/validar-cest-item-emissao-nfe.js";
 
 export type EmitirNfceVendaPdvParametros = {
@@ -615,7 +615,13 @@ async function emitirNfceVendaPdvInterno({
 		...(valoracrescimo > 0 ? { outrasDespesas: valoracrescimo } : {}),
 	};
 
-	const itensEnriquecidos = await enriquecerItensEmissaoComProduto(itensBrutos);
+	const itensEnriquecidos = await enriquecerItensEmissaoComProduto(
+		itensBrutos,
+		{
+			idempresa,
+			crt,
+		},
+	);
 	const itensBaseTributacao = normalizarGtinItensEmissao(
 		normalizarItensEmissaoNfe(crt, itensEnriquecidos),
 	);
@@ -779,29 +785,29 @@ async function emitirNfceVendaPdvInterno({
 	let payload: Awaited<ReturnType<typeof montarPayloadGatewayEmissaoNfce>>;
 	try {
 		payload = await montarPayloadGatewayEmissaoNfce({
-		empresa,
-		empresaFiscal,
-		nfceConfiguracao,
-		certificadoAtivo,
-		numeroNf: reserva.numeroNf,
-		serie: reserva.serie,
-		itens: grupoCombustivel.itens,
-		pagamento: pagamentoNormalizado,
-		natOp,
-		dhEmi: identidade.dhEmi,
-		cNF: identidade.cNF,
-		...(desconto > 0 || valorentrega > 0 || valoracrescimo > 0
-			? {
-					totais: {
-						...(desconto > 0 ? { desconto } : {}),
-						...(valorentrega > 0 ? { frete: valorentrega } : {}),
-						...(valoracrescimo > 0 ? { outrasDespesas: valoracrescimo } : {}),
-					},
-				}
-			: {}),
-		...(destinatarioResolvido?.destinatario
-			? { destinatario: destinatarioResolvido.destinatario }
-			: {}),
+			empresa,
+			empresaFiscal,
+			nfceConfiguracao,
+			certificadoAtivo,
+			numeroNf: reserva.numeroNf,
+			serie: reserva.serie,
+			itens: grupoCombustivel.itens,
+			pagamento: pagamentoNormalizado,
+			natOp,
+			dhEmi: identidade.dhEmi,
+			cNF: identidade.cNF,
+			...(desconto > 0 || valorentrega > 0 || valoracrescimo > 0
+				? {
+						totais: {
+							...(desconto > 0 ? { desconto } : {}),
+							...(valorentrega > 0 ? { frete: valorentrega } : {}),
+							...(valoracrescimo > 0 ? { outrasDespesas: valoracrescimo } : {}),
+						},
+					}
+				: {}),
+			...(destinatarioResolvido?.destinatario
+				? { destinatario: destinatarioResolvido.destinatario }
+				: {}),
 		});
 	} catch (erro) {
 		if (erro instanceof ErroCalculoRtc) {

@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import z from "zod";
 import { atualizarCfopBodySchema } from "@/controllers/http/cfop/cfop-body-schema.js";
+import type { NovoCFOP } from "@/model/cfop-model.js";
 import { atualizarCfopService } from "@/service/cfop/atualizar-cfop.js";
 import { httpErroInterno, httpNaoAutorizado } from "@/util/http-util.js";
 
@@ -23,7 +24,7 @@ export async function atualizarCfop(
 		const resultado = await atualizarCfopService({
 			cfopId: id,
 			idusuario: request.user.id,
-			dados,
+			dados: dados as Partial<NovoCFOP>,
 		});
 
 		if (!resultado.success) {

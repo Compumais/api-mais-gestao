@@ -86,6 +86,28 @@ const propriedadesCamposGerais = {
 	idnaturezaoperacaoinversa: stringOuNull({ format: "uuid" }),
 	idnaturezanaocontribuinte: stringOuNull({ format: "uuid" }),
 	idnaturezadevolucao: stringOuNull({ format: "uuid" }),
+	situacaotributaria: stringOuNull({
+		maxLength: 3,
+		description:
+			"CST ICMS padrão da natureza (2 ou 3 dígitos). Vazio = usar o produto.",
+	}),
+	situacaotributariasn: stringOuNull({
+		maxLength: 3,
+		description:
+			"CSOSN padrão da natureza (3 dígitos). Vazio = usar o produto.",
+	}),
+	cstpis: stringOuNull({
+		maxLength: 2,
+		description: "CST PIS padrão da natureza. Vazio = usar o produto.",
+	}),
+	cstcofins: stringOuNull({
+		maxLength: 2,
+		description: "CST COFINS padrão da natureza. Vazio = usar o produto.",
+	}),
+	cstipisaida: stringOuNull({
+		maxLength: 3,
+		description: "CST IPI de saída padrão da natureza. Vazio = usar o produto.",
+	}),
 };
 
 const respostasErroPadrao = {
@@ -124,10 +146,11 @@ export const criarCfopSchema: FastifySchema = {
 	tags: ["cfops"],
 	summary: "Criar CFOP",
 	description:
-		"Cria um novo registro de CFOP/natureza com campos da aba Geral.",
+		"Cria um novo registro de CFOP/natureza com campos da aba Geral, tributação padrão e demais abas.",
 	security: [{ bearerAuth: [] }],
 	body: {
 		type: "object",
+		additionalProperties: true,
 		properties: {
 			idempresa: { type: "string", description: "ID da empresa" },
 			...propriedadesCamposGerais,
@@ -215,7 +238,8 @@ export const listarCfopsSchema: FastifySchema = {
 export const atualizarCfopSchema: FastifySchema = {
 	tags: ["cfops"],
 	summary: "Atualizar CFOP",
-	description: "Atualiza campos da aba Geral de um registro de CFOP.",
+	description:
+		"Atualiza campos da natureza/CFOP, inclusive tributação padrão e demais abas.",
 	security: [{ bearerAuth: [] }],
 	params: {
 		type: "object",
@@ -226,6 +250,7 @@ export const atualizarCfopSchema: FastifySchema = {
 	},
 	body: {
 		type: "object",
+		additionalProperties: true,
 		properties: propriedadesCamposGerais,
 	},
 	response: {

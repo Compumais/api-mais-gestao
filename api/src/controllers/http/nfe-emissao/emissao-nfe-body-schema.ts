@@ -27,8 +27,7 @@ const cestItemEmissaoSchema = z.preprocess(
 );
 
 const listaUuidNaoVaziaOpcional = z.preprocess(
-	(valor) =>
-		Array.isArray(valor) && valor.length === 0 ? undefined : valor,
+	(valor) => (Array.isArray(valor) && valor.length === 0 ? undefined : valor),
 	z.array(z.string().uuid()).min(1).optional(),
 );
 
@@ -41,6 +40,7 @@ export const itemNfeSchema = z.object({
 	ncm: z.string().min(1),
 	cest: cestItemEmissaoSchema,
 	cfop: z.string().min(4).max(5),
+	idcfop: z.string().uuid().optional(),
 	unidade: z.string().min(1).max(6),
 	quantidade: z.number().positive(),
 	valorUnitario: z.number().positive(),
@@ -50,6 +50,7 @@ export const itemNfeSchema = z.object({
 	orig: z.number().default(0),
 	cstPis: z.string().optional(),
 	cstCofins: z.string().optional(),
+	cstIpi: z.string().optional(),
 	aliquotaPis: z.number().optional(),
 	aliquotaCofins: z.number().optional(),
 	baseIcms: z.number().min(0).optional(),
@@ -284,8 +285,9 @@ export function refinarEmissaoNfeBody(
 	}
 }
 
-export const emitirNfeBodySchema =
-	emitirNfeCamposSchema.superRefine(refinarEmissaoNfeBody);
+export const emitirNfeBodySchema = emitirNfeCamposSchema.superRefine(
+	refinarEmissaoNfeBody,
+);
 
 export type EmitirNfeBody = z.infer<typeof emitirNfeBodySchema>;
 

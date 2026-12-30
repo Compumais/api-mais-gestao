@@ -102,6 +102,7 @@ import {
 	resolverReferenciaEmissao,
 	salvarRascunhoEmissaoNfe,
 } from "@/services/nfe-emissao.service";
+import { produtosService } from "@/services/produtos.service";
 import {
 	calcularIcmsItemEmissao,
 	calcularTotaisFiscaisEmissaoNfe,
@@ -130,6 +131,10 @@ import {
 import type { CardErroOperacaoNfe } from "@/util/normalizar-erro-operacao-nfe";
 import { normalizarErroOperacaoNfe } from "@/util/normalizar-erro-operacao-nfe";
 import { montarPagamentoEmissaoNfe } from "@/util/normalizar-pagamento-emissao-nfe";
+import {
+	aplicarValorUnitarioRecalculadoItemNfe,
+	recalcularItemNotaPorTipoValorPreco,
+} from "@/util/recalcular-precos-itens-natureza";
 import { resolverContextoReemissaoNfe } from "@/util/resolver-contexto-reemissao-nfe";
 import { AvisoAmbienteNfe } from "../components/aviso-ambiente-nfe";
 import { CampoDescontoTotalNfe } from "../components/campo-desconto-total-nfe";
@@ -138,6 +143,7 @@ import { CardErroNfe } from "../components/card-erro-nfe";
 import { DialogRelatorioFiscal } from "../components/dialog-relatorio-fiscal";
 import { ModalEnviarEmailNfe } from "../components/modal-enviar-email-nfe";
 import { ModalItemEmissao } from "../components/modal-item-emissao";
+import { ModalPrecoInsercaoItemNfe } from "../components/modal-preco-insercao-item-nfe";
 import { ModalPreviewDanfeNfe } from "../components/modal-preview-danfe-nfe";
 import { PainelCalculoImpostosEmissao } from "../components/painel-calculo-impostos-emissao";
 import { ResumoDestinatarioNfe } from "../components/resumo-destinatario-nfe";
@@ -274,6 +280,13 @@ export default function NovaEmissaoNfePage() {
 	const [cfopSaida, setCfopSaida] = useState("");
 	const [cfopDialogAberto, setCfopDialogAberto] = useState(false);
 	const [cfopPendente, setCfopPendente] = useState<string | null>(null);
+	const [recalcPrecoPendente, setRecalcPrecoPendente] = useState<{
+		cfopAnterior: string;
+		natOpAnterior: string;
+		itensOriginais: EmissaoNfeFormData["itens"];
+		itensAtuais: EmissaoNfeFormData["itens"];
+		fila: number[];
+	} | null>(null);
 	const reemitirAplicadoRef = useRef<string | null>(null);
 	const clonarAplicadoRef = useRef<string | null>(null);
 	const rascunhoAplicadoRef = useRef<string | null>(null);
@@ -1584,7 +1597,72 @@ export default function NovaEmissaoNfePage() {
 		[entidades],
 	);
 
-	function aplicarCfopNatureza(codigo: string, propagarItens: boolean) {
+	async function recalcularPrecosItensAposNatureza(
+		codigoNovo: string,
+		snapshot: {
+			cfopAnterior: string;
+			natOpAnterior: string;
+			itensOriginais: EmissaoNfeFormData["itens"];
+		},
+	) {
+		const itens = form.getValues("itens") ?? [];
+		if (itens.length === 0) return;
+
+		const cfopNovo = cfopsOperacao?.find((c) => c.codigo === codigoNovo);
+		const tipovalorpreco = cfopNovo?.tipovalorpreco ?? null;
+		const cacheProdutos = new Map<
+			string,
+			Awaited<ReturnType<typeof produtosService.buscar>>
+		>();
+		const proximos = [...itens];
+		const fila: number[] = [];
+
+		for (let indice = 0; indice < proximos.length; indice += 1) {
+			const item = proximos[indice];
+			if (!item?.idproduto) continue;
+
+			let produto = cacheProdutos.get(item.idproduto);
+			if (!produto) {
+				try {
+					produto = await produtosService.buscar(item.idproduto);
+					cacheProdutos.set(item.idproduto, produto);
+				} catch {
+					toast.error(
+						`Não foi possível recarregar o produto ${item.descricao} para atualizar o preço.`,
+					);
+					continue;
+				}
+			}
+
+			const resultado = recalcularItemNotaPorTipoValorPreco({
+				item,
+				produto,
+				tipovalorpreco,
+			});
+			if (resultado.precisaPrecoInsercao) {
+				fila.push(indice);
+				continue;
+			}
+			proximos[indice] = resultado.item;
+		}
+
+		replaceItens(proximos);
+
+		if (fila.length > 0) {
+			setRecalcPrecoPendente({
+				...snapshot,
+				itensAtuais: proximos,
+				fila,
+			});
+		}
+	}
+
+	async function aplicarCfopNatureza(codigo: string, propagarItens: boolean) {
+		const snapshot = {
+			cfopAnterior: cfopSaida,
+			natOpAnterior: form.getValues("natOp") ?? "",
+			itensOriginais: [...(form.getValues("itens") ?? [])],
+		};
 		setCfopSaida(codigo);
 		const cfop = cfopsOperacao?.find((c) => c.codigo === codigo);
 		form.setValue("natOp", (cfop?.descricao ?? codigo).slice(0, 60), {
@@ -1602,6 +1680,7 @@ export default function NovaEmissaoNfePage() {
 				replaceItens(itens.map((item) => ({ ...item, cfop: codigo })));
 			}
 		}
+		await recalcularPrecosItensAposNatureza(codigo, snapshot);
 	}
 
 	function selecionarCfopSaida(codigo: string) {
@@ -1614,15 +1693,55 @@ export default function NovaEmissaoNfePage() {
 			return;
 		}
 
-		aplicarCfopNatureza(codigo, false);
+		void aplicarCfopNatureza(codigo, false);
 	}
 
 	function confirmarPropagacaoCfop(propagar: boolean) {
 		if (cfopPendente) {
-			aplicarCfopNatureza(cfopPendente, propagar);
+			void aplicarCfopNatureza(cfopPendente, propagar);
 		}
 		setCfopDialogAberto(false);
 		setCfopPendente(null);
+	}
+
+	function confirmarPrecoRecalculoNatureza(valorUnitario: number) {
+		if (!recalcPrecoPendente) return;
+		const indice = recalcPrecoPendente.fila[0];
+		if (indice == null) {
+			setRecalcPrecoPendente(null);
+			return;
+		}
+		const itensAtuais = [...recalcPrecoPendente.itensAtuais];
+		const itemAtual = itensAtuais[indice];
+		if (!itemAtual) {
+			setRecalcPrecoPendente(null);
+			return;
+		}
+		itensAtuais[indice] = aplicarValorUnitarioRecalculadoItemNfe(
+			itemAtual,
+			valorUnitario,
+		);
+		replaceItens(itensAtuais);
+		const filaRestante = recalcPrecoPendente.fila.slice(1);
+		if (filaRestante.length === 0) {
+			setRecalcPrecoPendente(null);
+			return;
+		}
+		setRecalcPrecoPendente({
+			...recalcPrecoPendente,
+			itensAtuais,
+			fila: filaRestante,
+		});
+	}
+
+	function cancelarPrecoRecalculoNatureza() {
+		if (!recalcPrecoPendente) return;
+		setCfopSaida(recalcPrecoPendente.cfopAnterior);
+		form.setValue("natOp", recalcPrecoPendente.natOpAnterior, {
+			shouldValidate: true,
+		});
+		replaceItens(recalcPrecoPendente.itensOriginais);
+		setRecalcPrecoPendente(null);
 	}
 
 	function aplicarReferenciaResolvida(dados: DocumentoReferenciadoResolvido) {
@@ -1670,7 +1789,7 @@ export default function NovaEmissaoNfePage() {
 			} else {
 				const primeiroCfop = itensImportados[0]?.cfop;
 				if (primeiroCfop) {
-					aplicarCfopNatureza(primeiroCfop, false);
+					void aplicarCfopNatureza(primeiroCfop, false);
 				}
 			}
 
@@ -4052,6 +4171,7 @@ export default function NovaEmissaoNfePage() {
 					.map((cfop) => ({
 						id: cfop.id,
 						codigo: cfop.codigo,
+						tipovalorpreco: cfop.tipovalorpreco ?? null,
 					}))}
 				ufEmpresa={empresaFiscal?.uf ?? null}
 				devolucaoCompra={tipoDevolucaoAtivo === "compra"}
@@ -4089,6 +4209,19 @@ export default function NovaEmissaoNfePage() {
 					setPdfPreview(null);
 				}}
 				pdfBlob={pdfPreview}
+			/>
+
+			<ModalPrecoInsercaoItemNfe
+				open={recalcPrecoPendente != null}
+				contexto="recalcular"
+				nomeProduto={
+					recalcPrecoPendente
+						? recalcPrecoPendente.itensAtuais[recalcPrecoPendente.fila[0] ?? -1]
+								?.descricao
+						: undefined
+				}
+				onConfirmar={confirmarPrecoRecalculoNatureza}
+				onCancelar={cancelarPrecoRecalculoNatureza}
 			/>
 
 			<AlertDialog open={cfopDialogAberto} onOpenChange={setCfopDialogAberto}>

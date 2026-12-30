@@ -54,4 +54,58 @@ describe("cfop-body-schema", () => {
 		expect(serializarNaoConsiderarValorItem(1)).toBe("1");
 		expect(serializarNaoConsiderarValorItem(null)).toBeNull();
 	});
+
+	it("grava CST padrão da natureza e converte vazio em null", () => {
+		const resultado = atualizarCfopBodySchema.parse({
+			situacaotributaria: "00",
+			situacaotributariasn: "102",
+			cstpis: "01",
+			cstcofins: "01",
+			cstipisaida: "50",
+		});
+
+		expect(resultado.situacaotributaria).toBe("00");
+		expect(resultado.situacaotributariasn).toBe("102");
+		expect(resultado.cstpis).toBe("01");
+		expect(resultado.cstcofins).toBe("01");
+		expect(resultado.cstipisaida).toBe("50");
+
+		const vazio = atualizarCfopBodySchema.parse({
+			situacaotributaria: "",
+			situacaotributariasn: "  ",
+			cstpis: null,
+		});
+		expect(vazio.situacaotributaria).toBeNull();
+		expect(vazio.situacaotributariasn).toBeNull();
+		expect(vazio.cstpis).toBeNull();
+	});
+
+	it("rejeita CST/CSOSN com formato inválido", () => {
+		expect(() =>
+			atualizarCfopBodySchema.parse({ situacaotributaria: "0" }),
+		).toThrow();
+		expect(() =>
+			atualizarCfopBodySchema.parse({ situacaotributariasn: "10" }),
+		).toThrow();
+		expect(() => atualizarCfopBodySchema.parse({ cstpis: "1" })).toThrow();
+		expect(() => atualizarCfopBodySchema.parse({ cstipisaida: "5" })).toThrow();
+	});
+
+	it("aceita campos das demais abas da natureza", () => {
+		const resultado = atualizarCfopBodySchema.parse({
+			cstmg: "00",
+			aliquotaipisaida: "5,00",
+			consideraipi: 1,
+			observacaonotafiscal: "Texto padrão",
+			percentualfunrural: "2.3",
+			cstipientrada: "",
+		});
+
+		expect(resultado.cstmg).toBe("00");
+		expect(resultado.aliquotaipisaida).toBe("5");
+		expect(resultado.consideraipi).toBe(1);
+		expect(resultado.observacaonotafiscal).toBe("Texto padrão");
+		expect(resultado.percentualfunrural).toBe("2.3");
+		expect(resultado.cstipientrada).toBeNull();
+	});
 });

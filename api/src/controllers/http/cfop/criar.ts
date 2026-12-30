@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { v4 as uuidv4 } from "uuid";
 import z from "zod";
 import { criarCfopBodySchema } from "@/controllers/http/cfop/cfop-body-schema.js";
+import type { NovoCFOP } from "@/model/cfop-model.js";
 import { criarCfopService } from "@/service/cfop/criar-cfop.js";
 import { httpErroInterno, httpNaoAutorizado } from "@/util/http-util.js";
 
@@ -13,9 +14,9 @@ export async function criarCfop(request: FastifyRequest, reply: FastifyReply) {
 
 		const dadosValidados = criarCfopBodySchema.parse(request.body);
 
-		const dadosCfop = {
+		const dadosCfop: NovoCFOP = {
+			...(dadosValidados as NovoCFOP),
 			id: uuidv4(),
-			...dadosValidados,
 		};
 
 		const resultado = await criarCfopService({

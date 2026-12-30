@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as cestRepositories from "@/repositories/cest-repositories.js";
+import * as cfopRepositories from "@/repositories/cfop-repositories.js";
 import * as produtosRepositories from "@/repositories/produtos-repositories.js";
 import * as taxaufRepositories from "@/repositories/taxauf-repositories.js";
 import { enriquecerItensEmissaoComProduto } from "./enriquecer-itens-emissao-produto.js";
@@ -7,6 +8,7 @@ import { enriquecerItensEmissaoComProduto } from "./enriquecer-itens-emissao-pro
 vi.mock("@/repositories/produtos-repositories.js");
 vi.mock("@/repositories/cest-repositories.js");
 vi.mock("@/repositories/taxauf-repositories.js");
+vi.mock("@/repositories/cfop-repositories.js");
 
 describe("enriquecerItensEmissaoComProduto", () => {
 	beforeEach(() => {
@@ -905,5 +907,84 @@ describe("enriquecerItensEmissaoComProduto", () => {
 		expect(itens[1]?.pRedBC).toBe(20);
 		expect(itens[1]?.percentualReducaoBcIcms).toBe(30);
 		expect(itens[1]?.baseIcms).toBe(80);
+	});
+
+	it("natureza com CST padrão sobrescreve CST/PIS/COFINS/IPI do produto", async () => {
+		vi.mocked(produtosRepositories.buscarProdutoPorId).mockResolvedValue({
+			id: "prod-1",
+			idempresa: "emp-1",
+			situacaotributaria: "00",
+			cstpis: "07",
+			cstcofins: "07",
+		} as Awaited<ReturnType<typeof produtosRepositories.buscarProdutoPorId>>);
+		vi.mocked(cfopRepositories.buscarCfopPorCodigo).mockResolvedValue({
+			id: "cfop-1",
+			idempresa: "emp-1",
+			codigo: "5102",
+			situacaotributaria: "40",
+			situacaotributariasn: "400",
+			cstpis: "01",
+			cstcofins: "01",
+			cstipisaida: "50",
+		} as Awaited<ReturnType<typeof cfopRepositories.buscarCfopPorCodigo>>);
+
+		const itens = await enriquecerItensEmissaoComProduto(
+			[
+				{
+					idproduto: "prod-1",
+					descricao: "Produto",
+					ncm: "22021000",
+					cfop: "5102",
+					unidade: "UN",
+					quantidade: 1,
+					valorUnitario: 10,
+					cst: "00",
+					cstPis: "07",
+					cstCofins: "07",
+				},
+			],
+			{ idempresa: "emp-1", crt: 3 },
+		);
+
+		expect(itens[0]?.cst).toBe("40");
+		expect(itens[0]?.cstPis).toBe("01");
+		expect(itens[0]?.cstCofins).toBe("01");
+		expect(itens[0]?.cstIpi).toBe("50");
+	});
+
+	it("natureza sem CST padrão mantém o CST do item/produto", async () => {
+		vi.mocked(produtosRepositories.buscarProdutoPorId).mockResolvedValue({
+			id: "prod-1",
+			idempresa: "emp-1",
+			situacaotributaria: "00",
+			cstpis: "07",
+		} as Awaited<ReturnType<typeof produtosRepositories.buscarProdutoPorId>>);
+		vi.mocked(cfopRepositories.buscarCfopPorCodigo).mockResolvedValue({
+			id: "cfop-1",
+			idempresa: "emp-1",
+			codigo: "5102",
+			situacaotributaria: null,
+			cstpis: null,
+		} as Awaited<ReturnType<typeof cfopRepositories.buscarCfopPorCodigo>>);
+
+		const itens = await enriquecerItensEmissaoComProduto(
+			[
+				{
+					idproduto: "prod-1",
+					descricao: "Produto",
+					ncm: "22021000",
+					cfop: "5102",
+					unidade: "UN",
+					quantidade: 1,
+					valorUnitario: 10,
+					cst: "00",
+					cstPis: "07",
+				},
+			],
+			{ idempresa: "emp-1", crt: 3 },
+		);
+
+		expect(itens[0]?.cst).toBe("00");
+		expect(itens[0]?.cstPis).toBe("07");
 	});
 });

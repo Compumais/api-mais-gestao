@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { CAMPOS_EXTRAS_NATUREZA_CFOP } from "@/constants/cfop-natureza-campos";
 import { TIPOS_PRODUTO_SPED } from "@/constants/tipo-produto";
+import { cfopFormCamposExtrasSchema } from "@/schemas/cfop-form-campos-extras.schema";
 
 const codigosTipoProduto = TIPOS_PRODUTO_SPED.map((item) => item.codigo) as [
 	string,
@@ -8,7 +10,7 @@ const codigosTipoProduto = TIPOS_PRODUTO_SPED.map((item) => item.codigo) as [
 
 const idOpcional = z.string().uuid("ID inválido").nullable().optional();
 
-export const cfopFormSchema = z.object({
+const cfopFormSchemaGeral = z.object({
 	codigo: z
 		.string()
 		.min(1, "Código é obrigatório")
@@ -83,9 +85,13 @@ export const cfopFormSchema = z.object({
 	idnaturezadevolucao: idOpcional,
 });
 
+export const cfopFormSchema = cfopFormSchemaGeral.merge(
+	cfopFormCamposExtrasSchema,
+);
+
 export type CfopFormData = z.infer<typeof cfopFormSchema>;
 
-export const cfopFormDefaultValues: CfopFormData = {
+export const cfopFormDefaultValues = {
 	codigo: "",
 	descricao: "",
 	tipoproduto: null,
@@ -120,4 +126,10 @@ export const cfopFormDefaultValues: CfopFormData = {
 	idnaturezaoperacaoinversa: null,
 	idnaturezanaocontribuinte: null,
 	idnaturezadevolucao: null,
-};
+	...Object.fromEntries(
+		CAMPOS_EXTRAS_NATUREZA_CFOP.map((campo) => [
+			campo.name,
+			campo.kind === "flag" ? false : "",
+		]),
+	),
+} as CfopFormData;

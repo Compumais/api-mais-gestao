@@ -56,18 +56,17 @@ export async function aplicarTributacaoItensEmissaoNfe(params: {
 	itens: ItemEnriquecidoProduto[];
 	totais?: TotaisPayloadNfe;
 	contexto?: ContextoEnriquecimentoProduto;
+	idempresa?: string;
 }): Promise<{
 	itens: ItemEnriquecidoProduto[];
 	totaisFiscais: TotaisFiscaisEmissaoNfe;
 	pendencias: string[];
 }> {
-	const contextoEnriquecimento: ContextoEnriquecimentoProduto | undefined =
-		params.contexto
-			? {
-					...params.contexto,
-					crt: params.contexto.crt ?? params.crt,
-				}
-			: { crt: params.crt };
+	const contextoEnriquecimento: ContextoEnriquecimentoProduto = {
+		...(params.contexto ?? {}),
+		crt: params.contexto?.crt ?? params.crt,
+		idempresa: params.contexto?.idempresa ?? params.idempresa,
+	};
 
 	let itensEnriquecidos = await enriquecerItensEmissaoComProduto(
 		params.itens,
@@ -110,11 +109,7 @@ export async function aplicarTributacaoItensEmissaoNfe(params: {
 	);
 	const { itens, pendencias } =
 		await aplicarCreditoIcmsSnItensEmissao(itensTributacao);
-	const pendenciasIbsCbs = validarIbsCbsItensEmissao(
-		itens,
-		"nfe",
-		params.crt,
-	);
+	const pendenciasIbsCbs = validarIbsCbsItensEmissao(itens, "nfe", params.crt);
 	const totaisFiscais = calcularTotaisFiscaisEmissaoNfe(
 		params.crt,
 		itens,
@@ -152,6 +147,7 @@ export async function calcularTributosItensEmissaoNfeService(params: {
 
 	const crt = empresaFiscal.crt ?? 3;
 	const contextoService: ContextoEnriquecimentoProduto = {
+		idempresa: params.idempresa,
 		ufEmitente: params.contexto?.ufEmitente ?? empresaFiscal.uf ?? undefined,
 		ufDestinatario: params.contexto?.ufDestinatario,
 		idDest: params.contexto?.idDest,
@@ -164,6 +160,7 @@ export async function calcularTributosItensEmissaoNfeService(params: {
 			itens: params.itens,
 			totais: params.totais,
 			contexto: contextoService,
+			idempresa: params.idempresa,
 		});
 
 	if (pendencias.length > 0) {

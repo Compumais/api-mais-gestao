@@ -24,6 +24,8 @@ export interface Produto {
 	preco: string | null;
 	valortotalibscbs?: string | null;
 	custoaquisicao?: string | null;
+	customedioinicial?: string | null;
+	precoultimacompra?: string | null;
 	tipo: string | null;
 	iat: string | null;
 	ippt: string | null;

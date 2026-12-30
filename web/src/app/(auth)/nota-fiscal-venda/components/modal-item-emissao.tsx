@@ -30,7 +30,7 @@ import {
 import { getSessionToken } from "@/lib/auth-token";
 import type { ItemNfe } from "@/schemas/nfe-emissao.schema";
 import { cestService } from "@/services/cest.service";
-import { produtosService } from "@/services/produtos.service";
+import { type Produto, produtosService } from "@/services/produtos.service";
 import { taxaUfService } from "@/services/taxauf.service";
 import {
 	cstSemIcmsProprio,
@@ -61,7 +61,12 @@ import {
 	sugerirIcmsStPeloMva,
 } from "@/util/mapear-produto-item-nfe";
 import { resolverIcmsItemDeTaxaUf } from "@/util/resolver-icms-taxa-uf";
+import {
+	precisaInformarPrecoInsercaoNatureza,
+	tipoValorPrecoPorCodigoCfop,
+} from "@/util/resolver-valor-unitario-natureza";
 import { BlocoLotesItemNfe } from "./bloco-lotes-item-nfe";
+import { ModalPrecoInsercaoItemNfe } from "./modal-preco-insercao-item-nfe";
 
 async function resolverCestCodigoProduto(produto: {
 	cestCodigo?: string | null;
@@ -117,7 +122,11 @@ interface ModalItemEmissaoProps {
 	itemParaEditar?: ItemNfe | null;
 	cfopSaidaPadrao?: string;
 	cfopOpcoes?: { value: string; label: string }[];
-	cfopsReferencia?: Array<{ id: string; codigo: string }>;
+	cfopsReferencia?: Array<{
+		id: string;
+		codigo: string;
+		tipovalorpreco?: number | null;
+	}>;
 	ufEmpresa?: string | null;
 	devolucaoCompra?: boolean;
 	idlocalestoque?: string;
@@ -187,6 +196,10 @@ export function ModalItemEmissao({
 	const [buscaDebounced, setBuscaDebounced] = useState("");
 	const [item, setItem] = useState<ItemNfe>({ ...ITEM_NOVO });
 	const [carregandoProduto, setCarregandoProduto] = useState(false);
+	const [precoInsercaoPendente, setPrecoInsercaoPendente] = useState<{
+		produto: Produto;
+		itemMapeado: ItemNfe;
+	} | null>(null);
 
 	useEffect(() => {
 		const timer = window.setTimeout(() => setBuscaDebounced(busca), 300);
@@ -285,6 +298,10 @@ export function ModalItemEmissao({
 							{ ...produto, cestCodigo: cestCodigo ?? produto.cestCodigo },
 							cfopCadastro,
 							usaCsosn,
+							tipoValorPrecoPorCodigoCfop(
+								cfopSaidaPadrao || cfopCadastro,
+								cfopsReferencia,
+							),
 						);
 						const mesclado = preencherItemComCadastro(
 							itemNormalizado,
@@ -308,6 +325,7 @@ export function ModalItemEmissao({
 			} else {
 				setItem({ ...ITEM_NOVO, cfop: cfopSaidaPadrao });
 				setBusca("");
+				setPrecoInsercaoPendente(null);
 			}
 			setTimeout(() => searchRef.current?.focus(), 100);
 		}
@@ -318,6 +336,47 @@ export function ModalItemEmissao({
 		};
 	}, [open, itemParaEditar, cfopSaidaPadrao, usaCsosn, cfopsReferencia]);
 
+	async function finalizarSelecaoProduto(
+		produto: Produto,
+		itemMapeadoInicial: ItemNfe,
+	) {
+		let itemMapeado = {
+			...itemMapeadoInicial,
+			...normalizarTributacaoItemFormulario(itemMapeadoInicial, usaCsosn),
+			...sugerirIcmsStPeloMva(itemMapeadoInicial),
+		};
+
+		if (produto.idtaxauf && ufEmpresa && !usaCsosn) {
+			try {
+				const taxa = await taxaUfService.buscar(produto.idtaxauf, idempresa);
+				const valorProduto =
+					(itemMapeado.quantidade || 0) * (itemMapeado.valorUnitario || 0);
+				const icmsTaxa = resolverIcmsItemDeTaxaUf(
+					taxa,
+					ufEmpresa,
+					valorProduto,
+				);
+				itemMapeado = {
+					...itemMapeado,
+					...icmsTaxa,
+					...(icmsTaxa.aliquotaIcms != null
+						? {
+								valorIcms:
+									Math.round(
+										((icmsTaxa.baseIcms * icmsTaxa.aliquotaIcms) / 100) * 100,
+									) / 100,
+							}
+						: {}),
+				};
+			} catch {
+				// Mantém ICMS manual quando a taxa UF não estiver disponível.
+			}
+		}
+
+		setBusca(produto.nome);
+		setItem(itemMapeado);
+	}
+
 	async function selecionarProduto(idproduto: string) {
 		setCarregandoProduto(true);
 		try {
@@ -327,10 +386,15 @@ export function ModalItemEmissao({
 				codigoCfopPorId(produto.idcfopsaida, cfopsReferencia) ||
 				cfopSaidaPadrao ||
 				item.cfop;
+			const tipovalorpreco = tipoValorPrecoPorCodigoCfop(
+				cfopSaidaPadrao || cfop,
+				cfopsReferencia,
+			);
 			let itemMapeado = mapearProdutoParaItemNfe(
 				{ ...produto, cestCodigo: cestCodigo ?? produto.cestCodigo },
 				cfop,
 				usaCsosn,
+				tipovalorpreco,
 			);
 
 			const idCfopTributacao = produto.idcfopsaida || idCfopReferencia;
@@ -349,46 +413,41 @@ export function ModalItemEmissao({
 				}
 			}
 
-			itemMapeado = {
-				...itemMapeado,
-				...normalizarTributacaoItemFormulario(itemMapeado, usaCsosn),
-				...sugerirIcmsStPeloMva(itemMapeado),
-			};
-
-			if (produto.idtaxauf && ufEmpresa && !usaCsosn) {
-				try {
-					const taxa = await taxaUfService.buscar(produto.idtaxauf, idempresa);
-					const valorProduto =
-						(itemMapeado.quantidade || 0) * (itemMapeado.valorUnitario || 0);
-					const icmsTaxa = resolverIcmsItemDeTaxaUf(
-						taxa,
-						ufEmpresa,
-						valorProduto,
-					);
-					itemMapeado = {
-						...itemMapeado,
-						...icmsTaxa,
-						...(icmsTaxa.aliquotaIcms != null
-							? {
-									valorIcms:
-										Math.round(
-											((icmsTaxa.baseIcms * icmsTaxa.aliquotaIcms) / 100) * 100,
-										) / 100,
-								}
-							: {}),
-					};
-				} catch {
-					// Mantém ICMS manual quando a taxa UF não estiver disponível.
-				}
+			if (
+				precisaInformarPrecoInsercaoNatureza(
+					tipovalorpreco,
+					itemMapeado.valorUnitario,
+				)
+			) {
+				setPrecoInsercaoPendente({ produto, itemMapeado });
+				return;
 			}
 
-			setBusca(produto.nome);
-			setItem(itemMapeado);
+			await finalizarSelecaoProduto(produto, itemMapeado);
 		} catch {
 			toast.error("Não foi possível carregar os dados fiscais do produto.");
 		} finally {
 			setCarregandoProduto(false);
 		}
+	}
+
+	async function confirmarPrecoInsercao(valorUnitario: number) {
+		if (!precoInsercaoPendente) return;
+		const { produto, itemMapeado } = precoInsercaoPendente;
+		setPrecoInsercaoPendente(null);
+		setCarregandoProduto(true);
+		try {
+			await finalizarSelecaoProduto(produto, {
+				...itemMapeado,
+				valorUnitario,
+			});
+		} finally {
+			setCarregandoProduto(false);
+		}
+	}
+
+	function cancelarPrecoInsercao() {
+		setPrecoInsercaoPendente(null);
 	}
 
 	function atualizarCampo<K extends keyof ItemNfe>(
@@ -475,638 +534,654 @@ export function ModalItemEmissao({
 	const podeConfirmar = itemEmissaoPodeSerConfirmado(item, usaCsosn);
 
 	return (
-		<Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-			<DialogContent className="w-full sm:max-w-3xl lg:max-w-5xl max-h-[90vh] overflow-y-auto overflow-x-hidden">
-				<DialogHeader>
-					<DialogTitle>
-						{itemParaEditar ? "Editar item" : "Adicionar item"}
-					</DialogTitle>
-				</DialogHeader>
+		<>
+			<ModalPrecoInsercaoItemNfe
+				open={precoInsercaoPendente != null}
+				nomeProduto={precoInsercaoPendente?.produto.nome}
+				onConfirmar={(valor) => {
+					void confirmarPrecoInsercao(valor);
+				}}
+				onCancelar={cancelarPrecoInsercao}
+			/>
+			<Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+				<DialogContent className="w-full sm:max-w-3xl lg:max-w-5xl max-h-[90vh] overflow-y-auto overflow-x-hidden">
+					<DialogHeader>
+						<DialogTitle>
+							{itemParaEditar ? "Editar item" : "Adicionar item"}
+						</DialogTitle>
+					</DialogHeader>
 
-				<div className="space-y-4 py-2">
-					{/* Busca de produto */}
-					<div className="space-y-1">
-						<div className="flex items-center justify-between gap-2">
-							<span className="text-sm font-medium text-muted-foreground block">
-								Produto
-							</span>
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								className="h-7 gap-1.5 text-xs"
-								onClick={() => {
-									getSessionToken();
-									window.open(
-										"/produtos/novo",
-										"_blank",
-										"noopener,noreferrer",
-									);
-								}}
-							>
-								<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-								Cadastrar produto
-							</Button>
-						</div>
-						<div className="relative">
-							<Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-							<Input
-								ref={searchRef}
-								className="pl-9"
-								placeholder="Buscar por nome, código ou código de barras..."
-								value={busca}
-								onChange={(e) => {
-									const valor = e.target.value;
-									setBusca(valor);
-									setItem((prev) => ({
-										...prev,
-										descricao: valor,
-										...(valor.trim() === ""
-											? {
-													idproduto: undefined,
-													codigoProduto: undefined,
-												}
-											: {}),
-									}));
-								}}
-							/>
-						</div>
+					<div className="space-y-4 py-2">
+						{/* Busca de produto */}
+						<div className="space-y-1">
+							<div className="flex items-center justify-between gap-2">
+								<span className="text-sm font-medium text-muted-foreground block">
+									Produto
+								</span>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									className="h-7 gap-1.5 text-xs"
+									onClick={() => {
+										getSessionToken();
+										window.open(
+											"/produtos/novo",
+											"_blank",
+											"noopener,noreferrer",
+										);
+									}}
+								>
+									<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+									Cadastrar produto
+								</Button>
+							</div>
+							<div className="relative">
+								<Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+								<Input
+									ref={searchRef}
+									className="pl-9"
+									placeholder="Buscar por nome, código ou código de barras..."
+									value={busca}
+									onChange={(e) => {
+										const valor = e.target.value;
+										setBusca(valor);
+										setItem((prev) => ({
+											...prev,
+											descricao: valor,
+											...(valor.trim() === ""
+												? {
+														idproduto: undefined,
+														codigoProduto: undefined,
+													}
+												: {}),
+										}));
+									}}
+								/>
+							</div>
 
-						{/* Lista de sugestões */}
-						{carregandoProduto && (
-							<p className="text-xs text-muted-foreground flex items-center gap-2 px-1">
-								<Loader2 className="h-3.5 w-3.5 animate-spin" />
-								Carregando tributação do produto...
-							</p>
-						)}
-
-						{busca.length > 0 &&
-							!item.idproduto &&
-							!carregandoProduto &&
-							produtos.length > 0 && (
-								<div className="rounded-md border bg-popover text-popover-foreground shadow-md max-h-40 overflow-y-auto">
-									{produtos.map((p) => (
-										<button
-											key={p.id}
-											type="button"
-											className="w-full text-left px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground transition-colors flex items-center justify-between gap-3"
-											onClick={() => selecionarProduto(p.id)}
-										>
-											<span className="font-medium truncate">{p.nome}</span>
-											<span className="text-muted-foreground text-xs shrink-0">
-												{p.preco ? formatarMoeda(parseFloat(p.preco)) : "—"}
-											</span>
-										</button>
-									))}
-								</div>
-							)}
-
-						{busca.length > 0 &&
-							!item.idproduto &&
-							!carregandoProduto &&
-							!buscandoProdutos &&
-							produtos.length === 0 && (
-								<p className="text-xs text-muted-foreground px-1">
-									Nenhum produto encontrado.
+							{/* Lista de sugestões */}
+							{carregandoProduto && (
+								<p className="text-xs text-muted-foreground flex items-center gap-2 px-1">
+									<Loader2 className="h-3.5 w-3.5 animate-spin" />
+									Carregando tributação do produto...
 								</p>
 							)}
-					</div>
 
-					{/* Campos do item */}
-					<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-						<div className="space-y-1">
-							<label
-								className="text-sm font-medium text-muted-foreground block"
-								htmlFor="item-quantidade"
-							>
-								Quantidade
-								{estoqueExibido != null ? (
-									<span
-										className="ml-1 font-normal"
-										data-testid="estoque-item-emissao"
-									>
-										{formatarTextoEstoqueItemEmissao(estoqueExibido)}
-									</span>
-								) : null}
-							</label>
-							<Input
-								id="item-quantidade"
-								type="number"
-								min="0.001"
-								step="0.001"
-								value={item.quantidade}
-								onChange={(e) =>
-									atualizarCampo("quantidade", parseFloat(e.target.value) || 0)
-								}
-							/>
-						</div>
-
-						<div className="space-y-1">
-							<label
-								className="text-sm font-medium text-muted-foreground block"
-								htmlFor="item-unidade"
-							>
-								Unidade
-							</label>
-							<Input
-								id="item-unidade"
-								value={item.unidade}
-								maxLength={6}
-								onChange={(e) =>
-									atualizarCampo("unidade", e.target.value.toUpperCase())
-								}
-							/>
-						</div>
-
-						<div className="space-y-1">
-							<label
-								className="text-sm font-medium text-muted-foreground block"
-								htmlFor="item-valor-unitario"
-							>
-								Vlr Unitário
-							</label>
-							<MoneyInput
-								id="item-valor-unitario"
-								value={String(item.valorUnitario ?? 0)}
-								onChange={(v) =>
-									atualizarCampo("valorUnitario", v ? parseFloat(v) : 0)
-								}
-							/>
-						</div>
-
-						<div className="space-y-1">
-							<label
-								className="text-sm font-medium text-muted-foreground block"
-								htmlFor="item-desconto"
-							>
-								Desconto
-							</label>
-							<MoneyInput
-								id="item-desconto"
-								value={String(item.desconto ?? 0)}
-								onChange={(v) =>
-									atualizarCampo("desconto", v ? parseFloat(v) : 0)
-								}
-							/>
-						</div>
-					</div>
-					<p className="text-xs text-muted-foreground">
-						Bruto {formatarMoeda(totalItem)} · Desconto{" "}
-						{formatarMoeda(descontoItem)} · Líquido {formatarMoeda(liquidoItem)}
-					</p>
-
-					{item.controlaLote ? (
-						<BlocoLotesItemNfe
-							item={item}
-							idempresa={idempresa}
-							idcfop={idCfopReferencia}
-							onChange={(rastros) => atualizarCampo("rastros", rastros)}
-						/>
-					) : null}
-
-					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-						<div className="space-y-1">
-							<span className="text-sm font-medium text-muted-foreground block">
-								GTIN / Código de barras (cEAN)
-							</span>
-							<Input
-								value={item.ean ?? ""}
-								maxLength={14}
-								placeholder="Vazio = SEM GTIN"
-								onChange={(e) => {
-									const valor = e.target.value.replace(/\D/g, "");
-									setItem((prev) => ({
-										...prev,
-										ean: valor || undefined,
-										eanTributavel: valor
-											? prev.eanTributavel || valor
-											: undefined,
-									}));
-								}}
-							/>
-						</div>
-						<div className="space-y-1">
-							<span className="text-sm font-medium text-muted-foreground block">
-								GTIN da unidade tributável (cEANTrib)
-							</span>
-							<Input
-								value={item.eanTributavel ?? ""}
-								maxLength={14}
-								placeholder={
-									item.ean
-										? "Igual ao GTIN se não informado"
-										: "Informe o GTIN acima primeiro"
-								}
-								disabled={!item.ean}
-								onChange={(e) => {
-									const valor = e.target.value.replace(/\D/g, "");
-									atualizarCampo("eanTributavel", valor || undefined);
-								}}
-							/>
-							<p className="text-xs text-muted-foreground">
-								Obrigatório quando houver GTIN comercial. Deixe ambos vazios se
-								o produto não tiver código de barras.
-							</p>
-						</div>
-					</div>
-
-					<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-						<div className="space-y-1 min-w-0 sm:col-span-1 lg:col-span-1">
-							<span className="text-sm font-medium text-muted-foreground block">
-								NCM
-							</span>
-							<Input
-								value={item.ncm}
-								maxLength={10}
-								placeholder="00000000"
-								onChange={(e) =>
-									atualizarCampo("ncm", e.target.value.replace(/\D/g, ""))
-								}
-							/>
-						</div>
-
-						<div className="space-y-1 min-w-0 sm:col-span-1 lg:col-span-1">
-							<span className="text-sm font-medium text-muted-foreground block">
-								CEST
-								{itemEmissaoRequerCest(item) && (
-									<span className="text-destructive"> *</span>
+							{busca.length > 0 &&
+								!item.idproduto &&
+								!carregandoProduto &&
+								produtos.length > 0 && (
+									<div className="rounded-md border bg-popover text-popover-foreground shadow-md max-h-40 overflow-y-auto">
+										{produtos.map((p) => (
+											<button
+												key={p.id}
+												type="button"
+												className="w-full text-left px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground transition-colors flex items-center justify-between gap-3"
+												onClick={() => selecionarProduto(p.id)}
+											>
+												<span className="font-medium truncate">{p.nome}</span>
+												<span className="text-muted-foreground text-xs shrink-0">
+													{p.preco ? formatarMoeda(parseFloat(p.preco)) : "—"}
+												</span>
+											</button>
+										))}
+									</div>
 								)}
-							</span>
-							<Input
-								value={item.cest ?? ""}
-								maxLength={7}
-								placeholder="0000000"
-								onChange={(e) => {
-									const digitos = e.target.value.replace(/\D/g, "").slice(0, 7);
-									atualizarCampo("cest", digitos || undefined);
-								}}
-							/>
-							{itemEmissaoRequerCest(item) &&
-								(item.cest?.replace(/\D/g, "").length ?? 0) !== 7 && (
-									<p className="text-xs text-destructive">
-										Obrigatório em operação com ICMS-ST (7 dígitos).
+
+							{busca.length > 0 &&
+								!item.idproduto &&
+								!carregandoProduto &&
+								!buscandoProdutos &&
+								produtos.length === 0 && (
+									<p className="text-xs text-muted-foreground px-1">
+										Nenhum produto encontrado.
 									</p>
 								)}
 						</div>
 
-						<div className="space-y-1 min-w-0 sm:col-span-2 lg:col-span-4">
-							<span className="text-sm font-medium text-muted-foreground block">
-								CFOP
-							</span>
-							<Combobox
-								options={cfopOpcoesUnicas}
-								value={item.cfop || undefined}
-								onChange={(v) => atualizarCampo("cfop", v)}
-								placeholder="Selecionar CFOP..."
-								searchPlaceholder="Buscar CFOP..."
-								emptyMessage="Nenhum CFOP encontrado."
-								className="w-full"
-							/>
-						</div>
-					</div>
-
-					<div className="rounded-lg border bg-muted/30 p-3 space-y-3">
-						<p className="text-sm font-medium">
-							Tributação do item
-							{usaCsosn && (
-								<span className="ml-2 text-xs font-normal text-muted-foreground">
-									Simples Nacional — use CSOSN
-								</span>
-							)}
-						</p>
-
-						<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+						{/* Campos do item */}
+						<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
 							<div className="space-y-1">
-								<span className="text-sm font-medium text-muted-foreground block">
-									Origem
-								</span>
-								<Select
-									value={String(item.orig ?? 0)}
-									onValueChange={(v) => atualizarCampo("orig", Number(v))}
+								<label
+									className="text-sm font-medium text-muted-foreground block"
+									htmlFor="item-quantidade"
 								>
-									<SelectTrigger className="w-full">
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent>
-										{OPCOES_ORIGEM.map((opcao) => (
-											<SelectItem key={opcao.value} value={opcao.value}>
-												{opcao.label}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
+									Quantidade
+									{estoqueExibido != null ? (
+										<span
+											className="ml-1 font-normal"
+											data-testid="estoque-item-emissao"
+										>
+											{formatarTextoEstoqueItemEmissao(estoqueExibido)}
+										</span>
+									) : null}
+								</label>
+								<Input
+									id="item-quantidade"
+									type="number"
+									min="0.001"
+									step="0.001"
+									value={item.quantidade}
+									onChange={(e) =>
+										atualizarCampo(
+											"quantidade",
+											parseFloat(e.target.value) || 0,
+										)
+									}
+								/>
 							</div>
 
 							<div className="space-y-1">
+								<label
+									className="text-sm font-medium text-muted-foreground block"
+									htmlFor="item-unidade"
+								>
+									Unidade
+								</label>
+								<Input
+									id="item-unidade"
+									value={item.unidade}
+									maxLength={6}
+									onChange={(e) =>
+										atualizarCampo("unidade", e.target.value.toUpperCase())
+									}
+								/>
+							</div>
+
+							<div className="space-y-1">
+								<label
+									className="text-sm font-medium text-muted-foreground block"
+									htmlFor="item-valor-unitario"
+								>
+									Vlr Unitário
+								</label>
+								<MoneyInput
+									id="item-valor-unitario"
+									value={String(item.valorUnitario ?? 0)}
+									onChange={(v) =>
+										atualizarCampo("valorUnitario", v ? parseFloat(v) : 0)
+									}
+								/>
+							</div>
+
+							<div className="space-y-1">
+								<label
+									className="text-sm font-medium text-muted-foreground block"
+									htmlFor="item-desconto"
+								>
+									Desconto
+								</label>
+								<MoneyInput
+									id="item-desconto"
+									value={String(item.desconto ?? 0)}
+									onChange={(v) =>
+										atualizarCampo("desconto", v ? parseFloat(v) : 0)
+									}
+								/>
+							</div>
+						</div>
+						<p className="text-xs text-muted-foreground">
+							Bruto {formatarMoeda(totalItem)} · Desconto{" "}
+							{formatarMoeda(descontoItem)} · Líquido{" "}
+							{formatarMoeda(liquidoItem)}
+						</p>
+
+						{item.controlaLote ? (
+							<BlocoLotesItemNfe
+								item={item}
+								idempresa={idempresa}
+								idcfop={idCfopReferencia}
+								onChange={(rastros) => atualizarCampo("rastros", rastros)}
+							/>
+						) : null}
+
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+							<div className="space-y-1">
 								<span className="text-sm font-medium text-muted-foreground block">
-									{usaCsosn ? "CSOSN" : "CST ICMS"}
+									GTIN / Código de barras (cEAN)
 								</span>
-								{usaCsosn ? (
+								<Input
+									value={item.ean ?? ""}
+									maxLength={14}
+									placeholder="Vazio = SEM GTIN"
+									onChange={(e) => {
+										const valor = e.target.value.replace(/\D/g, "");
+										setItem((prev) => ({
+											...prev,
+											ean: valor || undefined,
+											eanTributavel: valor
+												? prev.eanTributavel || valor
+												: undefined,
+										}));
+									}}
+								/>
+							</div>
+							<div className="space-y-1">
+								<span className="text-sm font-medium text-muted-foreground block">
+									GTIN da unidade tributável (cEANTrib)
+								</span>
+								<Input
+									value={item.eanTributavel ?? ""}
+									maxLength={14}
+									placeholder={
+										item.ean
+											? "Igual ao GTIN se não informado"
+											: "Informe o GTIN acima primeiro"
+									}
+									disabled={!item.ean}
+									onChange={(e) => {
+										const valor = e.target.value.replace(/\D/g, "");
+										atualizarCampo("eanTributavel", valor || undefined);
+									}}
+								/>
+								<p className="text-xs text-muted-foreground">
+									Obrigatório quando houver GTIN comercial. Deixe ambos vazios
+									se o produto não tiver código de barras.
+								</p>
+							</div>
+						</div>
+
+						<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+							<div className="space-y-1 min-w-0 sm:col-span-1 lg:col-span-1">
+								<span className="text-sm font-medium text-muted-foreground block">
+									NCM
+								</span>
+								<Input
+									value={item.ncm}
+									maxLength={10}
+									placeholder="00000000"
+									onChange={(e) =>
+										atualizarCampo("ncm", e.target.value.replace(/\D/g, ""))
+									}
+								/>
+							</div>
+
+							<div className="space-y-1 min-w-0 sm:col-span-1 lg:col-span-1">
+								<span className="text-sm font-medium text-muted-foreground block">
+									CEST
+									{itemEmissaoRequerCest(item) && (
+										<span className="text-destructive"> *</span>
+									)}
+								</span>
+								<Input
+									value={item.cest ?? ""}
+									maxLength={7}
+									placeholder="0000000"
+									onChange={(e) => {
+										const digitos = e.target.value
+											.replace(/\D/g, "")
+											.slice(0, 7);
+										atualizarCampo("cest", digitos || undefined);
+									}}
+								/>
+								{itemEmissaoRequerCest(item) &&
+									(item.cest?.replace(/\D/g, "").length ?? 0) !== 7 && (
+										<p className="text-xs text-destructive">
+											Obrigatório em operação com ICMS-ST (7 dígitos).
+										</p>
+									)}
+							</div>
+
+							<div className="space-y-1 min-w-0 sm:col-span-2 lg:col-span-4">
+								<span className="text-sm font-medium text-muted-foreground block">
+									CFOP
+								</span>
+								<Combobox
+									options={cfopOpcoesUnicas}
+									value={item.cfop || undefined}
+									onChange={(v) => atualizarCampo("cfop", v)}
+									placeholder="Selecionar CFOP..."
+									searchPlaceholder="Buscar CFOP..."
+									emptyMessage="Nenhum CFOP encontrado."
+									className="w-full"
+								/>
+							</div>
+						</div>
+
+						<div className="rounded-lg border bg-muted/30 p-3 space-y-3">
+							<p className="text-sm font-medium">
+								Tributação do item
+								{usaCsosn && (
+									<span className="ml-2 text-xs font-normal text-muted-foreground">
+										Simples Nacional — use CSOSN
+									</span>
+								)}
+							</p>
+
+							<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+								<div className="space-y-1">
+									<span className="text-sm font-medium text-muted-foreground block">
+										Origem
+									</span>
 									<Select
-										value={item.csosn ?? "none"}
+										value={String(item.orig ?? 0)}
+										onValueChange={(v) => atualizarCampo("orig", Number(v))}
+									>
+										<SelectTrigger className="w-full">
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											{OPCOES_ORIGEM.map((opcao) => (
+												<SelectItem key={opcao.value} value={opcao.value}>
+													{opcao.label}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</div>
+
+								<div className="space-y-1">
+									<span className="text-sm font-medium text-muted-foreground block">
+										{usaCsosn ? "CSOSN" : "CST ICMS"}
+									</span>
+									{usaCsosn ? (
+										<Select
+											value={item.csosn ?? "none"}
+											onValueChange={(v) =>
+												setItem((prev) => ({
+													...prev,
+													csosn: v === "none" ? undefined : v,
+													cst: undefined,
+												}))
+											}
+										>
+											<SelectTrigger className="w-full">
+												<SelectValue placeholder="Selecione o CSOSN" />
+											</SelectTrigger>
+											<SelectContent>
+												<SelectItem value="none">Nenhum</SelectItem>
+												{OPCOES_CSOSN.map((opcao) => (
+													<SelectItem key={opcao.value} value={opcao.value}>
+														{opcao.label}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									) : (
+										<Select
+											value={item.cst ?? "00"}
+											onValueChange={(v) =>
+												setItem((prev) => ({
+													...prev,
+													cst: v,
+													csosn: undefined,
+												}))
+											}
+										>
+											<SelectTrigger className="w-full">
+												<SelectValue placeholder="Selecione o CST" />
+											</SelectTrigger>
+											<SelectContent>
+												{OPCOES_CST_ICMS.map((opcao) => (
+													<SelectItem key={opcao.value} value={opcao.value}>
+														{opcao.label}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+									)}
+								</div>
+
+								<div className="space-y-1">
+									<span className="text-sm font-medium text-muted-foreground block">
+										CST PIS
+									</span>
+									<Select
+										value={item.cstPis ?? "none"}
 										onValueChange={(v) =>
-											setItem((prev) => ({
-												...prev,
-												csosn: v === "none" ? undefined : v,
-												cst: undefined,
-											}))
+											atualizarCampo("cstPis", v === "none" ? undefined : v)
 										}
 									>
 										<SelectTrigger className="w-full">
-											<SelectValue placeholder="Selecione o CSOSN" />
+											<SelectValue placeholder="Selecione" />
 										</SelectTrigger>
 										<SelectContent>
 											<SelectItem value="none">Nenhum</SelectItem>
-											{OPCOES_CSOSN.map((opcao) => (
+											{OPCOES_CST_PIS_COFINS.map((opcao) => (
 												<SelectItem key={opcao.value} value={opcao.value}>
 													{opcao.label}
 												</SelectItem>
 											))}
 										</SelectContent>
 									</Select>
-								) : (
+								</div>
+
+								<div className="space-y-1">
+									<span className="text-sm font-medium text-muted-foreground block">
+										CST COFINS
+									</span>
 									<Select
-										value={item.cst ?? "00"}
+										value={item.cstCofins ?? "none"}
 										onValueChange={(v) =>
-											setItem((prev) => ({
-												...prev,
-												cst: v,
-												csosn: undefined,
-											}))
+											atualizarCampo("cstCofins", v === "none" ? undefined : v)
 										}
 									>
 										<SelectTrigger className="w-full">
-											<SelectValue placeholder="Selecione o CST" />
+											<SelectValue placeholder="Selecione" />
 										</SelectTrigger>
 										<SelectContent>
-											{OPCOES_CST_ICMS.map((opcao) => (
+											<SelectItem value="none">Nenhum</SelectItem>
+											{OPCOES_CST_PIS_COFINS.map((opcao) => (
 												<SelectItem key={opcao.value} value={opcao.value}>
 													{opcao.label}
 												</SelectItem>
 											))}
 										</SelectContent>
 									</Select>
-								)}
+								</div>
 							</div>
 
-							<div className="space-y-1">
-								<span className="text-sm font-medium text-muted-foreground block">
-									CST PIS
-								</span>
-								<Select
-									value={item.cstPis ?? "none"}
-									onValueChange={(v) =>
-										atualizarCampo("cstPis", v === "none" ? undefined : v)
-									}
-								>
-									<SelectTrigger className="w-full">
-										<SelectValue placeholder="Selecione" />
-									</SelectTrigger>
-									<SelectContent>
-										<SelectItem value="none">Nenhum</SelectItem>
-										{OPCOES_CST_PIS_COFINS.map((opcao) => (
-											<SelectItem key={opcao.value} value={opcao.value}>
-												{opcao.label}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							</div>
-
-							<div className="space-y-1">
-								<span className="text-sm font-medium text-muted-foreground block">
-									CST COFINS
-								</span>
-								<Select
-									value={item.cstCofins ?? "none"}
-									onValueChange={(v) =>
-										atualizarCampo("cstCofins", v === "none" ? undefined : v)
-									}
-								>
-									<SelectTrigger className="w-full">
-										<SelectValue placeholder="Selecione" />
-									</SelectTrigger>
-									<SelectContent>
-										<SelectItem value="none">Nenhum</SelectItem>
-										{OPCOES_CST_PIS_COFINS.map((opcao) => (
-											<SelectItem key={opcao.value} value={opcao.value}>
-												{opcao.label}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							</div>
+							{(!usaCsosn || itemPrecisaAliquotaIcmsParaSt(item)) && (
+								<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+									<div className="space-y-1">
+										<span className="text-sm font-medium text-muted-foreground block">
+											{usaCsosn
+												? "Alíquota ICMS interna — dedução ST (%)"
+												: "Alíquota ICMS (%)"}
+										</span>
+										<Input
+											type="number"
+											min="0"
+											step="0.01"
+											value={
+												usaCsosn
+													? (item.aliquotaIcmsProprioSt ?? "")
+													: (item.aliquotaIcms ?? "")
+											}
+											onChange={(e) => {
+												const aliquota = e.target.value
+													? parseFloat(e.target.value)
+													: undefined;
+												const base = item.baseIcms ?? totalItem;
+												const valorIcms =
+													!usaCsosn && aliquota !== undefined
+														? Math.round(((base * aliquota) / 100) * 100) / 100
+														: undefined;
+												setItem((prev) => {
+													const atualizado = {
+														...prev,
+														...(usaCsosn
+															? { aliquotaIcmsProprioSt: aliquota }
+															: {
+																	aliquotaIcms: aliquota,
+																	valorIcms,
+																	aliquotaIcmsProprioSt: aliquota,
+																}),
+													};
+													if (!itemPrecisaAliquotaIcmsParaSt(atualizado)) {
+														return atualizado;
+													}
+													return {
+														...atualizado,
+														...sugerirIcmsStPeloMva({
+															...atualizado,
+															baseIcmsSt: undefined,
+															valorIcmsSt: undefined,
+														}),
+													};
+												});
+											}}
+										/>
+										<p className="text-xs text-muted-foreground">
+											{usaCsosn
+												? "Usada só na dedução do ICMS ST (não é crédito SN)."
+												: "Altera a alíquota e sugere o valor do ICMS. Você pode ajustar base e valor na seção abaixo."}
+										</p>
+									</div>
+								</div>
+							)}
 						</div>
 
-						{(!usaCsosn || itemPrecisaAliquotaIcmsParaSt(item)) && (
-							<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-								<div className="space-y-1">
-									<span className="text-sm font-medium text-muted-foreground block">
-										{usaCsosn
-											? "Alíquota ICMS interna — dedução ST (%)"
-											: "Alíquota ICMS (%)"}
-									</span>
-									<Input
-										type="number"
-										min="0"
-										step="0.01"
-										value={
-											usaCsosn
-												? (item.aliquotaIcmsProprioSt ?? "")
-												: (item.aliquotaIcms ?? "")
-										}
-										onChange={(e) => {
-											const aliquota = e.target.value
-												? parseFloat(e.target.value)
-												: undefined;
-											const base = item.baseIcms ?? totalItem;
-											const valorIcms =
-												!usaCsosn && aliquota !== undefined
-													? Math.round(((base * aliquota) / 100) * 100) / 100
-													: undefined;
-											setItem((prev) => {
-												const atualizado = {
-													...prev,
-													...(usaCsosn
-														? { aliquotaIcmsProprioSt: aliquota }
-														: {
-																aliquotaIcms: aliquota,
-																valorIcms,
-																aliquotaIcmsProprioSt: aliquota,
-															}),
-												};
-												if (!itemPrecisaAliquotaIcmsParaSt(atualizado)) {
-													return atualizado;
-												}
-												return {
-													...atualizado,
-													...sugerirIcmsStPeloMva({
-														...atualizado,
-														baseIcmsSt: undefined,
-														valorIcmsSt: undefined,
-													}),
-												};
-											});
-										}}
-									/>
-									<p className="text-xs text-muted-foreground">
-										{usaCsosn
-											? "Usada só na dedução do ICMS ST (não é crédito SN)."
-											: "Altera a alíquota e sugere o valor do ICMS. Você pode ajustar base e valor na seção abaixo."}
-									</p>
-								</div>
-							</div>
-						)}
-					</div>
-
-					<Collapsible className="rounded-lg border bg-muted/20">
-						<CollapsibleTrigger className="flex w-full items-center justify-between px-3 py-2 text-left text-sm font-medium hover:bg-muted/40 transition-colors">
-							Impostos do item (ICMS, IPI, ST, FCP)
-							<ChevronDown className="h-4 w-4 text-muted-foreground" />
-						</CollapsibleTrigger>
-						<CollapsibleContent className="px-3 pb-3">
-							<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pt-2">
-								<div className="space-y-1">
-									<span className="text-sm font-medium text-muted-foreground block">
-										MVA ST (%)
-									</span>
-									<Input
-										type="number"
-										min="0"
-										step="0.01"
-										value={item.percentualMvaSt ?? ""}
-										onChange={(e) => {
-											const mva = e.target.value
-												? parseFloat(e.target.value)
-												: undefined;
-											setItem((prev) => {
-												const atualizado = {
-													...prev,
-													percentualMvaSt: mva,
-												};
-												return {
-													...atualizado,
-													...sugerirIcmsStPeloMva({
-														...atualizado,
-														baseIcmsSt: undefined,
-														valorIcmsSt: undefined,
-													}),
-												};
-											});
-										}}
-									/>
-								</div>
-								<div className="space-y-1">
-									<span className="text-sm font-medium text-muted-foreground block">
-										Alíquota ICMS ST (%)
-									</span>
-									<Input
-										type="number"
-										min="0"
-										step="0.01"
-										value={item.aliquotaIcmsSt ?? ""}
-										onChange={(e) => {
-											const aliquota = e.target.value
-												? parseFloat(e.target.value)
-												: undefined;
-											setItem((prev) => {
-												const atualizado = {
-													...prev,
-													aliquotaIcmsSt: aliquota,
-												};
-												return {
-													...atualizado,
-													...sugerirIcmsStPeloMva({
-														...atualizado,
-														valorIcmsSt: undefined,
-													}),
-												};
-											});
-										}}
-									/>
-								</div>
-								<div className="space-y-1">
-									<span className="text-sm font-medium text-muted-foreground block">
-										Alíquota FCP ST (%)
-									</span>
-									<Input
-										type="number"
-										min="0"
-										step="0.01"
-										value={item.aliquotaFcpSt ?? ""}
-										onChange={(e) => {
-											const aliquota = e.target.value
-												? parseFloat(e.target.value)
-												: undefined;
-											atualizarCampo("aliquotaFcpSt", aliquota);
-										}}
-									/>
-								</div>
-								{(
-									[
-										...(!usaCsosn
-											? ([
-													["baseIcms", "Base de cálculo ICMS (R$)"],
-													["valorIcms", "Valor ICMS (R$)"],
-												] as const)
-											: []),
-										["valorIpi", "Valor IPI (R$)"],
-										...(devolucaoCompra
-											? ([["valorIpiDevol", "IPI Devolvido (R$)"]] as const)
-											: []),
-										["baseIcmsSt", "Base ICMS ST (R$)"],
-										["valorIcmsSt", "Valor ICMS ST (R$)"],
-										["valorFcpSt", "Valor FCP ST (R$)"],
-										["valorFcpStRet", "FCP ST Retido (R$)"],
-										["valorIcmsDesonerado", "ICMS Desonerado (R$)"],
-										["valorIcmsMonoRet", "ICMS mono ret. (R$)"],
-										["valorIcmsMonoReten", "ICMS mono reten. (R$)"],
-									] as const
-								).map(([campo, label]) => (
-									<div key={campo} className="space-y-1">
+						<Collapsible className="rounded-lg border bg-muted/20">
+							<CollapsibleTrigger className="flex w-full items-center justify-between px-3 py-2 text-left text-sm font-medium hover:bg-muted/40 transition-colors">
+								Impostos do item (ICMS, IPI, ST, FCP)
+								<ChevronDown className="h-4 w-4 text-muted-foreground" />
+							</CollapsibleTrigger>
+							<CollapsibleContent className="px-3 pb-3">
+								<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 pt-2">
+									<div className="space-y-1">
 										<span className="text-sm font-medium text-muted-foreground block">
-											{label}
+											MVA ST (%)
 										</span>
-										<MoneyInput
-											value={
-												campo === "baseIcms"
-													? String(item.baseIcms ?? totalItem)
-													: item[campo] == null
-														? ""
-														: String(item[campo])
-											}
-											onChange={(v) =>
-												atualizarCampo(campo, v ? parseFloat(v) : undefined)
-											}
+										<Input
+											type="number"
+											min="0"
+											step="0.01"
+											value={item.percentualMvaSt ?? ""}
+											onChange={(e) => {
+												const mva = e.target.value
+													? parseFloat(e.target.value)
+													: undefined;
+												setItem((prev) => {
+													const atualizado = {
+														...prev,
+														percentualMvaSt: mva,
+													};
+													return {
+														...atualizado,
+														...sugerirIcmsStPeloMva({
+															...atualizado,
+															baseIcmsSt: undefined,
+															valorIcmsSt: undefined,
+														}),
+													};
+												});
+											}}
 										/>
 									</div>
-								))}
-							</div>
-						</CollapsibleContent>
-					</Collapsible>
+									<div className="space-y-1">
+										<span className="text-sm font-medium text-muted-foreground block">
+											Alíquota ICMS ST (%)
+										</span>
+										<Input
+											type="number"
+											min="0"
+											step="0.01"
+											value={item.aliquotaIcmsSt ?? ""}
+											onChange={(e) => {
+												const aliquota = e.target.value
+													? parseFloat(e.target.value)
+													: undefined;
+												setItem((prev) => {
+													const atualizado = {
+														...prev,
+														aliquotaIcmsSt: aliquota,
+													};
+													return {
+														...atualizado,
+														...sugerirIcmsStPeloMva({
+															...atualizado,
+															valorIcmsSt: undefined,
+														}),
+													};
+												});
+											}}
+										/>
+									</div>
+									<div className="space-y-1">
+										<span className="text-sm font-medium text-muted-foreground block">
+											Alíquota FCP ST (%)
+										</span>
+										<Input
+											type="number"
+											min="0"
+											step="0.01"
+											value={item.aliquotaFcpSt ?? ""}
+											onChange={(e) => {
+												const aliquota = e.target.value
+													? parseFloat(e.target.value)
+													: undefined;
+												atualizarCampo("aliquotaFcpSt", aliquota);
+											}}
+										/>
+									</div>
+									{(
+										[
+											...(!usaCsosn
+												? ([
+														["baseIcms", "Base de cálculo ICMS (R$)"],
+														["valorIcms", "Valor ICMS (R$)"],
+													] as const)
+												: []),
+											["valorIpi", "Valor IPI (R$)"],
+											...(devolucaoCompra
+												? ([["valorIpiDevol", "IPI Devolvido (R$)"]] as const)
+												: []),
+											["baseIcmsSt", "Base ICMS ST (R$)"],
+											["valorIcmsSt", "Valor ICMS ST (R$)"],
+											["valorFcpSt", "Valor FCP ST (R$)"],
+											["valorFcpStRet", "FCP ST Retido (R$)"],
+											["valorIcmsDesonerado", "ICMS Desonerado (R$)"],
+											["valorIcmsMonoRet", "ICMS mono ret. (R$)"],
+											["valorIcmsMonoReten", "ICMS mono reten. (R$)"],
+										] as const
+									).map(([campo, label]) => (
+										<div key={campo} className="space-y-1">
+											<span className="text-sm font-medium text-muted-foreground block">
+												{label}
+											</span>
+											<MoneyInput
+												value={
+													campo === "baseIcms"
+														? String(item.baseIcms ?? totalItem)
+														: item[campo] == null
+															? ""
+															: String(item[campo])
+												}
+												onChange={(v) =>
+													atualizarCampo(campo, v ? parseFloat(v) : undefined)
+												}
+											/>
+										</div>
+									))}
+								</div>
+							</CollapsibleContent>
+						</Collapsible>
 
-					{/* Total */}
-					<div className="rounded-lg bg-muted/50 border px-4 py-3 flex items-center justify-between">
-						<span className="text-sm text-muted-foreground">Total Item:</span>
-						<span className="font-semibold text-lg">
-							{formatarMoeda(totalItem)}
-						</span>
+						{/* Total */}
+						<div className="rounded-lg bg-muted/50 border px-4 py-3 flex items-center justify-between">
+							<span className="text-sm text-muted-foreground">Total Item:</span>
+							<span className="font-semibold text-lg">
+								{formatarMoeda(totalItem)}
+							</span>
+						</div>
 					</div>
-				</div>
 
-				<DialogFooter className="gap-2">
-					<Button type="button" variant="outline" onClick={onClose}>
-						Cancelar
-					</Button>
-					<Button
-						type="button"
-						onClick={handleConfirmar}
-						disabled={!podeConfirmar}
-					>
-						{itemParaEditar ? "Salvar alterações" : "Adicionar item"}
-					</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+					<DialogFooter className="gap-2">
+						<Button type="button" variant="outline" onClick={onClose}>
+							Cancelar
+						</Button>
+						<Button
+							type="button"
+							onClick={handleConfirmar}
+							disabled={!podeConfirmar}
+						>
+							{itemParaEditar ? "Salvar alterações" : "Adicionar item"}
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+		</>
 	);
 }

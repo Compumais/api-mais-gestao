@@ -5,7 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { NaturezaAbaCampos } from "@/app/(auth)/tributos/naturezas/components/natureza-aba-campos";
 import { NaturezaAbaGeral } from "@/app/(auth)/tributos/naturezas/components/natureza-aba-geral";
+import { NaturezaAbaIcms } from "@/app/(auth)/tributos/naturezas/components/natureza-aba-icms";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -196,24 +198,39 @@ export function NaturezaForm(props: NaturezaFormProps) {
 						/>
 					</TabsContent>
 
-					{ABAS_NATUREZA_CFOP.filter((aba) => aba.value !== "geral").map(
-						(aba) => (
-							<TabsContent key={aba.value} value={aba.value}>
-								<p className="text-sm text-muted-foreground">
-									Aba {aba.label} em breve.
-									{"subabas" in aba && aba.subabas
-										? ` Subabas previstas: ${aba.subabas
-												.map((subaba) => subaba.label)
-												.join(", ")}.`
-										: null}
-								</p>
-							</TabsContent>
-						),
-					)}
+					<TabsContent value="icms" className="mt-0">
+						<NaturezaAbaIcms
+							control={control}
+							errors={errors}
+							register={register}
+						/>
+					</TabsContent>
+
+					{ABAS_NATUREZA_CFOP.filter(
+						(aba) => aba.value !== "geral" && aba.value !== "icms",
+					).map((aba) => (
+						<TabsContent key={aba.value} value={aba.value} className="mt-0">
+							<NaturezaAbaCampos
+								aba={
+									aba.value as Exclude<
+										(typeof ABAS_NATUREZA_CFOP)[number]["value"],
+										"geral" | "icms"
+									>
+								}
+								control={control}
+								errors={errors}
+								register={register}
+							/>
+						</TabsContent>
+					))}
 				</Tabs>
 
 				<div className="mt-6 flex justify-end gap-2">
-					<Button type="button" variant="outline" onClick={() => fecharAposCancelar()}>
+					<Button
+						type="button"
+						variant="outline"
+						onClick={() => fecharAposCancelar()}
+					>
 						Cancelar
 					</Button>
 					<Button type="submit" disabled={isPendingCriar || isPendingAtualizar}>

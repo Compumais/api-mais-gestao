@@ -1,4 +1,5 @@
 import type { TipoConsignacaoCfop } from "@/constants/cfop-natureza";
+import { CAMPOS_EXTRAS_NATUREZA_CFOP } from "@/constants/cfop-natureza-campos";
 import type { CfopFormData } from "@/schemas/cfop.schema";
 
 export type CfopApiRegistro = {
@@ -39,6 +40,7 @@ export type CfopApiRegistro = {
 	idnaturezaoperacaoinversa?: string | null;
 	idnaturezanaocontribuinte?: string | null;
 	idnaturezadevolucao?: string | null;
+	[campo: string]: string | number | null | undefined;
 };
 
 function flagParaBoolean(valor: number | string | null | undefined): boolean {
@@ -158,7 +160,25 @@ export function valoresIniciaisNaturezaForm(
 		idnaturezaoperacaoinversa: registro?.idnaturezaoperacaoinversa ?? null,
 		idnaturezanaocontribuinte: registro?.idnaturezanaocontribuinte ?? null,
 		idnaturezadevolucao: registro?.idnaturezadevolucao ?? null,
-	};
+		...valoresExtrasNaturezaForm(registro),
+	} as CfopFormData;
+}
+
+function valoresExtrasNaturezaForm(
+	registro?: CfopApiRegistro | null,
+): Record<string, boolean | string> {
+	const extras: Record<string, boolean | string> = {};
+	for (const campo of CAMPOS_EXTRAS_NATUREZA_CFOP) {
+		const valor = registro?.[campo.name];
+		if (campo.kind === "flag") {
+			extras[campo.name] = flagParaBoolean(
+				typeof valor === "number" || typeof valor === "string" ? valor : null,
+			);
+			continue;
+		}
+		extras[campo.name] = valor == null || valor === "" ? "" : String(valor);
+	}
+	return extras;
 }
 
 function idOuNull(valor: string | null | undefined): string | null {
@@ -217,5 +237,35 @@ export function mapearNaturezaFormParaApi(data: CfopFormData) {
 		idnaturezaoperacaoinversa: idOuNull(data.idnaturezaoperacaoinversa),
 		idnaturezanaocontribuinte: idOuNull(data.idnaturezanaocontribuinte),
 		idnaturezadevolucao: idOuNull(data.idnaturezadevolucao),
+		...mapearExtrasNaturezaFormParaApi(data),
 	};
+}
+
+function mapearExtrasNaturezaFormParaApi(
+	data: CfopFormData,
+): Record<string, string | number | null> {
+	const extras: Record<string, string | number | null> = {};
+	for (const campo of CAMPOS_EXTRAS_NATUREZA_CFOP) {
+		const valor = data[campo.name as keyof CfopFormData];
+		if (campo.kind === "flag") {
+			extras[campo.name] = valor === true ? 1 : 0;
+			continue;
+		}
+		if (campo.kind === "integer") {
+			if (valor == null || valor === "") {
+				extras[campo.name] = null;
+				continue;
+			}
+			const numero = Number(valor);
+			extras[campo.name] = Number.isInteger(numero) ? numero : null;
+			continue;
+		}
+		if (typeof valor === "string") {
+			const texto = valor.trim();
+			extras[campo.name] = texto ? texto : null;
+			continue;
+		}
+		extras[campo.name] = valor == null ? null : String(valor);
+	}
+	return extras;
 }

@@ -12,11 +12,11 @@ import {
 } from "@/repositories/nfe-serie-repositories.js";
 import { buscarNotaFiscalPorId } from "@/repositories/nota-fiscal-repositories.js";
 import { buscarTipoDocumentoFinanceiroPorId } from "@/repositories/tipo-documento-financeiro-repositories.js";
+import { ErroCalculoRtc } from "@/service/fiscal/aplicar-calculo-rtc.js";
 import {
 	avaliarEmissaoFiscalService,
 	mensagemBloqueioFiscal,
 } from "@/service/fiscal/avaliar-emissao-fiscal-service.js";
-import { ErroCalculoRtc } from "@/service/fiscal/aplicar-calculo-rtc.js";
 import { completarRastrosItensEmissao } from "@/service/lote/completar-rastros-emissao.js";
 import { calcularTributosAproximadosIbpt } from "@/service/nfe-emissao/calcular-tributos-aproximados-ibpt.js";
 import { aplicarTributacaoItensEmissaoNfe } from "@/service/nfe-emissao/calcular-tributos-itens-emissao-nfe.js";
@@ -38,6 +38,7 @@ import {
 	isAmbienteHomologacao,
 	resolverAmbienteSefaz,
 } from "@/util/ambiente-sefaz.js";
+import { aplicarGrupoCombustivelItens } from "@/util/aplicar-grupo-combustivel-item-nfe.js";
 import { round2 } from "@/util/arredondar-moeda.js";
 import { calcularTotaisFiscaisEmissaoNfe } from "@/util/calcular-totais-fiscais-emissao-nfe.js";
 import {
@@ -71,9 +72,9 @@ import {
 	normalizarIeParaNfe,
 	resolverIndIeDestNfe,
 } from "@/util/normalizar-ie-nfe.js";
-import { resolverCobrancaEmissaoNfe } from "@/util/resolver-cobranca-emissao-nfe.js";
 import { normalizarPagamentoEmissaoNfe } from "@/util/normalizar-pagamento-emissao-nfe.js";
 import { STATUS_RASCUNHO_IMPORTACAO } from "@/util/nota-fiscal-constants.js";
+import { resolverCobrancaEmissaoNfe } from "@/util/resolver-cobranca-emissao-nfe.js";
 import {
 	omitirEnderecoEntregaCadastralPresencial,
 	resolverIdeEmissaoNfe,
@@ -81,7 +82,6 @@ import {
 import { resolverNatOpEmissaoNfe } from "@/util/resolver-nat-op-emissao-nfe.js";
 import { validarCestItensEmissaoNfe } from "@/util/validar-cest-item-emissao-nfe.js";
 import { validarLocalEntregaCfopInterestadual } from "@/util/validar-local-entrega-cfop-interestadual.js";
-import { aplicarGrupoCombustivelItens } from "@/util/aplicar-grupo-combustivel-item-nfe.js";
 
 export const AVISO_PREVIEW_DANFE =
 	"*** PRÉ-VISUALIZAÇÃO - DOCUMENTO SEM VALOR FISCAL ***";
@@ -576,9 +576,7 @@ export async function prepararPayloadEmissaoNfeVenda(
 					? preReqNumeracao.error
 					: "Falha na numeração",
 			code:
-				preReqNumeracao.success === false
-					? preReqNumeracao.code
-					: "NUMERACAO",
+				preReqNumeracao.success === false ? preReqNumeracao.code : "NUMERACAO",
 		};
 	}
 
@@ -703,8 +701,10 @@ export async function prepararPayloadEmissaoNfeVenda(
 
 		documentoReferenciado = resolvido.body ?? undefined;
 	} else if (notaExistente) {
-		const chavePersistida =
-			notaExistente.chavedocumentoreferenciado?.replace(/\D/g, "");
+		const chavePersistida = notaExistente.chavedocumentoreferenciado?.replace(
+			/\D/g,
+			"",
+		);
 		if (chavePersistida?.length === 44) {
 			documentoReferenciado = {
 				chave: chavePersistida,
@@ -764,15 +764,11 @@ export async function prepararPayloadEmissaoNfeVenda(
 			: undefined);
 
 	const indPresInformado =
-		indPres ??
-		emissaoSalvaReemissao?.indPres ??
-		nfeConfiguracao.ultimoindpres;
+		indPres ?? emissaoSalvaReemissao?.indPres ?? nfeConfiguracao.ultimoindpres;
 	const idDestInformado = idDest ?? emissaoSalvaReemissao?.idDest;
 	const ufEntregaExplicita =
 		localEntregaNormalizado?.uf ??
-		(informarEnderecoEntregaManual
-			? enderecoEntregaResolvido?.uf
-			: undefined);
+		(informarEnderecoEntregaManual ? enderecoEntregaResolvido?.uf : undefined);
 
 	const ideEmissao = resolverIdeEmissaoNfe({
 		ufEmitente: empresaFiscal.uf,
@@ -792,7 +788,9 @@ export async function prepararPayloadEmissaoNfeVenda(
 		crt,
 		itens,
 		totais: totais ?? {},
+		idempresa,
 		contexto: {
+			idempresa,
 			ufEmitente: empresaFiscal.uf ?? undefined,
 			ufDestinatario: destinatario?.estado,
 			idDest: ideEmissao.idDest,
@@ -832,10 +830,7 @@ export async function prepararPayloadEmissaoNfeVenda(
 	const itensEmissao = grupoCombustivel.itens;
 
 	const permiteInterestadualMesmaUf =
-		await possuiCfopInterestadualDestinatarioMesmaUf(
-			idempresa,
-			itensEmissao,
-		);
+		await possuiCfopInterestadualDestinatarioMesmaUf(idempresa, itensEmissao);
 
 	const erroLocalEntrega = validarLocalEntregaCfopInterestadual({
 		ufEmitente: empresaFiscal.uf,
@@ -863,7 +858,7 @@ export async function prepararPayloadEmissaoNfeVenda(
 		pagamento?.formas && pagamento.formas.length > 0
 			? pagamento
 			: emissaoSalvaReemissao?.pagamento?.formas &&
-				  emissaoSalvaReemissao.pagamento.formas.length > 0
+					emissaoSalvaReemissao.pagamento.formas.length > 0
 				? emissaoSalvaReemissao.pagamento
 				: undefined;
 	if (
@@ -1043,36 +1038,38 @@ export async function prepararPayloadEmissaoNfeVenda(
 
 	const infoAdic = observacoesLegais.informacoesAdicionais;
 
-	let payloadGateway: Awaited<ReturnType<typeof montarPayloadGatewayEmissaoItens>>;
+	let payloadGateway: Awaited<
+		ReturnType<typeof montarPayloadGatewayEmissaoItens>
+	>;
 	try {
 		payloadGateway = await montarPayloadGatewayEmissaoItens({
-		empresa,
-		empresaFiscal,
-		nfeConfiguracao,
-		certificadoAtivo,
-		numeroNf,
-		serie,
-		cNF: identidadeNfe.cNF,
-		dhEmi: identidadeNfe.dhEmi,
-		destinatario,
-		itens: itensComIbpt,
-		totais,
-		pagamento: pagamentoNormalizado,
-		cobranca: cobrancaResolvida,
-		transporte: transporteAjustado,
-		localEntrega: localEntregaNormalizado,
-		enderecoEntrega: localEntregaNormalizado
-			? undefined
-			: enderecoEntregaParaEmissao,
-		natOp: natOpResolvida,
-		informacoesAdicionais: infoAdic,
-		finNFe,
-		tpNF,
-		documentosReferenciados: documentoReferenciado
-			? [documentoReferenciado]
-			: [],
-		indPres: ideEmissao.indPres,
-		idDest: ideEmissao.idDest,
+			empresa,
+			empresaFiscal,
+			nfeConfiguracao,
+			certificadoAtivo,
+			numeroNf,
+			serie,
+			cNF: identidadeNfe.cNF,
+			dhEmi: identidadeNfe.dhEmi,
+			destinatario,
+			itens: itensComIbpt,
+			totais,
+			pagamento: pagamentoNormalizado,
+			cobranca: cobrancaResolvida,
+			transporte: transporteAjustado,
+			localEntrega: localEntregaNormalizado,
+			enderecoEntrega: localEntregaNormalizado
+				? undefined
+				: enderecoEntregaParaEmissao,
+			natOp: natOpResolvida,
+			informacoesAdicionais: infoAdic,
+			finNFe,
+			tpNF,
+			documentosReferenciados: documentoReferenciado
+				? [documentoReferenciado]
+				: [],
+			indPres: ideEmissao.indPres,
+			idDest: ideEmissao.idDest,
 		});
 	} catch (erro) {
 		if (erro instanceof ErroCalculoRtc) {

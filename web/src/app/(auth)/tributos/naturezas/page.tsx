@@ -232,12 +232,7 @@ export default function NaturezasPage() {
 			});
 			return { registros: res.data, totalPages: res.paginacao.totalPages };
 		});
-	}, [
-		localStorageEmpresa,
-		filtroCodigo,
-		filtroDescricao,
-		filtroTipo,
-	]);
+	}, [localStorageEmpresa, filtroCodigo, filtroDescricao, filtroTipo]);
 
 	const table = useReactTable({
 		data: data?.data || [],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cfopFormSchema } from "@/schemas/cfop.schema";
+import { cfopFormDefaultValues, cfopFormSchema } from "@/schemas/cfop.schema";
 import {
 	mapearNaturezaFormParaApi,
 	mapearTipoConsignacaoParaCampos,
@@ -48,34 +48,64 @@ describe("cfop-natureza-mapper", () => {
 
 	it("valida schema do formulário com defaults", () => {
 		const parsed = cfopFormSchema.parse({
+			...cfopFormDefaultValues,
 			codigo: "5102",
 			descricao: "Venda de mercadoria",
-			ativo: true,
-			consideravenda: false,
-			considerarservico: false,
-			digitarimpostositemnotasaida: false,
-			calcularimpostoaproximado: false,
-			possuiincentivosfiscais: false,
-			consideracustomedio: false,
-			informartotaismanualmente: false,
-			permitenotasemvalor: false,
-			consumidorfinal: false,
-			permitirbaixarlotevencido: false,
-			naobaixarestoque: false,
-			digitartotalitemmanualmente: false,
-			considerainscricaoestadualsub: false,
-			exigirdocumentoreferenciado: false,
-			registrarproducaovenda: false,
-			considerarproduto: false,
-			naoconsiderapiscofinsproduto: false,
-			naoconsiderarvlnotafiscalitem: false,
-			utilizartodasoperacoes: false,
-			interestadualdestmesmauf: false,
-			tipoConsignacao: "nenhuma",
 		});
 
 		expect(parsed.ativo).toBe(true);
 		expect(parsed.tipoConsignacao).toBe("nenhuma");
 		expect(parsed.consideravenda).toBe(false);
+	});
+
+	it("salva e recarrega CST padrão e campos das demais abas", () => {
+		const iniciais = valoresIniciaisNaturezaForm({
+			codigo: "5102",
+			descricao: "Venda",
+			situacaotributaria: "40",
+			situacaotributariasn: "400",
+			cstpis: "01",
+			cstcofins: "01",
+			cstipisaida: "50",
+			cstmg: "00",
+			consideraipi: 1,
+			observacaonotafiscal: "Obs natureza",
+		});
+
+		expect(iniciais.situacaotributaria).toBe("40");
+		expect(iniciais.situacaotributariasn).toBe("400");
+		expect(iniciais.cstpis).toBe("01");
+		expect(iniciais.consideraipi).toBe(true);
+		expect(iniciais.observacaonotafiscal).toBe("Obs natureza");
+
+		const payload = mapearNaturezaFormParaApi({
+			...iniciais,
+			situacaotributaria: "40",
+			cstmg: "20",
+			consideraipi: true,
+		});
+
+		expect(payload.situacaotributaria).toBe("40");
+		expect(payload.situacaotributariasn).toBe("400");
+		expect(payload.cstpis).toBe("01");
+		expect(payload.cstcofins).toBe("01");
+		expect(payload.cstipisaida).toBe("50");
+		expect(payload.cstmg).toBe("20");
+		expect(payload.consideraipi).toBe(1);
+		expect(payload.observacaonotafiscal).toBe("Obs natureza");
+	});
+
+	it("converte CST padrão vazio em null no payload", () => {
+		const payload = mapearNaturezaFormParaApi({
+			...valoresIniciaisNaturezaForm({
+				codigo: "5102",
+				descricao: "Venda",
+			}),
+			situacaotributaria: "",
+			cstpis: "  ",
+		});
+
+		expect(payload.situacaotributaria).toBeNull();
+		expect(payload.cstpis).toBeNull();
 	});
 });

@@ -1,5 +1,6 @@
 import type { ItemNfe } from "@/schemas/nfe-emissao.schema";
 import { formatarCstProduto } from "@/util/cst-produto-util";
+import { resolverValorUnitarioProdutoNatureza } from "@/util/resolver-valor-unitario-natureza";
 
 export function empresaUsaCsosn(crt?: number | null): boolean {
 	return crt === 1 || crt === 2 || crt === 4;
@@ -524,6 +525,9 @@ export function mapearProdutoParaItemNfe(
 		cest?: string | number | null;
 		unidademedida?: string | null;
 		preco?: string | null;
+		custoaquisicao?: string | number | null;
+		customedioinicial?: string | number | null;
+		precoultimacompra?: string | number | null;
 		origem?: number | null;
 		situacaotributaria?: string | null;
 		situacaotributariasn?: string | null;
@@ -542,6 +546,7 @@ export function mapearProdutoParaItemNfe(
 	},
 	cfop?: string,
 	usaCsosn = false,
+	tipovalorpreco?: number | null,
 ): ItemNfe {
 	const tributacao = resolverTributacaoIcms(produto, usaCsosn);
 
@@ -569,7 +574,10 @@ export function mapearProdutoParaItemNfe(
 		cfop: cfop ?? "",
 		unidade: (produto.unidademedida?.trim() || "UN").slice(0, 6),
 		quantidade: 1,
-		valorUnitario: produto.preco ? parseFloat(produto.preco) : 0,
+		valorUnitario: resolverValorUnitarioProdutoNatureza(
+			produto,
+			tipovalorpreco,
+		),
 		orig: produto.origem ?? 0,
 		...tributacao,
 		cstPis: codigoCstOpcional(produto.cstpis),

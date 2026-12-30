@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import type { Control, FieldErrors } from "react-hook-form";
+import type { Control, FieldErrors, Path } from "react-hook-form";
 import { Controller } from "react-hook-form";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -22,6 +22,7 @@ import {
 	TIPO_CONSIGNACAO_CFOP,
 	TIPO_VALOR_PRECO_CFOP,
 } from "@/constants/cfop-natureza";
+import { CAMPOS_TRIBUTACAO_PADRAO_NATUREZA } from "@/constants/cfop-natureza-campos";
 import type { CfopFormData } from "@/schemas/cfop.schema";
 import type { Cfop } from "@/services/cfop.service";
 import type { PlanoContas } from "@/services/plano-contas.service";
@@ -400,6 +401,35 @@ export function NaturezaAbaGeral({
 							/>
 						)}
 					/>
+				</div>
+			</section>
+
+			<section className="space-y-4">
+				<h2 className="text-sm font-semibold">Tributação padrão</h2>
+				<p className="text-sm text-muted-foreground">
+					Quando preenchido, o CST/CSOSN desta natureza prevalece sobre o
+					cadastro do produto na emissão de NF-e/NFC-e. Campo vazio mantém o
+					comportamento atual (o produto manda). No Simples Nacional vale o
+					CSOSN; no regime normal vale o CST ICMS.
+				</p>
+				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+					{CAMPOS_TRIBUTACAO_PADRAO_NATUREZA.map((campo) => {
+						const nome = campo.name as Path<CfopFormData>;
+						return (
+							<Field key={campo.name} data-invalid={!!errors[nome]}>
+								<FieldLabel htmlFor={campoId(campo.name)}>
+									{campo.label}
+								</FieldLabel>
+								<Input
+									id={campoId(campo.name)}
+									maxLength={campo.length ?? undefined}
+									aria-invalid={!!errors[nome]}
+									{...register(nome)}
+								/>
+								{errors[nome] ? <FieldError errors={[errors[nome]]} /> : null}
+							</Field>
+						);
+					})}
 				</div>
 			</section>
 		</div>

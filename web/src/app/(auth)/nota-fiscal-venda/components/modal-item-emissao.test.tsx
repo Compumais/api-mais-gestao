@@ -46,6 +46,9 @@ vi.mock("@/components/ui/dialog", () => ({
 		<div>{children}</div>
 	),
 	DialogTitle: ({ children }: { children: ReactNode }) => <h2>{children}</h2>,
+	DialogDescription: ({ children }: { children: ReactNode }) => (
+		<p>{children}</p>
+	),
 }));
 
 vi.mock("@/components/ui/button", () => ({
@@ -290,5 +293,187 @@ describe("ModalItemEmissao estoque", () => {
 		expect((adicionar as HTMLButtonElement).disabled).toBe(false);
 		await usuario.click(adicionar);
 		expect(onConfirmar).toHaveBeenCalled();
+	});
+});
+
+const CFOP_CUSTO = [{ id: "cfop-custo", codigo: "5102", tipovalorpreco: 1 }];
+
+describe("ModalItemEmissao preço de custo ausente", () => {
+	beforeEach(() => {
+		listarMock.mockReset();
+		buscarMock.mockReset();
+	});
+
+	it("abre o modal de preço quando a natureza é de custo e o produto não tem custo", async () => {
+		const usuario = userEvent.setup();
+		const arroz = produtoFixture({
+			id: "prod-arroz",
+			nome: "Arroz Tipo 1",
+			custoaquisicao: null,
+			customedioinicial: null,
+		});
+		listarMock.mockResolvedValue({
+			data: [arroz],
+			paginacao: { page: 1, limit: 20, total: 1, totalPages: 1 },
+		});
+		buscarMock.mockResolvedValue(arroz);
+
+		renderModal({ cfopsReferencia: CFOP_CUSTO });
+
+		await usuario.type(
+			screen.getByPlaceholderText(
+				"Buscar por nome, código ou código de barras...",
+			),
+			"Arroz",
+		);
+		await usuario.click(
+			await screen.findByRole("button", { name: /Arroz Tipo 1/ }),
+		);
+
+		expect(await screen.findByText("Informe o preço de inserção")).toBeTruthy();
+		expect(
+			(screen.getByLabelText(/Vlr Unitário/) as HTMLInputElement).value,
+		).toBe("0");
+	});
+
+	it("confirma o preço informado e preenche o unitário", async () => {
+		const usuario = userEvent.setup();
+		const arroz = produtoFixture({
+			id: "prod-arroz",
+			nome: "Arroz Tipo 1",
+			custoaquisicao: "0",
+		});
+		listarMock.mockResolvedValue({
+			data: [arroz],
+			paginacao: { page: 1, limit: 20, total: 1, totalPages: 1 },
+		});
+		buscarMock.mockResolvedValue(arroz);
+
+		renderModal({ cfopsReferencia: CFOP_CUSTO });
+
+		await usuario.type(
+			screen.getByPlaceholderText(
+				"Buscar por nome, código ou código de barras...",
+			),
+			"Arroz",
+		);
+		await usuario.click(
+			await screen.findByRole("button", { name: /Arroz Tipo 1/ }),
+		);
+		await screen.findByText("Informe o preço de inserção");
+
+		await usuario.type(screen.getByLabelText("Preço de inserção"), "7.40");
+		await usuario.click(screen.getByRole("button", { name: "Confirmar" }));
+
+		await waitFor(() => {
+			expect(
+				(screen.getByLabelText(/Vlr Unitário/) as HTMLInputElement).value,
+			).toBe("7.4");
+		});
+	});
+
+	it("cancelar o modal de preço não insere o produto", async () => {
+		const usuario = userEvent.setup();
+		const arroz = produtoFixture({
+			id: "prod-arroz",
+			nome: "Arroz Tipo 1",
+			custoaquisicao: null,
+		});
+		listarMock.mockResolvedValue({
+			data: [arroz],
+			paginacao: { page: 1, limit: 20, total: 1, totalPages: 1 },
+		});
+		buscarMock.mockResolvedValue(arroz);
+
+		renderModal({ cfopsReferencia: CFOP_CUSTO });
+
+		await usuario.type(
+			screen.getByPlaceholderText(
+				"Buscar por nome, código ou código de barras...",
+			),
+			"Arroz",
+		);
+		await usuario.click(
+			await screen.findByRole("button", { name: /Arroz Tipo 1/ }),
+		);
+		await screen.findByText("Informe o preço de inserção");
+		const cancelar = screen.getAllByRole("button", { name: "Cancelar" });
+		await usuario.click(cancelar[0] as HTMLButtonElement);
+
+		await waitFor(() => {
+			expect(screen.queryByText("Informe o preço de inserção")).toBeNull();
+		});
+		expect(
+			(screen.getByLabelText(/Vlr Unitário/) as HTMLInputElement).value,
+		).toBe("0");
+		expect(screen.getByRole("button", { name: /Arroz Tipo 1/ })).toBeTruthy();
+	});
+
+	it("não confirma preço de inserção zerado", async () => {
+		const usuario = userEvent.setup();
+		const arroz = produtoFixture({
+			id: "prod-arroz",
+			nome: "Arroz Tipo 1",
+			custoaquisicao: null,
+		});
+		listarMock.mockResolvedValue({
+			data: [arroz],
+			paginacao: { page: 1, limit: 20, total: 1, totalPages: 1 },
+		});
+		buscarMock.mockResolvedValue(arroz);
+
+		renderModal({ cfopsReferencia: CFOP_CUSTO });
+
+		await usuario.type(
+			screen.getByPlaceholderText(
+				"Buscar por nome, código ou código de barras...",
+			),
+			"Arroz",
+		);
+		await usuario.click(
+			await screen.findByRole("button", { name: /Arroz Tipo 1/ }),
+		);
+		await screen.findByText("Informe o preço de inserção");
+		await usuario.click(screen.getByRole("button", { name: "Confirmar" }));
+
+		expect(
+			await screen.findByText("Informe um preço de inserção maior que zero."),
+		).toBeTruthy();
+		expect(
+			(screen.getByLabelText(/Vlr Unitário/) as HTMLInputElement).value,
+		).toBe("0");
+	});
+
+	it("não abre o modal quando o produto tem custo cadastrado", async () => {
+		const usuario = userEvent.setup();
+		const arroz = produtoFixture({
+			id: "prod-arroz",
+			nome: "Arroz Tipo 1",
+			custoaquisicao: "8.50",
+		});
+		listarMock.mockResolvedValue({
+			data: [arroz],
+			paginacao: { page: 1, limit: 20, total: 1, totalPages: 1 },
+		});
+		buscarMock.mockResolvedValue(arroz);
+
+		renderModal({ cfopsReferencia: CFOP_CUSTO });
+
+		await usuario.type(
+			screen.getByPlaceholderText(
+				"Buscar por nome, código ou código de barras...",
+			),
+			"Arroz",
+		);
+		await usuario.click(
+			await screen.findByRole("button", { name: /Arroz Tipo 1/ }),
+		);
+
+		await waitFor(() => {
+			expect(
+				(screen.getByLabelText(/Vlr Unitário/) as HTMLInputElement).value,
+			).toBe("8.5");
+		});
+		expect(screen.queryByText("Informe o preço de inserção")).toBeNull();
 	});
 });

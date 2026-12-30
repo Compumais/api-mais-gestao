@@ -434,9 +434,10 @@ final class NfeEmissaoService
 			if ($vIPI > 0) {
 				$vIpiTotal += $vIPI;
 				$mk->tagIPI((object) ['item' => $nItem, 'cEnq' => '999']);
+				$cstIpi = preg_replace('/\D/', '', (string) ($item['cstIpi'] ?? ''));
 				$mk->tagIPITrib((object) [
 					'item' => $nItem,
-					'CST'  => '50',
+					'CST'  => $cstIpi !== '' ? $cstIpi : '50',
 					'vBC'  => $vProd,
 					'pIPI' => round($vIPI / max($vProd, 0.01) * 100, 4),
 					'vIPI' => $vIPI,

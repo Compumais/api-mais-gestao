@@ -61,6 +61,8 @@ export async function calcularObservacoesLegaisNfeService(params: {
 		await aplicarTributacaoItensEmissaoNfe({
 			crt,
 			itens: params.itens,
+			idempresa: params.idempresa,
+			contexto: { idempresa: params.idempresa, crt },
 		});
 
 	if (pendenciasTributacao.length > 0) {

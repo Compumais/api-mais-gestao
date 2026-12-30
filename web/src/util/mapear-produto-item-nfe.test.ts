@@ -6,6 +6,7 @@ import {
 	itemPrecisaAliquotaIcmsParaSt,
 	itensVisiveisParaEmissao,
 	mapearItemNotaReemissaoParaForm,
+	mapearProdutoParaItemNfe,
 	sugerirIcmsStPeloMva,
 } from "./mapear-produto-item-nfe";
 
@@ -235,5 +236,31 @@ describe("mapearItemNotaReemissaoParaForm", () => {
 
 		expect(mapeado.cfop).toBe("5102");
 		expect(mapeado.cst).toBe("00");
+	});
+});
+
+describe("mapearProdutoParaItemNfe preço pela natureza", () => {
+	const produto = {
+		id: "prod-1",
+		nome: "Produto",
+		preco: "20.00",
+		custoaquisicao: "8.50",
+		customedioinicial: "9.10",
+	};
+
+	it("natureza custo usa o custo do produto", () => {
+		expect(
+			mapearProdutoParaItemNfe(produto, "5102", false, 1).valorUnitario,
+		).toBe(8.5);
+	});
+
+	it("natureza venda usa o preço de venda", () => {
+		expect(
+			mapearProdutoParaItemNfe(produto, "5102", false, 0).valorUnitario,
+		).toBe(20);
+	});
+
+	it("sem natureza mantém o preço de venda", () => {
+		expect(mapearProdutoParaItemNfe(produto, "5102").valorUnitario).toBe(20);
 	});
 });

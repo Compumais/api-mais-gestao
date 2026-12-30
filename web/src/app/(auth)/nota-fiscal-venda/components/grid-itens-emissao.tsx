@@ -9,12 +9,14 @@ import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
 import type { ItemNfe } from "@/schemas/nfe-emissao.schema";
 import { produtosService } from "@/services/produtos.service";
+import { resolverValorUnitarioProdutoNatureza } from "@/util/resolver-valor-unitario-natureza";
 
 interface GridItensEmissaoProps {
 	idempresa: string;
 	itens: ItemNfe[];
 	onChange: (itens: ItemNfe[]) => void;
 	disabled?: boolean;
+	tipovalorpreco?: number | null;
 }
 
 const ITEM_VAZIO: ItemNfe = {
@@ -39,6 +41,7 @@ export function GridItensEmissao({
 	itens,
 	onChange,
 	disabled = false,
+	tipovalorpreco,
 }: GridItensEmissaoProps) {
 	const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
 
@@ -108,7 +111,10 @@ export function GridItensEmissao({
 				ncm: produto.ncm ?? "",
 				unidade: "UN",
 				quantidade: 1,
-				valorUnitario: produto.preco ? parseFloat(produto.preco) : 0,
+				valorUnitario: resolverValorUnitarioProdutoNatureza(
+					produto,
+					tipovalorpreco,
+				),
 				cst: produto.situacaotributaria ?? undefined,
 				csosn: produto.situacaotributariasn ?? undefined,
 				orig: produto.origem ?? 0,
@@ -123,7 +129,7 @@ export function GridItensEmissao({
 				setExpandedRows((prev) => new Set([...prev, index]));
 			}
 		},
-		[itens, onChange, produtos, expandedRows],
+		[itens, onChange, produtos, expandedRows, tipovalorpreco],
 	);
 
 	const calcularTotal = (item: ItemNfe) =>
@@ -192,7 +198,11 @@ export function GridItensEmissao({
 									<Input
 										value={item.unidade}
 										onChange={(e) =>
-											atualizarItem(index, "unidade", e.target.value.toUpperCase())
+											atualizarItem(
+												index,
+												"unidade",
+												e.target.value.toUpperCase(),
+											)
 										}
 										className="h-8 text-sm text-center px-1"
 										maxLength={6}

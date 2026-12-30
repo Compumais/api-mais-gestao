@@ -40,6 +40,7 @@ import type { PagamentoPayloadNfe } from "@/service/nfe-emissao/contexto-emissao
 import { enriquecerItensEmissaoComProduto } from "@/service/nfe-emissao/enriquecer-itens-emissao-produto.js";
 import { arquivarXmlNotaFiscal } from "@/service/nota-fiscal/arquivar-xml-nota-fiscal.js";
 import { integrarNotaFiscalVendaAutorizadaService } from "@/service/nota-fiscal/integrar-nota-fiscal-venda-autorizada.js";
+import { ajustarBaseIcmsLiquidaItensCrt3 } from "@/util/ajustar-base-icms-liquida-itens-crt3.js";
 import {
 	isAmbienteHomologacao,
 	resolverAmbienteSefaz,
@@ -50,7 +51,6 @@ import {
 	type LinhaDistribuicaoComercialNfe,
 	recalcularIcmsStItensEmissao,
 } from "@/util/calcular-icms-st-item-emissao-nfe.js";
-import { ajustarBaseIcmsLiquidaItensCrt3 } from "@/util/ajustar-base-icms-liquida-itens-crt3.js";
 import { calcularTotaisFiscaisEmissaoNfe } from "@/util/calcular-totais-fiscais-emissao-nfe.js";
 import { camposTributariosItemEmissao } from "@/util/campos-tributarios-item-emissao.js";
 import {
@@ -484,7 +484,13 @@ export async function faturarDavNfceService({
 
 	const desconto = parseValor(dav.descontosubtotal ?? dav.desconto);
 	const totaisComerciais = desconto > 0 ? { desconto } : undefined;
-	const itensEnriquecidos = await enriquecerItensEmissaoComProduto(itensBrutos);
+	const itensEnriquecidos = await enriquecerItensEmissaoComProduto(
+		itensBrutos,
+		{
+			idempresa,
+			crt,
+		},
+	);
 	const itensBaseTributacao = normalizarGtinItensEmissao(
 		normalizarItensEmissaoNfe(crt, itensEnriquecidos),
 	);
@@ -629,22 +635,22 @@ export async function faturarDavNfceService({
 	let payload: Awaited<ReturnType<typeof montarPayloadGatewayEmissaoNfce>>;
 	try {
 		payload = await montarPayloadGatewayEmissaoNfce({
-		empresa,
-		empresaFiscal,
-		nfceConfiguracao,
-		certificadoAtivo,
-		numeroNf: reserva.numeroNf,
-		serie: reserva.serie,
-		itens: grupoCombustivel.itens,
-		pagamento: pagamentoNormalizado,
-		natOp,
-		dhEmi: identidade.dhEmi,
-		cNF: identidade.cNF,
-		...(desconto > 0 ? { totais: { desconto } } : {}),
-		...(destinatario ? { destinatario } : {}),
-		...(dav.observacao?.trim()
-			? { informacoesAdicionais: dav.observacao.trim() }
-			: {}),
+			empresa,
+			empresaFiscal,
+			nfceConfiguracao,
+			certificadoAtivo,
+			numeroNf: reserva.numeroNf,
+			serie: reserva.serie,
+			itens: grupoCombustivel.itens,
+			pagamento: pagamentoNormalizado,
+			natOp,
+			dhEmi: identidade.dhEmi,
+			cNF: identidade.cNF,
+			...(desconto > 0 ? { totais: { desconto } } : {}),
+			...(destinatario ? { destinatario } : {}),
+			...(dav.observacao?.trim()
+				? { informacoesAdicionais: dav.observacao.trim() }
+				: {}),
 		});
 	} catch (erro) {
 		if (erro instanceof ErroCalculoRtc) {

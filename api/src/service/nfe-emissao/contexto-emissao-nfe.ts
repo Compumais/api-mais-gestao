@@ -7,6 +7,10 @@ import { aplicarCalculoRtcNosItensNfe } from "@/service/fiscal/aplicar-calculo-r
 import { resolverAmbienteSefaz } from "@/util/ambiente-sefaz.js";
 import { agoraBrasiliaIsoOffset } from "@/util/data-hora-brasilia.js";
 import {
+	aplicarIbsCbsPorRegimeCrt,
+	type ValoresOficiaisIbsCbs,
+} from "@/util/ibs-cbs-emissao-nfe.js";
+import {
 	descriptografarCredenciaisCertificado,
 	montarConfigJsonSpedNfe,
 	obterCodigoUfIbge,
@@ -16,10 +20,6 @@ import {
 	ajustarDestinatarioAmbienteNfe,
 	montarIeEmitenteNfe,
 } from "@/util/normalizar-ie-nfe.js";
-import {
-	aplicarIbsCbsPorRegimeCrt,
-	type ValoresOficiaisIbsCbs,
-} from "@/util/ibs-cbs-emissao-nfe.js";
 import { resolverIdeEmissaoNfe } from "@/util/resolver-ide-emissao-nfe.js";
 import { resolverNomeMunicipioIbge } from "@/util/resolver-nome-municipio-ibge.js";
 import { validarPreRequisitosEmissaoNfe } from "@/util/validar-pre-requisitos-emissao-nfe.js";
@@ -42,6 +42,7 @@ export type ItemPayloadNfe = {
 		pBio?: number;
 	};
 	cfop: string;
+	idcfop?: string;
 	unidade: string;
 	quantidade: number;
 	valorUnitario: number;
@@ -51,6 +52,7 @@ export type ItemPayloadNfe = {
 	orig?: number;
 	cstPis?: string;
 	cstCofins?: string;
+	cstIpi?: string;
 	aliquotaPis?: number;
 	aliquotaCofins?: number;
 	baseIcms?: number;

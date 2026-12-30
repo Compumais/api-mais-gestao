@@ -1,4 +1,5 @@
 import z from "zod";
+import { cfopCamposExtrasSchema } from "@/controllers/http/cfop/cfop-campos-extras-schema.js";
 
 const flag01 = z
 	.union([z.literal(0), z.literal(1), z.literal("0"), z.literal("1")])
@@ -62,64 +63,66 @@ export function serializarNaoConsiderarValorItem(
 	return normalizado.slice(0, 3);
 }
 
-export const cfopCamposGeraisSchema = z.object({
-	codigo: z.string().max(20).optional(),
-	descricao: z.string().max(1024).optional(),
-	tipoproduto: z.string().max(2).nullable().optional(),
-	inativa: flag01,
-	consideravenda: flag01,
-	considerarservico: flag01,
-	digitarimpostositemnotasaida: flag01,
-	calcularimpostoaproximado: flag01,
-	possuiincentivosfiscais: flag01,
-	consideracustomedio: flag01,
-	informartotaismanualmente: flag01,
-	permitenotasemvalor: flag01,
-	consumidorfinal: flag01,
-	permitirbaixarlotevencido: flag01,
-	naobaixarestoque: flag01,
-	digitartotalitemmanualmente: flag01,
-	considerainscricaoestadualsub: flag01,
-	exigirdocumentoreferenciado: flag01,
-	registrarproducaovenda: flag01,
-	considerarproduto: flag01,
-	naoconsiderapiscofinsproduto: flag01,
-	utilizartodasoperacoes: flag01,
-	interestadualdestmesmauf: flag01,
-	naoconsiderarvlnotafiscalitem: z
-		.union([
-			z.string().max(3),
-			z.literal(0),
-			z.literal(1),
-			z.boolean(),
-			z.null(),
-		])
-		.optional()
-		.transform((valor) => serializarNaoConsiderarValorItem(valor)),
-	consignacao: flag01,
-	consignacaoentrada: flag01,
-	presencaconsumidor: enumNumericoOpcional(
-		PRESENCA_CONSUMIDOR_CFOP,
-		"Presença do consumidor inválida",
-	),
-	finalidadeemissaonfe: enumNumericoOpcional(
-		FINALIDADE_EMISSAO_NFE_CFOP,
-		"Finalidade de emissão inválida",
-	),
-	tipovalorpreco: enumNumericoOpcional(
-		TIPO_VALOR_PRECO_CFOP,
-		"Tipo de preço inválido",
-	),
-	integracao: enumNumericoOpcional(
-		INTEGRACAO_FINANCEIRO_CFOP,
-		"Integração financeira inválida",
-	),
-	idplanocontas: idOpcional,
-	idtipodocumentofinanceiro: idOpcional,
-	idnaturezaoperacaoinversa: idOpcional,
-	idnaturezanaocontribuinte: idOpcional,
-	idnaturezadevolucao: idOpcional,
-});
+export const cfopCamposGeraisSchema = z
+	.object({
+		codigo: z.string().max(20).optional(),
+		descricao: z.string().max(1024).optional(),
+		tipoproduto: z.string().max(2).nullable().optional(),
+		inativa: flag01,
+		consideravenda: flag01,
+		considerarservico: flag01,
+		digitarimpostositemnotasaida: flag01,
+		calcularimpostoaproximado: flag01,
+		possuiincentivosfiscais: flag01,
+		consideracustomedio: flag01,
+		informartotaismanualmente: flag01,
+		permitenotasemvalor: flag01,
+		consumidorfinal: flag01,
+		permitirbaixarlotevencido: flag01,
+		naobaixarestoque: flag01,
+		digitartotalitemmanualmente: flag01,
+		considerainscricaoestadualsub: flag01,
+		exigirdocumentoreferenciado: flag01,
+		registrarproducaovenda: flag01,
+		considerarproduto: flag01,
+		naoconsiderapiscofinsproduto: flag01,
+		utilizartodasoperacoes: flag01,
+		interestadualdestmesmauf: flag01,
+		naoconsiderarvlnotafiscalitem: z
+			.union([
+				z.string().max(3),
+				z.literal(0),
+				z.literal(1),
+				z.boolean(),
+				z.null(),
+			])
+			.optional()
+			.transform((valor) => serializarNaoConsiderarValorItem(valor)),
+		consignacao: flag01,
+		consignacaoentrada: flag01,
+		presencaconsumidor: enumNumericoOpcional(
+			PRESENCA_CONSUMIDOR_CFOP,
+			"Presença do consumidor inválida",
+		),
+		finalidadeemissaonfe: enumNumericoOpcional(
+			FINALIDADE_EMISSAO_NFE_CFOP,
+			"Finalidade de emissão inválida",
+		),
+		tipovalorpreco: enumNumericoOpcional(
+			TIPO_VALOR_PRECO_CFOP,
+			"Tipo de preço inválido",
+		),
+		integracao: enumNumericoOpcional(
+			INTEGRACAO_FINANCEIRO_CFOP,
+			"Integração financeira inválida",
+		),
+		idplanocontas: idOpcional,
+		idtipodocumentofinanceiro: idOpcional,
+		idnaturezaoperacaoinversa: idOpcional,
+		idnaturezanaocontribuinte: idOpcional,
+		idnaturezadevolucao: idOpcional,
+	})
+	.merge(cfopCamposExtrasSchema);
 
 export const criarCfopBodySchema = cfopCamposGeraisSchema.extend({
 	idempresa: z.string().uuid(),
