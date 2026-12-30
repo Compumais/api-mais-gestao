@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	buscarClassificacaoIbsCbs,
 	calcularAliquotasSugeridasIbsCbs,
+	cstIbsCbsExigeGrupoReducao,
 	listarClassificacoesIbsCbs,
 	listarCstIbsCbs,
 	validarCstEClassificacaoIbsCbs,
@@ -41,6 +42,15 @@ describe("catalogo-ibs-cbs", () => {
 
 		const inconsistente = validarCstEClassificacaoIbsCbs("000", "200001", "nfe");
 		expect(inconsistente.ok).toBe(false);
+	});
+
+	it("identifica CST que exige grupo de redução", () => {
+		expect(cstIbsCbsExigeGrupoReducao("200")).toBe(true);
+		expect(cstIbsCbsExigeGrupoReducao("515")).toBe(true);
+		expect(cstIbsCbsExigeGrupoReducao("000")).toBe(false);
+		const bares = buscarClassificacaoIbsCbs("200047");
+		expect(bares?.percentualreducaoibs).toBe(40);
+		expect(bares?.percentualreducaocbs).toBe(40);
 	});
 
 	it("busca classificação por código", () => {

@@ -17,6 +17,9 @@ final class MontarIbsCbsItemNfe
 	/** CSTs que exigem gIBSCBS com vBC/alíquotas (flags do catálogo oficial). */
 	private const CST_COM_GIBSCBS = ['000', '200', '220', '222', '510', '515', '550', '830'];
 
+	/** CSTs com ind_gRed = 1: gRed obrigatório mesmo com pRedAliq = 0. */
+	private const CST_COM_GRED = ['200', '515'];
+
 	/**
 	 * @param array<string, mixed> $emitente
 	 * @param list<array<string, mixed>> $itens
@@ -125,10 +128,25 @@ final class MontarIbsCbsItemNfe
 			$gCredPres = is_array($ibs['gCredPres'] ?? null) ? $ibs['gCredPres'] : null;
 			$gTribRegular = is_array($ibs['gTribRegular'] ?? null) ? $ibs['gTribRegular'] : null;
 			$gMono = is_array($ibs['gIBSCBSMono'] ?? null) ? $ibs['gIBSCBSMono'] : null;
+			$cstExigeGRed = in_array($cst, self::CST_COM_GRED, true);
 
-			$pRedIbsUf = $gRed !== null ? self::paraFloat($gRed['pRedAliqIbsUf'] ?? 0) : 0.0;
-			$pRedIbsMun = $gRed !== null ? self::paraFloat($gRed['pRedAliqIbsMun'] ?? 0) : 0.0;
-			$pRedCbs = $gRed !== null ? self::paraFloat($gRed['pRedAliqCbs'] ?? 0) : 0.0;
+			$pRedIbsUf = $gRed !== null
+				? self::paraFloat($gRed['pRedAliqIbsUf'] ?? 0)
+				: self::paraFloat(
+					$ibs['percentualReducaoIbsUf']
+						?? $ibs['percentualReducaoIbs']
+						?? 0,
+				);
+			$pRedIbsMun = $gRed !== null
+				? self::paraFloat($gRed['pRedAliqIbsMun'] ?? 0)
+				: self::paraFloat(
+					$ibs['percentualReducaoIbsMun']
+						?? $ibs['percentualReducaoIbs']
+						?? 0,
+				);
+			$pRedCbs = $gRed !== null
+				? self::paraFloat($gRed['pRedAliqCbs'] ?? 0)
+				: self::paraFloat($ibs['percentualReducaoCbs'] ?? 0);
 
 			$oficiais = is_array($ibs['valoresOficiais'] ?? null) ? $ibs['valoresOficiais'] : null;
 			if ($oficiais !== null) {
@@ -214,7 +232,7 @@ final class MontarIbsCbsItemNfe
 					$elDifUf->appendChild($dom->createElementNS($ns, 'vDif', self::fmt2($vDifIbsUf)));
 					$gUf->appendChild($elDifUf);
 				}
-				if ($pRedIbsUf > 0) {
+				if ($pRedIbsUf > 0 || $cstExigeGRed) {
 					$elRedUf = $dom->createElementNS($ns, 'gRed');
 					$elRedUf->appendChild($dom->createElementNS($ns, 'pRedAliq', self::fmt4($pRedIbsUf)));
 					$elRedUf->appendChild($dom->createElementNS($ns, 'pAliqEfet', self::fmt4($pEfetIbsUf)));
@@ -231,7 +249,7 @@ final class MontarIbsCbsItemNfe
 					$elDifMun->appendChild($dom->createElementNS($ns, 'vDif', self::fmt2($vDifIbsMun)));
 					$gMun->appendChild($elDifMun);
 				}
-				if ($pRedIbsMun > 0) {
+				if ($pRedIbsMun > 0 || $cstExigeGRed) {
 					$elRedMun = $dom->createElementNS($ns, 'gRed');
 					$elRedMun->appendChild($dom->createElementNS($ns, 'pRedAliq', self::fmt4($pRedIbsMun)));
 					$elRedMun->appendChild($dom->createElementNS($ns, 'pAliqEfet', self::fmt4($pEfetIbsMun)));
@@ -250,7 +268,7 @@ final class MontarIbsCbsItemNfe
 					$elDifCbs->appendChild($dom->createElementNS($ns, 'vDif', self::fmt2($vDifCbs)));
 					$gCbs->appendChild($elDifCbs);
 				}
-				if ($pRedCbs > 0) {
+				if ($pRedCbs > 0 || $cstExigeGRed) {
 					$elRedCbs = $dom->createElementNS($ns, 'gRed');
 					$elRedCbs->appendChild($dom->createElementNS($ns, 'pRedAliq', self::fmt4($pRedCbs)));
 					$elRedCbs->appendChild($dom->createElementNS($ns, 'pAliqEfet', self::fmt4($pEfetCbs)));

@@ -8,7 +8,10 @@ import type { ItemPayloadNfe } from "@/service/nfe-emissao/contexto-emissao-nfe.
 import { calcularDifalItemEmissaoNfe } from "@/util/calcular-difal-item-emissao-nfe.js";
 import { normalizarCodigoAnp } from "@/util/cfop-combustivel.js";
 import { buscarClassificacaoIbsCbs } from "@/util/catalogo-ibs-cbs.js";
-import { montarIbsCbsItemPayload } from "@/util/ibs-cbs-emissao-nfe.js";
+import {
+	aplicarGRedIbsCbsNoPayload,
+	montarIbsCbsItemPayload,
+} from "@/util/ibs-cbs-emissao-nfe.js";
 import {
 	cstPisCofinsAusenteOuInvalido,
 	normalizarCstPisCofins,
@@ -643,12 +646,26 @@ function aplicarDifalNoItem(
 	};
 }
 
+function completarGRedIbsCbsDoItem(
+	item: ItemEnriquecidoProduto,
+	produto?: NonNullable<Awaited<ReturnType<typeof buscarProdutoPorId>>>,
+): ItemEnriquecidoProduto {
+	if (!item.ibsCbs?.cst || !item.ibsCbs?.cClassTrib) {
+		return item;
+	}
+
+	return {
+		...item,
+		ibsCbs: aplicarGRedIbsCbsNoPayload(item.ibsCbs, produto),
+	};
+}
+
 function aplicarIbsCbsDoProduto(
 	item: ItemEnriquecidoProduto,
 	produto: NonNullable<Awaited<ReturnType<typeof buscarProdutoPorId>>>,
 ): ItemEnriquecidoProduto {
 	if (item.ibsCbs?.cst && item.ibsCbs?.cClassTrib) {
-		return item;
+		return completarGRedIbsCbsDoItem(item, produto);
 	}
 
 	const classificacao = produto.classtributariaibs
@@ -675,31 +692,30 @@ function aplicarIbsCbsDoProduto(
 		return item;
 	}
 
-	const aliquotaIbsUf = paraNumeroOpcional(produto.aliquotaibsuf);
-	const aliquotaIbsMun = paraNumeroOpcional(produto.aliquotaibsmun);
-	const reducaoIbsUf = paraNumeroOpcional(produto.percentualreducaoibsuf);
-	const reducaoIbsMun = paraNumeroOpcional(produto.percentualreducaoibsmun);
-	const reducaoCbs = paraNumeroOpcional(produto.percentualreducaocbs);
+	const aliquotaIbsUf =
+		paraNumeroOpcional(produto.aliquotibsuf) ??
+		paraNumeroOpcional(produto.aliquotaibsuf);
+	const aliquotaIbsMun =
+		paraNumeroOpcional(produto.aliquotibsmun) ??
+		paraNumeroOpcional(produto.aliquotaibsmun);
 
-	return {
-		...item,
-		ibsCbs: {
-			...ibsCbs,
-			...(item.ibsCbs?.aliquotaIbs != null
-				? { aliquotaIbs: item.ibsCbs.aliquotaIbs }
-				: {}),
-			...(item.ibsCbs?.aliquotaCbs != null
-				? { aliquotaCbs: item.ibsCbs.aliquotaCbs }
-				: {}),
-			...(aliquotaIbsUf != null ? { aliquotaIbsUf } : {}),
-			...(aliquotaIbsMun != null ? { aliquotaIbsMun } : {}),
-			...(reducaoIbsUf != null ? { percentualReducaoIbsUf: reducaoIbsUf } : {}),
-			...(reducaoIbsMun != null
-				? { percentualReducaoIbsMun: reducaoIbsMun }
-				: {}),
-			...(reducaoCbs != null ? { percentualReducaoCbs: reducaoCbs } : {}),
+	return completarGRedIbsCbsDoItem(
+		{
+			...item,
+			ibsCbs: {
+				...ibsCbs,
+				...(item.ibsCbs?.aliquotaIbs != null
+					? { aliquotaIbs: item.ibsCbs.aliquotaIbs }
+					: {}),
+				...(item.ibsCbs?.aliquotaCbs != null
+					? { aliquotaCbs: item.ibsCbs.aliquotaCbs }
+					: {}),
+				...(aliquotaIbsUf != null ? { aliquotaIbsUf } : {}),
+				...(aliquotaIbsMun != null ? { aliquotaIbsMun } : {}),
+			},
 		},
-	};
+		produto,
+	);
 }
 
 export async function enriquecerItensEmissaoComProduto(
@@ -724,12 +740,12 @@ export async function enriquecerItensEmissaoComProduto(
 			}
 
 			if (!item.idproduto) {
-				return resultado;
+				return completarGRedIbsCbsDoItem(resultado);
 			}
 
 			const produto = await buscarProdutoPorId(item.idproduto);
 			if (!produto) {
-				return resultado;
+				return completarGRedIbsCbsDoItem(resultado);
 			}
 
 			const taxaUf = await resolverTaxaUfProduto(produto, cacheTaxaUfPorId);

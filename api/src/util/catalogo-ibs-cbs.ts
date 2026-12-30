@@ -325,10 +325,18 @@ export function listarClassificacoesIbsCbs(
 export function buscarCstIbsCbs(cst?: string | null): {
 	cst: string;
 	label: string;
+	gruporeducaoaliquota: number;
 } | null {
 	const cstNormalizado = normalizarCstIbsCbs(cst);
 	if (!cstNormalizado) return null;
 	return listarCstIbsCbs().find((item) => item.cst === cstNormalizado) ?? null;
+}
+
+/** CST com ind_gRed = 1 (catálogo: gruporeducaoaliquota). Ex.: 200 e 515. */
+export function cstIbsCbsExigeGrupoReducao(
+	cst?: string | null,
+): boolean {
+	return buscarCstIbsCbs(cst)?.gruporeducaoaliquota === 1;
 }
 
 export function buscarClassificacaoIbsCbs(

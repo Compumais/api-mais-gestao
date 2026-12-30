@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	aplicarGRedIbsCbsNoPayload,
 	aplicarIbsCbsPorRegimeCrt,
 	crtOmiteIbsCbs,
 	montarIbsCbsItemPayload,
@@ -103,5 +104,62 @@ describe("ibs-cbs-emissao-nfe", () => {
 		);
 		expect(pendencias.length).toBe(1);
 		expect(pendencias[0]).toContain("X:");
+	});
+
+	it("CST 200 / 200047 deriva gRed 40% do catálogo com alíquotas nominais", () => {
+		const ibs = aplicarGRedIbsCbsNoPayload(
+			{
+				cst: "200",
+				cClassTrib: "200047",
+				aliquotaIbs: 0.06,
+				aliquotaCbs: 0.54,
+			},
+			{
+				percentualreducaoibs: null,
+				percentualreducaocbs: null,
+				aliquotaiibs: "0.0600",
+				aliquotacbs: "0.5400",
+			},
+		);
+
+		expect(ibs.gRed).toEqual({
+			pRedAliqIbsUf: 40,
+			pRedAliqIbsMun: 40,
+			pRedAliqCbs: 40,
+		});
+		expect(ibs.aliquotaIbsUf).toBe(0.1);
+		expect(ibs.aliquotaIbsMun).toBe(0);
+		expect(ibs.aliquotaCbs).toBe(0.9);
+	});
+
+	it("usa % redução IBS/CBS do cadastro quando preenchido", () => {
+		const ibs = aplicarGRedIbsCbsNoPayload(
+			{ cst: "200", cClassTrib: "200047" },
+			{
+				percentualreducaoibs: "40",
+				percentualreducaocbs: "40",
+				aliquotibsuf: "0.1000",
+				aliquotibsmun: "0.0000",
+				aliquotacbsnominal: "0.9000",
+			},
+		);
+
+		expect(ibs.gRed?.pRedAliqIbsUf).toBe(40);
+		expect(ibs.gRed?.pRedAliqCbs).toBe(40);
+		expect(ibs.aliquotaIbsUf).toBe(0.1);
+		expect(ibs.aliquotaCbs).toBe(0.9);
+	});
+
+	it("não monta gRed quando CST não exige redução", () => {
+		const ibs = aplicarGRedIbsCbsNoPayload({
+			cst: "000",
+			cClassTrib: "000001",
+			aliquotaIbs: 0.1,
+			aliquotaCbs: 0.9,
+		});
+
+		expect(ibs.gRed).toBeUndefined();
+		expect(ibs.aliquotaIbs).toBe(0.1);
+		expect(ibs.aliquotaCbs).toBe(0.9);
 	});
 });
