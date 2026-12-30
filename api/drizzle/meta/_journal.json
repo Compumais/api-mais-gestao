@@ -1029,6 +1029,13 @@
 			"when": 1798304800000,
 			"tag": "0144_layout_alternativo_entrada",
 			"breakpoints": true
+		},
+		{
+			"idx": 146,
+			"version": "7",
+			"when": 1798653675587,
+			"tag": "0145_notafiscal_numeroendereco_varchar_60",
+			"breakpoints": true
 		}
 	]
 }

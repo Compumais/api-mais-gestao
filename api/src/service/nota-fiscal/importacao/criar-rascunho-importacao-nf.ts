@@ -404,7 +404,7 @@ async function executarCriarRascunhoImportacaoNf({
 		razaosocial: truncarTexto(dadosXml.razaosocial, 60),
 		inscricaoestadual: truncarTexto(dadosXml.inscricaoestadual, 20),
 		endereco: truncarTexto(dadosXml.enderecoemitente, 60),
-		numeroendereco: truncarTexto(dadosXml.numeroenderecoemitente, 6),
+		numeroendereco: truncarTexto(dadosXml.numeroenderecoemitente, 60),
 		bairro: truncarTexto(dadosXml.bairroemitente, 50),
 		cep: truncarTexto(dadosXml.cepemitente, 9),
 		cidade: truncarTexto(dadosXml.cidadeemitente, 50),
