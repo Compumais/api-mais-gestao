@@ -6,8 +6,10 @@ import {
 	ArrowLeft,
 	ExternalLink,
 	Eye,
+	Loader2,
 	Pencil,
 	Plus,
+	RefreshCw,
 	Save,
 	Send,
 	Trash2,
@@ -81,6 +83,7 @@ import {
 } from "@/schemas/nfe-emissao.schema";
 import type { RelatorioAuditoriaFiscal } from "@/schemas/relatorio-fiscal.schema";
 import { extrairRelatorioFiscalErro } from "@/schemas/relatorio-fiscal.schema";
+import { cestService } from "@/services/cest.service";
 import { cfopService } from "@/services/cfop.service";
 import { davService } from "@/services/dav.service";
 import { empresaFiscalService } from "@/services/empresa-fiscal.service";
@@ -103,10 +106,12 @@ import {
 	salvarRascunhoEmissaoNfe,
 } from "@/services/nfe-emissao.service";
 import { produtosService } from "@/services/produtos.service";
+import { taxaUfService } from "@/services/taxauf.service";
 import {
 	aplicarTributacaoPadraoNaturezaNoItem,
 	naturezaPorCodigoCfop,
 } from "@/util/aplicar-tributacao-padrao-natureza-item";
+import { aplicarTributosAtuaisDoProdutoNoItem } from "@/util/atualizar-tributos-itens-emissao";
 import {
 	calcularIcmsItemEmissao,
 	calcularTotaisFiscaisEmissaoNfe,
@@ -125,6 +130,7 @@ import {
 	empresaUsaCsosn,
 	itensVisiveisParaEmissao,
 	mapearItemNotaReemissaoParaForm,
+	mapearTributacaoCfopParaItem,
 	prepararItemEmissaoFormulario,
 } from "@/util/mapear-produto-item-nfe";
 import { anexarRastrosInformacoesAdicionaisNfe } from "@/util/montar-observacoes-lotes-nfe";
@@ -140,6 +146,7 @@ import {
 	recalcularItemNotaPorTipoValorPreco,
 } from "@/util/recalcular-precos-itens-natureza";
 import { resolverContextoReemissaoNfe } from "@/util/resolver-contexto-reemissao-nfe";
+import { resolverIcmsItemDeTaxaUf } from "@/util/resolver-icms-taxa-uf";
 import { AvisoAmbienteNfe } from "../components/aviso-ambiente-nfe";
 import { CampoDescontoTotalNfe } from "../components/campo-desconto-total-nfe";
 import { CamposIntegracaoNfVenda } from "../components/campos-integracao-nf-venda";
@@ -284,6 +291,8 @@ export default function NovaEmissaoNfePage() {
 	const [cfopSaida, setCfopSaida] = useState("");
 	const [cfopDialogAberto, setCfopDialogAberto] = useState(false);
 	const [cfopPendente, setCfopPendente] = useState<string | null>(null);
+	const [atualizarTributosAberto, setAtualizarTributosAberto] = useState(false);
+	const [atualizandoTributos, setAtualizandoTributos] = useState(false);
 	const [recalcPrecoPendente, setRecalcPrecoPendente] = useState<{
 		cfopAnterior: string;
 		natOpAnterior: string;
@@ -1708,6 +1717,174 @@ export default function NovaEmissaoNfePage() {
 		}
 
 		void aplicarCfopNatureza(codigo, false);
+	}
+
+	async function resolverCestCodigoProduto(produto: {
+		cestCodigo?: string | null;
+		idcest?: string | null;
+		cest?: string | number | null;
+	}): Promise<string | undefined> {
+		const direto = produto.cestCodigo?.replace(/\D/g, "");
+		if (direto && direto.length === 7 && !/^0+$/.test(direto)) {
+			return direto;
+		}
+
+		if (produto.idcest) {
+			try {
+				const cest = await cestService.buscar(produto.idcest);
+				const codigo = cest.codigo?.replace(/\D/g, "") ?? "";
+				if (codigo.length === 7 && !/^0+$/.test(codigo)) {
+					return codigo;
+				}
+			} catch {
+				// Continua tentando o campo legado abaixo.
+			}
+		}
+
+		const legado = String(produto.cest ?? "").replace(/\D/g, "");
+		if (legado.length === 7 && !/^0+$/.test(legado)) {
+			return legado;
+		}
+
+		return undefined;
+	}
+
+	async function atualizarTributosDosItens() {
+		if (!empresa?.id) return;
+
+		const itens = form.getValues("itens") ?? [];
+		if (itens.length === 0) {
+			toast.error("Adicione itens para atualizar os tributos.");
+			return;
+		}
+
+		setAtualizandoTributos(true);
+		const usaCsosn = empresaUsaCsosn(empresaFiscal?.crt ?? 3);
+		const cacheProdutos = new Map<
+			string,
+			Awaited<ReturnType<typeof produtosService.buscar>>
+		>();
+		const proximos = [...itens];
+		let atualizados = 0;
+		let semProduto = 0;
+		let falhas = 0;
+
+		try {
+			for (let indice = 0; indice < proximos.length; indice += 1) {
+				const item = proximos[indice];
+				if (!item?.idproduto) {
+					semProduto += 1;
+					continue;
+				}
+
+				let produto = cacheProdutos.get(item.idproduto);
+				if (!produto) {
+					try {
+						produto = await produtosService.buscar(item.idproduto);
+						cacheProdutos.set(item.idproduto, produto);
+					} catch {
+						falhas += 1;
+						toast.error(
+							`Não foi possível recarregar o produto ${item.descricao} para atualizar os tributos.`,
+						);
+						continue;
+					}
+				}
+
+				const cestCodigo = await resolverCestCodigoProduto(produto);
+				const natureza = naturezaPorCodigoCfop(
+					item.cfop || cfopSaida,
+					cfopsOperacao ?? [],
+				);
+				let itemAtualizado = aplicarTributosAtuaisDoProdutoNoItem({
+					item,
+					produto,
+					usaCsosn,
+					natureza,
+					cestCodigo,
+				});
+
+				const idCfopTributacao = natureza?.id || produto.idcfopsaida;
+				if (!itemAtualizado.cst && !itemAtualizado.csosn && idCfopTributacao) {
+					try {
+						const tributacaoCfop = await produtosService.tributacaoPorCfop(
+							empresa.id,
+							idCfopTributacao,
+						);
+						itemAtualizado = {
+							...itemAtualizado,
+							...mapearTributacaoCfopParaItem(tributacaoCfop, usaCsosn),
+						};
+					} catch {
+						// Mantém o item sem CST quando o CFOP não tiver padrão.
+					}
+				}
+
+				if (produto.idtaxauf && empresaFiscal?.uf && !usaCsosn) {
+					try {
+						const taxa = await taxaUfService.buscar(
+							produto.idtaxauf,
+							empresa.id,
+						);
+						const valorProduto =
+							(itemAtualizado.quantidade || 0) *
+							(itemAtualizado.valorUnitario || 0);
+						const icmsTaxa = resolverIcmsItemDeTaxaUf(
+							taxa,
+							empresaFiscal.uf,
+							valorProduto,
+						);
+						itemAtualizado = {
+							...itemAtualizado,
+							...icmsTaxa,
+							...(icmsTaxa.aliquotaIcms != null
+								? {
+										valorIcms:
+											Math.round(
+												((icmsTaxa.baseIcms * icmsTaxa.aliquotaIcms) / 100) *
+													100,
+											) / 100,
+									}
+								: {}),
+						};
+					} catch {
+						// Mantém ICMS do cadastro quando a taxa UF não estiver disponível.
+					}
+				}
+
+				proximos[indice] = prepararItemEmissaoFormulario(
+					itemAtualizado,
+					usaCsosn,
+				);
+				atualizados += 1;
+			}
+
+			replaceItens(proximos);
+			await queryClient.invalidateQueries({
+				queryKey: ["produtos-emissao"],
+			});
+
+			if (atualizados > 0) {
+				toast.success(
+					atualizados === 1
+						? "Tributos do item atualizados com o cadastro do produto."
+						: `Tributos de ${atualizados} itens atualizados com o cadastro dos produtos.`,
+				);
+			}
+			if (semProduto > 0) {
+				toast.error(
+					semProduto === 1
+						? "1 item sem produto vinculado não teve os tributos atualizados."
+						: `${semProduto} itens sem produto vinculado não tiveram os tributos atualizados.`,
+				);
+			}
+			if (falhas > 0 && atualizados === 0) {
+				toast.error("Não foi possível atualizar os tributos dos itens.");
+			}
+		} finally {
+			setAtualizandoTributos(false);
+			setAtualizarTributosAberto(false);
+		}
 	}
 
 	function confirmarPropagacaoCfop(propagar: boolean) {
@@ -3499,17 +3676,34 @@ export default function NovaEmissaoNfePage() {
 							</div>
 
 							{/* Botão adicionar */}
-							<div className="flex items-center justify-between">
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									className="gap-2"
-									onClick={abrirModalItem}
-								>
-									<Plus className="h-4 w-4" />
-									Adicionar item
-								</Button>
+							<div className="flex items-center justify-between gap-2">
+								<div className="flex flex-wrap items-center gap-2">
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										className="gap-2"
+										onClick={abrirModalItem}
+									>
+										<Plus className="h-4 w-4" />
+										Adicionar item
+									</Button>
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										className="gap-2"
+										disabled={itensValue.length === 0 || atualizandoTributos}
+										onClick={() => setAtualizarTributosAberto(true)}
+									>
+										{atualizandoTributos ? (
+											<Loader2 className="h-4 w-4 animate-spin" />
+										) : (
+											<RefreshCw className="h-4 w-4" />
+										)}
+										Atualizar tributos dos produtos
+									</Button>
+								</div>
 								{itensValue.length > 0 && (
 									<span className="text-sm text-muted-foreground">
 										Subtotal:{" "}
@@ -4261,6 +4455,38 @@ export default function NovaEmissaoNfePage() {
 				onConfirmar={confirmarPrecoRecalculoNatureza}
 				onCancelar={cancelarPrecoRecalculoNatureza}
 			/>
+
+			<AlertDialog
+				open={atualizarTributosAberto}
+				onOpenChange={setAtualizarTributosAberto}
+			>
+				<AlertDialogContent className="sm:max-w-md lg:max-w-lg">
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							Atualizar tributos dos produtos?
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							Os itens vão receber NCM, CEST, CST/CSOSN, PIS/COFINS, ICMS, ST e
+							IBS/CBS atuais do cadastro. Quantidade, preço, desconto e CFOP da
+							operação permanecem.
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel disabled={atualizandoTributos}>
+							Cancelar
+						</AlertDialogCancel>
+						<AlertDialogAction
+							disabled={atualizandoTributos}
+							onClick={(evento) => {
+								evento.preventDefault();
+								void atualizarTributosDosItens();
+							}}
+						>
+							Atualizar tributos
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
 
 			<AlertDialog open={cfopDialogAberto} onOpenChange={setCfopDialogAberto}>
 				<AlertDialogContent className="sm:max-w-md lg:max-w-lg">

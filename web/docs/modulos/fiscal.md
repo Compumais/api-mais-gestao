@@ -60,7 +60,7 @@ Chaves que outras telas leem:
 - `["nfce", empresa.id]` — gourmet/PDV invalidam ao fechar venda
 - `["nfce-config-pdv", empresa.id]`, `["nfce-series"]`, `["terminais-pdv"]`
 - `["cfops"]` e variantes `["cfops", empresa.id, tipomovimento, "produto"]`, `["cfops-os-item"]`, `["cfops-config-os"]`. Natureza invalida `["cfops"]`.
-- Na emissão, a tela lê `["produtos-emissao"]`, `["tipos-documento-financeiro"]`, `["condicoes-pagamento"]`, `["plano-contas", "receitas"]`, `["locais-estoque"]`, `["lotes-produto-item"]`
+- Na emissão, a tela lê `["produtos-emissao"]`, `["tipos-documento-financeiro"]`, `["condicoes-pagamento"]`, `["plano-contas", "receitas"]`, `["locais-estoque"]`, `["lotes-produto-item"]`. O botão **Atualizar tributos dos produtos** relê o cadastro atual e reaplica NCM, CEST, CST/CSOSN, PIS/COFINS, ICMS, ST e IBS/CBS nos itens, mantendo quantidade, preço, desconto e CFOP.
 - Colunas: `TABELA_NOTA_FISCAL_PRODUTO`, `TABELA_NOTA_FISCAL_SERVICO`, `TABELA_NOTA_FISCAL_COMPRA`, `TABELA_NFCE`
 
 Rascunho de importação é fluxo de várias etapas (`importar` → `rascunho/[id]` → pendências, fator, preço). Apagar o rascunho da UI no meio deixa a API com documento órfão; não há limpeza automática confirmada no front. No lançamento do produto da nota de entrada, e na edição da nota confirmada, a tela mostra a reforma tributária do cadastro vinculado (CST IBS/CBS, classificação, alíquotas, redução, diferimento e crédito presumido).
