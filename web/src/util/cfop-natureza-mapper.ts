@@ -1,6 +1,10 @@
 import type { TipoConsignacaoCfop } from "@/constants/cfop-natureza";
 import { CAMPOS_EXTRAS_NATUREZA_CFOP } from "@/constants/cfop-natureza-campos";
 import type { CfopFormData } from "@/schemas/cfop.schema";
+import {
+	formatarCstProduto,
+	tamanhoCstPadraoNatureza,
+} from "@/util/cst-produto-util";
 
 export type CfopApiRegistro = {
 	id?: string;
@@ -173,6 +177,13 @@ function valoresExtrasNaturezaForm(
 		if (campo.kind === "flag") {
 			extras[campo.name] = flagParaBoolean(
 				typeof valor === "number" || typeof valor === "string" ? valor : null,
+			);
+			continue;
+		}
+		if (campo.kind === "cst") {
+			extras[campo.name] = formatarCstProduto(
+				typeof valor === "number" || typeof valor === "string" ? valor : null,
+				tamanhoCstPadraoNatureza(campo.name),
 			);
 			continue;
 		}

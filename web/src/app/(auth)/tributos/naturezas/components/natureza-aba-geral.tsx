@@ -27,6 +27,10 @@ import type { CfopFormData } from "@/schemas/cfop.schema";
 import type { Cfop } from "@/services/cfop.service";
 import type { PlanoContas } from "@/services/plano-contas.service";
 import type { TipoDocumentoFinanceiro } from "@/services/tipo-documento-financeiro.service";
+import {
+	opcoesCstComValorAtual,
+	opcoesCstPadraoNatureza,
+} from "@/util/cst-produto-util";
 
 type NaturezaAbaGeralProps = {
 	control: Control<CfopFormData>;
@@ -416,18 +420,51 @@ export function NaturezaAbaGeral({
 					{CAMPOS_TRIBUTACAO_PADRAO_NATUREZA.map((campo) => {
 						const nome = campo.name as Path<CfopFormData>;
 						return (
-							<Field key={campo.name} data-invalid={!!errors[nome]}>
-								<FieldLabel htmlFor={campoId(campo.name)}>
-									{campo.label}
-								</FieldLabel>
-								<Input
-									id={campoId(campo.name)}
-									maxLength={campo.length ?? undefined}
-									aria-invalid={!!errors[nome]}
-									{...register(nome)}
-								/>
-								{errors[nome] ? <FieldError errors={[errors[nome]]} /> : null}
-							</Field>
+							<Controller
+								key={campo.name}
+								name={nome}
+								control={control}
+								render={({ field }) => {
+									const valor =
+										typeof field.value === "string" ? field.value : "";
+									const opcoes = opcoesCstComValorAtual(
+										opcoesCstPadraoNatureza(campo.name),
+										valor,
+									);
+									return (
+										<Field data-invalid={!!errors[nome]}>
+											<FieldLabel htmlFor={campoId(campo.name)}>
+												{campo.label}
+											</FieldLabel>
+											<Select
+												value={valor || "none"}
+												onValueChange={(proximo) =>
+													field.onChange(proximo === "none" ? "" : proximo)
+												}
+											>
+												<SelectTrigger
+													id={campoId(campo.name)}
+													className="w-full"
+													aria-invalid={!!errors[nome]}
+												>
+													<SelectValue placeholder="Não informado" />
+												</SelectTrigger>
+												<SelectContent>
+													<SelectItem value="none">Não informado</SelectItem>
+													{opcoes.map((opcao) => (
+														<SelectItem key={opcao.value} value={opcao.value}>
+															{opcao.label}
+														</SelectItem>
+													))}
+												</SelectContent>
+											</Select>
+											{errors[nome] ? (
+												<FieldError errors={[errors[nome]]} />
+											) : null}
+										</Field>
+									);
+								}}
+							/>
 						);
 					})}
 				</div>

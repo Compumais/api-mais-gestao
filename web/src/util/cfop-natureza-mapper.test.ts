@@ -95,6 +95,24 @@ describe("cfop-natureza-mapper", () => {
 		expect(payload.observacaonotafiscal).toBe("Obs natureza");
 	});
 
+	it("formata CST padrão numérico para o select", () => {
+		const iniciais = valoresIniciaisNaturezaForm({
+			codigo: "5102",
+			descricao: "Venda",
+			situacaotributaria: 40,
+			situacaotributariasn: 400,
+			cstpis: 1,
+			cstcofins: 1,
+			cstipisaida: 50,
+		});
+
+		expect(iniciais.situacaotributaria).toBe("40");
+		expect(iniciais.situacaotributariasn).toBe("400");
+		expect(iniciais.cstpis).toBe("01");
+		expect(iniciais.cstcofins).toBe("01");
+		expect(iniciais.cstipisaida).toBe("50");
+	});
+
 	it("converte CST padrão vazio em null no payload", () => {
 		const payload = mapearNaturezaFormParaApi({
 			...valoresIniciaisNaturezaForm({

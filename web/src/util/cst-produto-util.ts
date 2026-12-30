@@ -131,3 +131,37 @@ export const OPCOES_CST_PIS_COFINS: OpcaoCst[] = [
 	{ value: "98", label: "98 - Outras operações de entrada" },
 	{ value: "99", label: "99 - Outras operações" },
 ];
+
+export const OPCOES_CST_IPI_SAIDA: OpcaoCst[] = [
+	{ value: "50", label: "50 - Saída tributada" },
+	{ value: "51", label: "51 - Saída tributável com alíquota zero" },
+	{ value: "52", label: "52 - Saída isenta" },
+	{ value: "53", label: "53 - Saída não-tributada" },
+	{ value: "54", label: "54 - Saída imune" },
+	{ value: "55", label: "55 - Saída com suspensão" },
+	{ value: "99", label: "99 - Outras saídas" },
+];
+
+export function opcoesCstPadraoNatureza(nomeCampo: string): OpcaoCst[] {
+	if (nomeCampo === "situacaotributariasn") return OPCOES_CSOSN;
+	if (nomeCampo === "cstpis" || nomeCampo === "cstcofins") {
+		return OPCOES_CST_PIS_COFINS;
+	}
+	if (nomeCampo === "cstipisaida") return OPCOES_CST_IPI_SAIDA;
+	return OPCOES_CST_ICMS;
+}
+
+export function opcoesCstComValorAtual(
+	opcoes: OpcaoCst[],
+	valor?: string | null,
+): OpcaoCst[] {
+	const atual = valor?.trim();
+	if (!atual) return opcoes;
+	if (opcoes.some((opcao) => opcao.value === atual)) return opcoes;
+	return [...opcoes, { value: atual, label: atual }];
+}
+
+export function tamanhoCstPadraoNatureza(nomeCampo: string): number {
+	if (nomeCampo === "situacaotributariasn") return 3;
+	return 2;
+}
