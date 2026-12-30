@@ -65,6 +65,42 @@ describe("NaturezaAbaGeral tributação padrão", () => {
 		).toBeInTheDocument();
 	});
 
+	it("mantém o tipo de preço escolhido ao desmontar a aba", async () => {
+		const usuario = userEvent.setup();
+		let lerValores: () => CfopFormData = () => cfopFormDefaultValues;
+
+		function Harness({ mostrar }: { mostrar: boolean }) {
+			const form = useForm<CfopFormData>({
+				defaultValues: cfopFormDefaultValues,
+			});
+			lerValores = form.getValues;
+			if (!mostrar) return null;
+			return (
+				<NaturezaAbaGeral
+					control={form.control}
+					errors={form.formState.errors}
+					register={form.register}
+					planosContas={[]}
+					tiposDocumento={[]}
+					naturezas={[]}
+				/>
+			);
+		}
+
+		const { rerender } = render(<Harness mostrar />);
+		const selectTipoPreco = screen
+			.getAllByRole("combobox")
+			.find((elemento) => elemento.id.endsWith("-tipovalorpreco"));
+		expect(selectTipoPreco).toBeTruthy();
+
+		await usuario.click(selectTipoPreco as HTMLElement);
+		await usuario.click(await screen.findByRole("option", { name: "Custo" }));
+		expect(lerValores().tipovalorpreco).toBe(1);
+
+		rerender(<Harness mostrar={false} />);
+		expect(lerValores().tipovalorpreco).toBe(1);
+	});
+
 	it("carrega o CST já gravado no select", () => {
 		render(
 			<FormularioNaturezaGeral

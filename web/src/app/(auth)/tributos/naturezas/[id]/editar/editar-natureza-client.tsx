@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { useMemo } from "react";
 import { useTituloAba } from "@/hooks/use-titulo-aba";
 import { cfopService } from "@/services/cfop.service";
 import { valoresIniciaisNaturezaForm } from "@/util/cfop-natureza-mapper";
@@ -21,6 +22,11 @@ export function EditarNaturezaClient({ id }: EditarNaturezaClientProps) {
 
 	useTituloAba(data?.descricao ?? data?.codigo ?? undefined);
 
+	const valoresIniciais = useMemo(
+		() => (data ? valoresIniciaisNaturezaForm(data) : undefined),
+		[data],
+	);
+
 	if (isLoading) {
 		return (
 			<section className="px-4">
@@ -31,7 +37,7 @@ export function EditarNaturezaClient({ id }: EditarNaturezaClientProps) {
 		);
 	}
 
-	if (isError || !data) {
+	if (isError || !data || !valoresIniciais) {
 		router.replace("/tributos/naturezas");
 		return null;
 	}
@@ -41,9 +47,10 @@ export function EditarNaturezaClient({ id }: EditarNaturezaClientProps) {
 			<h1 className="mb-4 text-2xl font-bold">Editar natureza</h1>
 			<div className="rounded-lg border bg-card p-4">
 				<NaturezaForm
+					key={`${id}:${data.currenttimemillis ?? ""}`}
 					modo="editar"
 					naturezaId={id}
-					valoresIniciais={valoresIniciaisNaturezaForm(data)}
+					valoresIniciais={valoresIniciais}
 				/>
 			</div>
 		</section>

@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { NaturezaAbaCampos } from "@/app/(auth)/tributos/naturezas/components/natureza-aba-campos";
@@ -56,17 +55,7 @@ export function NaturezaForm(props: NaturezaFormProps) {
 		handleSubmit,
 		control,
 		formState: { errors },
-		reset,
 	} = form;
-
-	useEffect(() => {
-		if (!isEdicao) return;
-		if (!props.valoresIniciais) return;
-		reset({
-			...cfopFormDefaultValues,
-			...props.valoresIniciais,
-		});
-	}, [isEdicao, props.valoresIniciais, reset]);
 
 	const { data: planosContas = [], isLoading: carregandoPlanos } = useQuery({
 		queryKey: ["plano-contas", "natureza-form", empresa?.id],
@@ -168,7 +157,17 @@ export function NaturezaForm(props: NaturezaFormProps) {
 		carregandoPlanos || carregandoTipos || carregandoNaturezas;
 
 	return (
-		<form onSubmit={handleSubmit(onSubmit)}>
+		<form
+			onSubmit={handleSubmit(onSubmit, (erros) => {
+				const primeiro = Object.values(erros).find(
+					(erro) => erro && typeof erro === "object" && "message" in erro,
+				) as { message?: string } | undefined;
+				toast.error(
+					primeiro?.message ||
+						"Não foi possível salvar. Verifique os campos da natureza.",
+				);
+			})}
+		>
 			<FieldGroup>
 				<Tabs defaultValue="geral" className="w-full">
 					<div className="mb-4 overflow-x-auto">
@@ -186,7 +185,11 @@ export function NaturezaForm(props: NaturezaFormProps) {
 						</TabsList>
 					</div>
 
-					<TabsContent value="geral" className="mt-0">
+					<TabsContent
+						value="geral"
+						forceMount
+						className="mt-0 data-[state=inactive]:hidden"
+					>
 						<NaturezaAbaGeral
 							control={control}
 							errors={errors}
@@ -198,7 +201,11 @@ export function NaturezaForm(props: NaturezaFormProps) {
 						/>
 					</TabsContent>
 
-					<TabsContent value="icms" className="mt-0">
+					<TabsContent
+						value="icms"
+						forceMount
+						className="mt-0 data-[state=inactive]:hidden"
+					>
 						<NaturezaAbaIcms
 							control={control}
 							errors={errors}
@@ -209,7 +216,12 @@ export function NaturezaForm(props: NaturezaFormProps) {
 					{ABAS_NATUREZA_CFOP.filter(
 						(aba) => aba.value !== "geral" && aba.value !== "icms",
 					).map((aba) => (
-						<TabsContent key={aba.value} value={aba.value} className="mt-0">
+						<TabsContent
+							key={aba.value}
+							value={aba.value}
+							forceMount
+							className="mt-0 data-[state=inactive]:hidden"
+						>
 							<NaturezaAbaCampos
 								aba={
 									aba.value as Exclude<

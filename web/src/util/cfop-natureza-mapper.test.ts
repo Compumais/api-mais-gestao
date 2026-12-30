@@ -95,6 +95,34 @@ describe("cfop-natureza-mapper", () => {
 		expect(payload.observacaonotafiscal).toBe("Obs natureza");
 	});
 
+	it("salva e recarrega o tipo de preço da natureza", () => {
+		const parsed = cfopFormSchema.parse({
+			...cfopFormDefaultValues,
+			codigo: "5102",
+			descricao: "Venda",
+			tipovalorpreco: 1,
+		});
+		expect(parsed.tipovalorpreco).toBe(1);
+
+		const payload = mapearNaturezaFormParaApi(parsed);
+		expect(payload.tipovalorpreco).toBe(1);
+		expect(Object.keys(payload).length).toBeGreaterThan(20);
+		expect(
+			valoresIniciaisNaturezaForm({
+				codigo: "5102",
+				descricao: "Venda",
+				tipovalorpreco: 1,
+			}).tipovalorpreco,
+		).toBe(1);
+		expect(
+			valoresIniciaisNaturezaForm({
+				codigo: "5102",
+				descricao: "Venda",
+				tipovalorpreco: "1" as unknown as number,
+			}).tipovalorpreco,
+		).toBe(1);
+	});
+
 	it("formata CST padrão numérico para o select", () => {
 		const iniciais = valoresIniciaisNaturezaForm({
 			codigo: "5102",
@@ -125,5 +153,36 @@ describe("cfop-natureza-mapper", () => {
 
 		expect(payload.situacaotributaria).toBeNull();
 		expect(payload.cstpis).toBeNull();
+	});
+
+	it("reabre a natureza após o primeiro save com tipo de preço e CST", () => {
+		const primeiro = cfopFormSchema.parse({
+			...cfopFormDefaultValues,
+			codigo: "5102",
+			descricao: "Venda",
+			tipovalorpreco: 1,
+			situacaotributaria: "40",
+			situacaotributariasn: "400",
+			cstpis: "01",
+			cstcofins: "01",
+			cstipisaida: "50",
+		});
+		const payload = mapearNaturezaFormParaApi(primeiro);
+		const recarregado = valoresIniciaisNaturezaForm({
+			...payload,
+			tipovalorpreco: "1" as unknown as number,
+			presencaconsumidor: payload.presencaconsumidor,
+		});
+
+		expect(recarregado.tipovalorpreco).toBe(1);
+		expect(recarregado.situacaotributaria).toBe("40");
+		expect(recarregado.situacaotributariasn).toBe("400");
+		expect(recarregado.cstpis).toBe("01");
+		expect(recarregado.cstcofins).toBe("01");
+		expect(recarregado.cstipisaida).toBe("50");
+
+		const segundo = cfopFormSchema.parse(recarregado);
+		expect(mapearNaturezaFormParaApi(segundo).tipovalorpreco).toBe(1);
+		expect(mapearNaturezaFormParaApi(segundo).situacaotributaria).toBe("40");
 	});
 });

@@ -75,12 +75,14 @@ export function resolverTipoConsignacao(params: {
 }
 
 function asLiteralOrNull<T extends number>(
-	valor: number | null | undefined,
+	valor: number | string | null | undefined,
 	permitidos: readonly T[],
 ): T | null {
-	if (valor == null) return null;
-	return (permitidos as readonly number[]).includes(valor)
-		? (valor as T)
+	if (valor == null || valor === "") return null;
+	const numero = typeof valor === "number" ? valor : Number(valor);
+	if (!Number.isInteger(numero)) return null;
+	return (permitidos as readonly number[]).includes(numero)
+		? (numero as T)
 		: null;
 }
 
