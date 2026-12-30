@@ -66,7 +66,24 @@ export const campoCstIpiNatureza = campoCstNatureza({
 	somenteDigitos: true,
 });
 
+/** CST IBS/CBS: exatamente 3 dígitos. Vazio vira null. */
+export const campoCstIbsNatureza = campoCstNatureza({
+	min: 3,
+	max: 3,
+	mensagem: "CST IBS/CBS deve ter 3 dígitos",
+	somenteDigitos: true,
+});
+
+/** Classificação tributária IBS/CBS: exatamente 6 dígitos. Vazio vira null. */
+export const campoClassTribNatureza = campoCstNatureza({
+	min: 6,
+	max: 6,
+	mensagem: "Classificação tributária deve ter 6 dígitos",
+	somenteDigitos: true,
+});
+
 export function campoCstPorNomeNatureza(nome: string) {
+	if (nome === "cstibs") return campoCstIbsNatureza;
 	if (nome === "situacaotributariasn") return campoCsosnNatureza;
 	if (
 		nome === "cstpis" ||

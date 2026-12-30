@@ -3,7 +3,10 @@ import {
 	CAMPOS_EXTRAS_NATUREZA_CFOP,
 	type CampoNaturezaCfop,
 } from "@/constants/cfop-natureza-campos.js";
-import { campoCstPorNomeNatureza } from "@/util/validar-cst-natureza.js";
+import {
+	campoClassTribNatureza,
+	campoCstPorNomeNatureza,
+} from "@/util/validar-cst-natureza.js";
 
 const flag01 = z
 	.union([z.literal(0), z.literal(1), z.literal("0"), z.literal("1")])
@@ -63,6 +66,9 @@ function campoTextoOpcional(max?: number | null) {
 }
 
 function schemaDoCampo(campo: CampoNaturezaCfop): z.ZodTypeAny {
+	if (campo.name === "classtributariaibs") {
+		return campoClassTribNatureza;
+	}
 	switch (campo.kind) {
 		case "flag":
 			return flag01;

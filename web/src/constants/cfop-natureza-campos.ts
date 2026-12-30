@@ -13,7 +13,8 @@ export type AbaCampoNaturezaCfop =
 	| "sintegra"
 	| "situacoes-especiais"
 	| "observacoes"
-	| "cte";
+	| "cte"
+	| "reforma";
 
 export type KindCampoNaturezaCfop =
 	| "flag"
@@ -2197,6 +2198,97 @@ export const CAMPOS_EXTRAS_NATUREZA_CFOP: CampoNaturezaCfop[] = [
 		kind: "flag",
 		length: null,
 		label: "Zerar FCP em nota de entrada de terceiros",
+	},
+	{
+		name: "cstibs",
+		aba: "reforma",
+		kind: "cst",
+		length: 3,
+		label: "CST IBS/CBS",
+	},
+	{
+		name: "classtributariaibs",
+		aba: "reforma",
+		kind: "varchar",
+		length: 6,
+		label: "Classificação tributária",
+	},
+	{
+		name: "aliquotacbs",
+		aba: "reforma",
+		kind: "numeric",
+		length: null,
+		label: "Alíquota CBS (%)",
+	},
+	{
+		name: "aliquotacbsnominal",
+		aba: "reforma",
+		kind: "numeric",
+		length: null,
+		label: "Alíquota CBS nominal (%)",
+	},
+	{
+		name: "aliquotibsuf",
+		aba: "reforma",
+		kind: "numeric",
+		length: null,
+		label: "Alíquota IBS UF (%)",
+	},
+	{
+		name: "aliquotibsmun",
+		aba: "reforma",
+		kind: "numeric",
+		length: null,
+		label: "Alíquota IBS Municipal (%)",
+	},
+	{
+		name: "aliquotaiibs",
+		aba: "reforma",
+		kind: "numeric",
+		length: null,
+		label: "Alíquota IBS (%)",
+	},
+	{
+		name: "percentualreducaoibs",
+		aba: "reforma",
+		kind: "numeric",
+		length: null,
+		label: "% redução alíquota IBS",
+	},
+	{
+		name: "percentualreducaocbs",
+		aba: "reforma",
+		kind: "numeric",
+		length: null,
+		label: "% redução alíquota CBS",
+	},
+	{
+		name: "percentualdiferimentoibs",
+		aba: "reforma",
+		kind: "numeric",
+		length: null,
+		label: "% diferimento IBS",
+	},
+	{
+		name: "percentualdiferimentocbs",
+		aba: "reforma",
+		kind: "numeric",
+		length: null,
+		label: "% diferimento CBS",
+	},
+	{
+		name: "percentualcreditopresumidoibs",
+		aba: "reforma",
+		kind: "numeric",
+		length: null,
+		label: "% crédito presumido IBS",
+	},
+	{
+		name: "percentualcreditopresumidocbs",
+		aba: "reforma",
+		kind: "numeric",
+		length: null,
+		label: "% crédito presumido CBS",
 	},
 ];
 

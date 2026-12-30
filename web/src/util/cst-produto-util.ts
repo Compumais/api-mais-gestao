@@ -162,6 +162,6 @@ export function opcoesCstComValorAtual(
 }
 
 export function tamanhoCstPadraoNatureza(nomeCampo: string): number {
-	if (nomeCampo === "situacaotributariasn") return 3;
+	if (nomeCampo === "situacaotributariasn" || nomeCampo === "cstibs") return 3;
 	return 2;
 }

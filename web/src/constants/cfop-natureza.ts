@@ -115,6 +115,7 @@ export const ABAS_NATUREZA_CFOP = [
 	},
 	{ value: "ipi", label: "IPI", enabled: true },
 	{ value: "pis-cofins", label: "PIS/COFINS", enabled: true },
+	{ value: "reforma", label: "Reforma tributária", enabled: true },
 	{ value: "retencao", label: "Retenção", enabled: true },
 	{ value: "servico", label: "Serviço", enabled: true },
 	{ value: "importacao", label: "Importação", enabled: true },

@@ -5,9 +5,14 @@ export const cfopFormCamposExtrasSchema = z.object({
 	abatericmsdesonbasepiscofins: z.boolean(),
 	abatericmsst30: z.boolean(),
 	adicionarpiscofinsinfcomp: z.boolean(),
+	aliquotacbs: z.string().nullable().optional(),
+	aliquotacbsnominal: z.string().nullable().optional(),
 	aliquotacofins: z.string().nullable().optional(),
 	aliquotacofinsentrada: z.string().nullable().optional(),
 	aliquotacofinsretido: z.string().nullable().optional(),
+	aliquotaiibs: z.string().nullable().optional(),
+	aliquotibsmun: z.string().nullable().optional(),
+	aliquotibsuf: z.string().nullable().optional(),
 	aliquotaipientrada: z.string().nullable().optional(),
 	aliquotaipisaida: z.string().nullable().optional(),
 	aliquotapis: z.string().nullable().optional(),
@@ -21,6 +26,11 @@ export const cfopFormCamposExtrasSchema = z.object({
 	calcularicmsstpelocusto: z.boolean(),
 	cfopentradasped: z.string().nullable().optional(),
 	cfopsaidasped: z.string().nullable().optional(),
+	classtributariaibs: z
+		.string()
+		.regex(/^$|^\d{6}$/, "Classificação tributária deve ter 6 dígitos")
+		.nullable()
+		.optional(),
 	codigoantecipacao: z.string().nullable().optional(),
 	codigocfopservicog2ka: z.string().nullable().optional(),
 	conferencianotafiscal: z.boolean(),
@@ -103,6 +113,11 @@ export const cfopFormCamposExtrasSchema = z.object({
 	cstgo: z
 		.string()
 		.regex(/^$|^\d{2,3}$/, "CST deve ter 2 ou 3 dígitos")
+		.nullable()
+		.optional(),
+	cstibs: z
+		.string()
+		.regex(/^$|^\d{3}$/, "CST IBS/CBS deve ter 3 dígitos")
 		.nullable()
 		.optional(),
 	cstipientrada: z
@@ -343,8 +358,14 @@ export const cfopFormCamposExtrasSchema = z.object({
 	ordemoperacaofiscal: z.string().nullable().optional(),
 	percaproveitamentoicmslc123: z.string().nullable().optional(),
 	perccontribuicaosocial: z.string().nullable().optional(),
+	percentualcreditopresumidocbs: z.string().nullable().optional(),
+	percentualcreditopresumidoibs: z.string().nullable().optional(),
+	percentualdiferimentocbs: z.string().nullable().optional(),
+	percentualdiferimentoibs: z.string().nullable().optional(),
 	percentualfunrural: z.string().nullable().optional(),
 	percentualpartilhadifal: z.string().nullable().optional(),
+	percentualreducaocbs: z.string().nullable().optional(),
+	percentualreducaoibs: z.string().nullable().optional(),
 	percimpostorenda: z.string().nullable().optional(),
 	percinss: z.string().nullable().optional(),
 	percreducaoinss: z.string().nullable().optional(),

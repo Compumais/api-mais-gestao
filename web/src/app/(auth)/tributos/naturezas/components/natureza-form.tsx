@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { NaturezaAbaCampos } from "@/app/(auth)/tributos/naturezas/components/natureza-aba-campos";
 import { NaturezaAbaGeral } from "@/app/(auth)/tributos/naturezas/components/natureza-aba-geral";
 import { NaturezaAbaIcms } from "@/app/(auth)/tributos/naturezas/components/natureza-aba-icms";
+import { NaturezaAbaReforma } from "@/app/(auth)/tributos/naturezas/components/natureza-aba-reforma";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -54,6 +55,8 @@ export function NaturezaForm(props: NaturezaFormProps) {
 		register,
 		handleSubmit,
 		control,
+		setValue,
+		watch,
 		formState: { errors },
 	} = form;
 
@@ -213,8 +216,25 @@ export function NaturezaForm(props: NaturezaFormProps) {
 						/>
 					</TabsContent>
 
+					<TabsContent
+						value="reforma"
+						forceMount
+						className="mt-0 data-[state=inactive]:hidden"
+					>
+						<NaturezaAbaReforma
+							control={control}
+							errors={errors}
+							register={register}
+							setValue={setValue}
+							watch={watch}
+						/>
+					</TabsContent>
+
 					{ABAS_NATUREZA_CFOP.filter(
-						(aba) => aba.value !== "geral" && aba.value !== "icms",
+						(aba) =>
+							aba.value !== "geral" &&
+							aba.value !== "icms" &&
+							aba.value !== "reforma",
 					).map((aba) => (
 						<TabsContent
 							key={aba.value}
@@ -226,7 +246,7 @@ export function NaturezaForm(props: NaturezaFormProps) {
 								aba={
 									aba.value as Exclude<
 										(typeof ABAS_NATUREZA_CFOP)[number]["value"],
-										"geral" | "icms"
+										"geral" | "icms" | "reforma"
 									>
 								}
 								control={control}

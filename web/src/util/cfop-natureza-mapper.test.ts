@@ -185,4 +185,49 @@ describe("cfop-natureza-mapper", () => {
 		expect(mapearNaturezaFormParaApi(segundo).tipovalorpreco).toBe(1);
 		expect(mapearNaturezaFormParaApi(segundo).situacaotributaria).toBe("40");
 	});
+
+	it("salva, valida e recarrega os campos da reforma tributária", () => {
+		const iniciais = valoresIniciaisNaturezaForm({
+			codigo: "5102",
+			descricao: "Venda",
+			cstibs: "200",
+			classtributariaibs: "200047",
+			aliquotacbs: "0.9000",
+			aliquotibsuf: "0.1000",
+			aliquotibsmun: "0.0000",
+			percentualreducaoibs: "40",
+			percentualreducaocbs: "40",
+		});
+
+		expect(iniciais.cstibs).toBe("200");
+		expect(iniciais.classtributariaibs).toBe("200047");
+		expect(iniciais.aliquotacbs).toBe("0.9000");
+
+		const parsed = cfopFormSchema.parse(iniciais);
+		const payload = mapearNaturezaFormParaApi(parsed);
+
+		expect(payload.cstibs).toBe("200");
+		expect(payload.classtributariaibs).toBe("200047");
+		expect(payload.aliquotacbs).toBe("0.9000");
+		expect(payload.aliquotibsuf).toBe("0.1000");
+		expect(payload.percentualreducaoibs).toBe("40");
+		expect(payload.percentualreducaocbs).toBe("40");
+
+		expect(() =>
+			cfopFormSchema.parse({
+				...cfopFormDefaultValues,
+				codigo: "5102",
+				descricao: "Venda",
+				cstibs: "20",
+			}),
+		).toThrow();
+		expect(() =>
+			cfopFormSchema.parse({
+				...cfopFormDefaultValues,
+				codigo: "5102",
+				descricao: "Venda",
+				classtributariaibs: "2000",
+			}),
+		).toThrow();
+	});
 });

@@ -987,4 +987,56 @@ describe("enriquecerItensEmissaoComProduto", () => {
 		expect(itens[0]?.cst).toBe("00");
 		expect(itens[0]?.cstPis).toBe("07");
 	});
+
+	it("natureza com reforma tributária prevalece sobre IBS/CBS do produto", async () => {
+		vi.mocked(produtosRepositories.buscarProdutoPorId).mockResolvedValue({
+			id: "prod-1",
+			idempresa: "emp-1",
+			cstibs: "000",
+			classtributariaibs: "000001",
+			aliquotaiibs: "0.1000",
+			aliquotacbs: "0.9000",
+			percentualreducaoibs: "0",
+			percentualreducaocbs: "0",
+		} as Awaited<ReturnType<typeof produtosRepositories.buscarProdutoPorId>>);
+		vi.mocked(cfopRepositories.buscarCfopPorCodigo).mockResolvedValue({
+			id: "cfop-1",
+			idempresa: "emp-1",
+			codigo: "5102",
+			cstibs: "200",
+			classtributariaibs: "200047",
+			aliquotibsuf: "0.1000",
+			aliquotibsmun: "0.0000",
+			aliquotacbs: "0.9000",
+			percentualreducaoibs: "40.0000",
+			percentualreducaocbs: "40.0000",
+		} as Awaited<ReturnType<typeof cfopRepositories.buscarCfopPorCodigo>>);
+
+		const itens = await enriquecerItensEmissaoComProduto(
+			[
+				{
+					idproduto: "prod-1",
+					descricao: "Produto",
+					ncm: "22021000",
+					cfop: "5102",
+					unidade: "UN",
+					quantidade: 1,
+					valorUnitario: 10,
+				},
+			],
+			{ idempresa: "emp-1", crt: 3 },
+		);
+
+		expect(itens[0]?.ibsCbs).toMatchObject({
+			cst: "200",
+			cClassTrib: "200047",
+			aliquotaIbsUf: 0.1,
+			aliquotaCbs: 0.9,
+			gRed: {
+				pRedAliqIbsUf: 40,
+				pRedAliqIbsMun: 40,
+				pRedAliqCbs: 40,
+			},
+		});
+	});
 });

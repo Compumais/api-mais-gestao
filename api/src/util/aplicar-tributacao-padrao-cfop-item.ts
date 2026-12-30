@@ -3,6 +3,11 @@ import {
 	buscarCfopPorId,
 } from "@/repositories/cfop-repositories.js";
 import type { ItemPayloadNfe } from "@/service/nfe-emissao/contexto-emissao-nfe.js";
+import { buscarClassificacaoIbsCbs } from "@/util/catalogo-ibs-cbs.js";
+import {
+	aplicarGRedIbsCbsNoPayload,
+	montarIbsCbsItemPayload,
+} from "@/util/ibs-cbs-emissao-nfe.js";
 import { normalizarCstPisCofins } from "@/util/montar-grupo-pis-cofins-item-nfe.js";
 import { empresaUsaCsosn } from "@/util/normalizar-tributacao-item-emissao-nfe.js";
 
@@ -15,6 +20,19 @@ export type CfopTributacaoPadrao = {
 	cstpis?: string | null;
 	cstcofins?: string | null;
 	cstipisaida?: string | null;
+	cstibs?: string | null;
+	classtributariaibs?: string | null;
+	aliquotacbs?: string | number | null;
+	aliquotacbsnominal?: string | number | null;
+	aliquotibsuf?: string | number | null;
+	aliquotibsmun?: string | number | null;
+	aliquotaiibs?: string | number | null;
+	percentualreducaoibs?: string | number | null;
+	percentualreducaocbs?: string | number | null;
+	percentualdiferimentoibs?: string | number | null;
+	percentualdiferimentocbs?: string | number | null;
+	percentualcreditopresumidoibs?: string | number | null;
+	percentualcreditopresumidocbs?: string | number | null;
 };
 
 export type ContextoTributacaoPadraoCfop = {
@@ -31,6 +49,104 @@ type ItemComTributacaoPadrao = ItemPayloadNfe & {
 function textoPreenchido(valor?: string | null): string | undefined {
 	const texto = valor?.trim();
 	return texto ? texto : undefined;
+}
+
+function paraNumeroOpcional(
+	valor?: string | number | null,
+): number | undefined {
+	if (valor == null || valor === "") return undefined;
+	if (typeof valor === "number") {
+		return Number.isFinite(valor) ? valor : undefined;
+	}
+	const texto = valor.trim();
+	if (!texto) return undefined;
+	const normalizado = texto.includes(",")
+		? texto.replace(/\./g, "").replace(",", ".")
+		: texto;
+	const numero = Number(normalizado);
+	return Number.isFinite(numero) ? numero : undefined;
+}
+
+function round4(valor: number): number {
+	return Math.round((valor + Number.EPSILON) * 10_000) / 10_000;
+}
+
+export function montarIbsCbsPadraoCfop(
+	cfop?: CfopTributacaoPadrao | null,
+): ItemPayloadNfe["ibsCbs"] | undefined {
+	if (!cfop?.cstibs || !cfop?.classtributariaibs) {
+		return undefined;
+	}
+
+	const classificacao = buscarClassificacaoIbsCbs(cfop.classtributariaibs);
+	const aliquotaIbsUf = paraNumeroOpcional(cfop.aliquotibsuf);
+	const aliquotaIbsMun = paraNumeroOpcional(cfop.aliquotibsmun);
+	const aliquotaIbsBase =
+		aliquotaIbsUf != null
+			? round4(aliquotaIbsUf + (aliquotaIbsMun ?? 0))
+			: (paraNumeroOpcional(cfop.aliquotaiibs) ??
+				(classificacao
+					? paraNumeroOpcional(classificacao.aliquotaiibs)
+					: undefined));
+	const aliquotaCbsBase =
+		paraNumeroOpcional(cfop.aliquotacbs) ??
+		paraNumeroOpcional(cfop.aliquotacbsnominal) ??
+		(classificacao ? paraNumeroOpcional(classificacao.aliquotacbs) : undefined);
+
+	const base = montarIbsCbsItemPayload({
+		cst: cfop.cstibs,
+		cClassTrib: cfop.classtributariaibs,
+		aliquotaIbs: aliquotaIbsBase,
+		aliquotaCbs: aliquotaCbsBase,
+	});
+	if (!base) {
+		return undefined;
+	}
+
+	const comAliquotas = {
+		...base,
+		...(aliquotaIbsUf != null ? { aliquotaIbsUf } : {}),
+		...(aliquotaIbsMun != null ? { aliquotaIbsMun } : {}),
+	};
+
+	const comGRed = aplicarGRedIbsCbsNoPayload(comAliquotas, cfop);
+	const pDifIbs = paraNumeroOpcional(cfop.percentualdiferimentoibs);
+	const pDifCbs = paraNumeroOpcional(cfop.percentualdiferimentocbs);
+	const pCredPresIbs = paraNumeroOpcional(cfop.percentualcreditopresumidoibs);
+	const pCredPresCbs = paraNumeroOpcional(cfop.percentualcreditopresumidocbs);
+
+	return {
+		...comGRed,
+		...((pDifIbs != null && pDifIbs > 0) || (pDifCbs != null && pDifCbs > 0)
+			? {
+					gDif: {
+						...(pDifIbs != null && pDifIbs > 0
+							? { pDifIbsUf: pDifIbs, pDifIbsMun: pDifIbs }
+							: {}),
+						...(pDifCbs != null && pDifCbs > 0 ? { pDifCbs } : {}),
+					},
+				}
+			: {}),
+		...((pCredPresIbs != null && pCredPresIbs > 0) ||
+		(pCredPresCbs != null && pCredPresCbs > 0)
+			? {
+					gCredPres: {
+						...(pCredPresIbs != null && pCredPresIbs > 0
+							? { pCredPresIbs }
+							: {}),
+						...(pCredPresCbs != null && pCredPresCbs > 0
+							? { pCredPresCbs }
+							: {}),
+					},
+				}
+			: {}),
+	};
+}
+
+export function temReformaPadraoCfop(
+	cfop?: CfopTributacaoPadrao | null,
+): boolean {
+	return Boolean(montarIbsCbsPadraoCfop(cfop));
 }
 
 function empresaEmSimples(contexto?: ContextoTributacaoPadraoCfop): boolean {
@@ -92,6 +208,11 @@ export function aplicarTributacaoPadraoCfopNoItem(
 	const cstIpiNatureza = textoPreenchido(cfop.cstipisaida);
 	if (cstIpiNatureza) {
 		resultado.cstIpi = cstIpiNatureza.replace(/\D/g, "");
+	}
+
+	const ibsCbsNatureza = montarIbsCbsPadraoCfop(cfop);
+	if (ibsCbsNatureza) {
+		resultado.ibsCbs = ibsCbsNatureza;
 	}
 
 	return resultado;

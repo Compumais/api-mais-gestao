@@ -108,4 +108,38 @@ describe("cfop-body-schema", () => {
 		expect(resultado.percentualfunrural).toBe("2.3");
 		expect(resultado.cstipientrada).toBeNull();
 	});
+
+	it("valida campos da reforma tributária na natureza", () => {
+		const resultado = atualizarCfopBodySchema.parse({
+			cstibs: "200",
+			classtributariaibs: "200047",
+			aliquotacbs: "0,9000",
+			aliquotibsuf: "0.1000",
+			aliquotibsmun: "0",
+			percentualreducaoibs: "40",
+			percentualreducaocbs: "40",
+			percentualdiferimentoibs: "0",
+			percentualdiferimentocbs: "0",
+			percentualcreditopresumidoibs: "0",
+			percentualcreditopresumidocbs: "0",
+		});
+
+		expect(resultado.cstibs).toBe("200");
+		expect(resultado.classtributariaibs).toBe("200047");
+		expect(resultado.aliquotacbs).toBe("0.9");
+		expect(resultado.aliquotibsuf).toBe("0.1");
+		expect(resultado.percentualreducaoibs).toBe("40");
+
+		const vazio = atualizarCfopBodySchema.parse({
+			cstibs: "",
+			classtributariaibs: "   ",
+		});
+		expect(vazio.cstibs).toBeNull();
+		expect(vazio.classtributariaibs).toBeNull();
+
+		expect(() => atualizarCfopBodySchema.parse({ cstibs: "20" })).toThrow();
+		expect(() =>
+			atualizarCfopBodySchema.parse({ classtributariaibs: "2000" }),
+		).toThrow();
+	});
 });

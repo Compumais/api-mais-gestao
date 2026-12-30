@@ -1036,6 +1036,13 @@
 			"when": 1798653675587,
 			"tag": "0145_notafiscal_numeroendereco_varchar_60",
 			"breakpoints": true
+		},
+		{
+			"idx": 147,
+			"version": "7",
+			"when": 1798668906000,
+			"tag": "0146_cfop_reforma_tributaria",
+			"breakpoints": true
 		}
 	]
 }

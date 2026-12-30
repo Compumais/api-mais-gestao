@@ -87,6 +87,47 @@ describe("aplicarTributacaoPadraoNaturezaNoItem", () => {
 		expect(resultado.cstPis).toBe("07");
 		expect(resultado.idcfop).toBe("cfop-1");
 	});
+
+	it("natureza com reforma tributária prevalece sobre o ibsCbs do produto", () => {
+		const resultado = aplicarTributacaoPadraoNaturezaNoItem(
+			{
+				...itemProduto,
+				ibsCbs: {
+					cst: "000",
+					cClassTrib: "000001",
+					aliquotaIbs: 0.1,
+					aliquotaCbs: 0.9,
+				},
+			},
+			{
+				id: "cfop-1",
+				codigo: "5102",
+				cstibs: "200",
+				classtributariaibs: "200047",
+				aliquotibsuf: "0,1000",
+				aliquotibsmun: "0,0200",
+				aliquotacbs: "0,9000",
+				percentualreducaoibs: "40",
+				percentualreducaocbs: "40",
+				aliquotacbsnominal: "0,5400",
+			},
+			false,
+		);
+
+		expect(resultado.ibsCbs).toMatchObject({
+			cst: "200",
+			cClassTrib: "200047",
+			aliquotaIbsUf: 0.1,
+			aliquotaIbsMun: 0.02,
+			aliquotaIbs: 0.12,
+			aliquotaCbs: 0.9,
+			gRed: {
+				pRedAliqIbsUf: 40,
+				pRedAliqIbsMun: 40,
+				pRedAliqCbs: 40,
+			},
+		});
+	});
 });
 
 describe("naturezaPorCodigoCfop", () => {

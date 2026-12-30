@@ -330,6 +330,19 @@ export const cfop = pgTable(
 		semrepercussaofiscalpe: smallint(), // Sem repercussão fiscal
 		situacaotributaria: varchar({ length: 3 }), // Código da situaçao tributaria do ICMS
 		situacaotributariasn: varchar({ length: 3 }), // Código da situaçao tributaria do ICMS do SN
+		cstibs: varchar({ length: 3 }), // CST IBS/CBS padrão da natureza
+		classtributariaibs: varchar({ length: 6 }), // Classificação tributária IBS/CBS da natureza
+		aliquotacbs: numeric({ precision: 7, scale: 4 }), // Alíquota CBS da natureza
+		aliquotacbsnominal: numeric({ precision: 7, scale: 4 }), // Alíquota CBS nominal da natureza
+		aliquotibsuf: numeric({ precision: 7, scale: 4 }), // Alíquota IBS UF da natureza
+		aliquotibsmun: numeric({ precision: 7, scale: 4 }), // Alíquota IBS municipal da natureza
+		aliquotaiibs: numeric({ precision: 7, scale: 4 }), // Alíquota IBS da natureza
+		percentualreducaoibs: numeric({ precision: 7, scale: 4 }), // % redução IBS da natureza
+		percentualreducaocbs: numeric({ precision: 7, scale: 4 }), // % redução CBS da natureza
+		percentualdiferimentoibs: numeric({ precision: 7, scale: 4 }), // % diferimento IBS da natureza
+		percentualdiferimentocbs: numeric({ precision: 7, scale: 4 }), // % diferimento CBS da natureza
+		percentualcreditopresumidoibs: numeric({ precision: 7, scale: 4 }), // % crédito presumido IBS da natureza
+		percentualcreditopresumidocbs: numeric({ precision: 7, scale: 4 }), // % crédito presumido CBS da natureza
 		somarafrmmtotal: smallint(), // Somar AFRMM no valor total
 		somarcofinsoutrasdesp: smallint(), // Somar COFINS nas outras despesas
 		somarcofinstotal: smallint(), // Somar valor do COFINS no total da nota fiscal

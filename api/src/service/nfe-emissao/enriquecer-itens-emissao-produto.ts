@@ -9,6 +9,7 @@ import {
 	aplicarTributacaoPadraoCfopNoItem,
 	type CfopTributacaoPadrao,
 	resolverCfopTributacaoPadraoItem,
+	temReformaPadraoCfop,
 } from "@/util/aplicar-tributacao-padrao-cfop-item.js";
 import { calcularDifalItemEmissaoNfe } from "@/util/calcular-difal-item-emissao-nfe.js";
 import { buscarClassificacaoIbsCbs } from "@/util/catalogo-ibs-cbs.js";
@@ -798,7 +799,9 @@ export async function enriquecerItensEmissaoComProduto(
 			);
 			resultado = aplicarUltimaStDoProduto(resultado, produto);
 			resultado = aplicarDifalNoItem(resultado, produto, contexto);
-			resultado = aplicarIbsCbsDoProduto(resultado, produto);
+			if (!temReformaPadraoCfop(cfopNatureza)) {
+				resultado = aplicarIbsCbsDoProduto(resultado, produto);
+			}
 
 			if (!normalizarCodigoCest(resultado.cest)) {
 				const cestProduto = await resolverCestProduto(produto);
