@@ -756,7 +756,7 @@ export default function CtributariaPage() {
 															<TableCell>{envio.itensinvalidos}</TableCell>
 															<TableCell>{envio.httpstatus ?? "—"}</TableCell>
 															<TableCell className="text-right">
-																{Boolean(envio.erro || envio.detalhesinvalidos) && (
+																{Boolean(envio.erro || envio.detalhesinvalidos) ? (
 																	<Button
 																		type="button"
 																		size="sm"
@@ -765,6 +765,10 @@ export default function CtributariaPage() {
 																	>
 																		Ver erros
 																	</Button>
+																) : (
+																	<span className="text-muted-foreground">
+																		—
+																	</span>
 																)}
 															</TableCell>
 														</TableRow>

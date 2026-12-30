@@ -97,12 +97,12 @@ export async function consultarProdutoCtributariaService(
 			? await buscarProdutoPorCodigoCtributaria(credenciais, codigoConsulta)
 			: await buscarProdutoPorEanCtributaria(credenciais, eanConsulta!);
 
-		if (!respostaApi) {
+		if (!respostaApi.encontrado || !respostaApi.item) {
 			return httpNaoEncontrado("Produto não encontrado na API CTributária");
 		}
 
 		const normalizado = normalizarItemRetornoCtributaria(
-			respostaApi as Record<string, unknown>,
+			respostaApi.item,
 			contextoFiscal,
 		);
 
@@ -129,10 +129,19 @@ export async function consultarProdutoCtributariaService(
 						ean: produtoLocal.ean,
 					}
 				: null,
+			codProd: normalizado.codProd,
+			ean: normalizado.ean,
+			descricao: normalizado.descricaoApi,
 			snapshotAtual,
 			snapshotSugerido: normalizado.snapshot,
+			snapshotCtributaria: normalizado.snapshot,
+			possuiDivergencia: diff?.possuiDivergencia ?? false,
+			camposDivergentes: diff?.camposDivergentes.map((c) => c.campo) ?? [],
+			alertas: diff?.alertas.map((a) => a.mensagem) ?? [],
+			leiFederal: normalizado.snapshot.leiFederal,
+			leiEstadual: normalizado.snapshot.leiEstadual,
 			diff,
-			payloadApi: respostaApi,
+			payloadApi: respostaApi.item,
 		});
 	} catch (error) {
 		const msg =
@@ -198,13 +207,47 @@ export async function consultarClassificacaoMercadologicaCtributariaService(
 				)
 			: await buscarClassificacaoPorEanCtributaria(credenciais, eanConsulta!);
 
-		if (!resposta) {
+		if (!resposta.encontrado || !resposta.item) {
 			return httpNaoEncontrado(
 				"Classificação mercadológica não encontrada na API CTributária",
 			);
 		}
 
-		const bruta = resposta as Record<string, unknown>;
+		const bruta = resposta.item;
+		const codSecao = String(
+			bruta.codigosecao ?? bruta.codigoSecao ?? bruta.codSecao ?? "",
+		).trim();
+		const descSecao = String(
+			bruta.descricaosecao ?? bruta.descricaoSecao ?? bruta.descSecao ?? "",
+		).trim();
+		const codGrupo = String(
+			bruta.codigogrupo ?? bruta.codigoGrupo ?? bruta.codGrupo ?? "",
+		).trim();
+		const descGrupo = String(
+			bruta.descricaogrupo ?? bruta.descricaoGrupo ?? bruta.descGrupo ?? "",
+		).trim();
+		const codSubgrupo = String(
+			bruta.codigosubgrupo ?? bruta.codigoSubgrupo ?? bruta.codSubgrupo ?? "",
+		).trim();
+		const descSubgrupo = String(
+			bruta.descricaosubgrupo ??
+				bruta.descricaoSubgrupo ??
+				bruta.descSubgrupo ??
+				"",
+		).trim();
+		const codFamilia = String(
+			bruta.codigofamilia ?? bruta.codigoFamilia ?? bruta.codFamilia ?? "",
+		).trim();
+		const descFamilia = String(
+			bruta.descricaofamilia ??
+				bruta.descricaoFamilia ??
+				bruta.descFamilia ??
+				"",
+		).trim();
+
+		const formatarNivel = (cod: string, desc: string) =>
+			cod && desc ? `${cod} - ${desc}` : desc || cod || null;
+
 		let classificacaoSalva = null;
 
 		if (params.salvar && params.idproduto) {
@@ -212,26 +255,14 @@ export async function consultarClassificacaoMercadologicaCtributariaService(
 			classificacaoSalva = await upsertCtributariaClassificacaoMercadologica({
 				id: randomUUID(),
 				idempresa,
-				codigosecao: String(bruta.codigosecao ?? bruta.codigoSecao ?? ""),
-				descricaosecao: String(
-					bruta.descricaosecao ?? bruta.descricaoSecao ?? "",
-				),
-				codigogrupo: String(bruta.codigogrupo ?? bruta.codigoGrupo ?? ""),
-				descricaogrupo: String(
-					bruta.descricaogrupo ?? bruta.descricaoGrupo ?? "",
-				),
-				codigosubgrupo: String(
-					bruta.codigosubgrupo ?? bruta.codigoSubgrupo ?? "",
-				),
-				descricaosubgrupo: String(
-					bruta.descricaosubgrupo ?? bruta.descricaoSubgrupo ?? "",
-				),
-				codigofamilia: String(
-					bruta.codigofamilia ?? bruta.codigoFamilia ?? "",
-				),
-				descricaofamilia: String(
-					bruta.descricaofamilia ?? bruta.descricaoFamilia ?? "",
-				),
+				codigosecao: codSecao,
+				descricaosecao: descSecao,
+				codigogrupo: codGrupo,
+				descricaogrupo: descGrupo,
+				codigosubgrupo: codSubgrupo,
+				descricaosubgrupo: descSubgrupo,
+				codigofamilia: codFamilia,
+				descricaofamilia: descFamilia,
 				criadoem: agoraIso,
 				atualizadoem: agoraIso,
 			});
@@ -248,7 +279,13 @@ export async function consultarClassificacaoMercadologicaCtributariaService(
 		}
 
 		return httpOk({
-			classificacao: resposta,
+			nivel1: formatarNivel(codSecao, descSecao),
+			nivel2: formatarNivel(codGrupo, descGrupo),
+			nivel3: formatarNivel(codSubgrupo, descSubgrupo),
+			nivel4: formatarNivel(codFamilia, descFamilia),
+			salvo: Boolean(classificacaoSalva),
+			dadosBrutos: bruta,
+			classificacao: bruta,
 			classificacaoSalva,
 		});
 	} catch (error) {

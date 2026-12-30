@@ -94,7 +94,8 @@ export async function sincronizarLotesCtributariaService(params: {
 		const disponiveis =
 			await consultarLotesDisponiveisCtributaria(credenciais);
 
-		for (const numeroLote of disponiveis.lotes) {
+		for (const loteDisponivel of disponiveis.lotes) {
+			const numeroLote = loteDisponivel.lote;
 			const agoraIso = new Date().toISOString();
 			const loteRegistro = await upsertCtributariaLote({
 				id: randomUUID(),
@@ -102,7 +103,7 @@ export async function sincronizarLotesCtributariaService(params: {
 				numerolote: String(numeroLote),
 				status: "RECEBENDO",
 				confirmadonaapi: false,
-				tamanhototal: 0,
+				tamanhototal: loteDisponivel.tamanhoTotal ?? 0,
 				ultimaposicaoconfirmada: 0,
 				totalitensrecebidos: 0,
 				itensdivergentes: 0,

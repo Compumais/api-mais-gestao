@@ -239,6 +239,7 @@ export async function enviarProdutosCtributariaService(params: {
 
 	let totalEnviados = 0;
 	let totalInvalidos = 0;
+	let ultimoHttpStatus: number | null = null;
 	const invalidosColetados: unknown[] = [];
 	const errosChunks: string[] = [];
 	const idsProdutosAceitos: string[] = [];
@@ -249,6 +250,7 @@ export async function enviarProdutosCtributariaService(params: {
 
 		try {
 			const resposta = await enviarItensCtributaria(credenciais, payloadChunk);
+			ultimoHttpStatus = resposta.status;
 			const invalidosChunk = resposta.invalidos ?? [];
 			totalInvalidos += invalidosChunk.length;
 
@@ -275,6 +277,9 @@ export async function enviarProdutosCtributariaService(params: {
 				}
 			}
 		} catch (error) {
+			if (error instanceof CtributariaApiError) {
+				ultimoHttpStatus = error.status;
+			}
 			if (error instanceof CtributariaApiError && error.status === 400) {
 				const invalidos = Array.isArray(error.detalhes?.invalidos)
 					? error.detalhes.invalidos
@@ -344,6 +349,7 @@ export async function enviarProdutosCtributariaService(params: {
 		finalizadoem: fimIso,
 		erro: erroFinal,
 		resumo: {
+			httpStatus: ultimoHttpStatus,
 			invalidos: invalidosColetados.slice(0, 200),
 			totalErrosChunks: errosChunks.length,
 		},

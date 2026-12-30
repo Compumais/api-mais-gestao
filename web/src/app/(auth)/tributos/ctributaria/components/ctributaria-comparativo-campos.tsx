@@ -41,7 +41,10 @@ export const CAMPOS_COMPARATIVO_CTRIBUTARIA: CampoComparativoDefinicao[] = [
 	{
 		chave: "reducaoBcIcms",
 		rotulo: "Redução BC ICMS (%)",
-		chavesAlternativas: ["aliquotareducaoicmsnfcesat"],
+		chavesAlternativas: [
+			"percentualreducaoicms",
+			"aliquotareducaoicmsnfcesat",
+		],
 	},
 	{
 		chave: "fcp",
@@ -54,16 +57,20 @@ export const CAMPOS_COMPARATIVO_CTRIBUTARIA: CampoComparativoDefinicao[] = [
 		chavesAlternativas: ["percentualmva"],
 	},
 	{ chave: "motivoDesoneracao", rotulo: "Motivo Desoneração" },
-	{ chave: "cBenef", rotulo: "cBenef" },
+	{
+		chave: "cBenef",
+		rotulo: "cBenef",
+		chavesAlternativas: ["codBeneficio", "codigobeneficiofiscal"],
+	},
 	{
 		chave: "cstPisEntrada",
 		rotulo: "CST PIS Entrada",
-		chavesAlternativas: ["cstpisentrada"],
+		chavesAlternativas: ["cstPisCofinsEntrada", "cstpisentrada"],
 	},
 	{
 		chave: "cstCofinsEntrada",
 		rotulo: "CST COFINS Entrada",
-		chavesAlternativas: ["cstcofinsentrada"],
+		chavesAlternativas: ["cstPisCofinsEntrada", "cstcofinsentrada"],
 	},
 	{
 		chave: "aliquotaPisEntrada",
@@ -78,12 +85,12 @@ export const CAMPOS_COMPARATIVO_CTRIBUTARIA: CampoComparativoDefinicao[] = [
 	{
 		chave: "cstPisSaida",
 		rotulo: "CST PIS Saída",
-		chavesAlternativas: ["cstpis"],
+		chavesAlternativas: ["cstPisCofinsSaida", "cstpis"],
 	},
 	{
 		chave: "cstCofinsSaida",
 		rotulo: "CST COFINS Saída",
-		chavesAlternativas: ["cstcofins"],
+		chavesAlternativas: ["cstPisCofinsSaida", "cstcofins"],
 	},
 	{
 		chave: "aliquotaPisSaida",
@@ -99,17 +106,17 @@ export const CAMPOS_COMPARATIVO_CTRIBUTARIA: CampoComparativoDefinicao[] = [
 	{
 		chave: "cstIbs",
 		rotulo: "CST IBS/CBS",
-		chavesAlternativas: ["cstibs"],
+		chavesAlternativas: ["ibsCbsCst", "cstibs"],
 	},
 	{
 		chave: "classTribIbs",
 		rotulo: "cClassTrib IBS/CBS",
-		chavesAlternativas: ["classtributariaibs"],
+		chavesAlternativas: ["ibsCbsClassTrib", "classtributariaibs"],
 	},
 	{
 		chave: "aliquotaIbs",
 		rotulo: "Alíq. IBS (%)",
-		chavesAlternativas: ["aliquotaiibs"],
+		chavesAlternativas: ["aliquotaIbsUf", "aliquotaiibs"],
 	},
 	{
 		chave: "aliquotaCbs",

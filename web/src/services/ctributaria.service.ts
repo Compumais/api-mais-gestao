@@ -238,6 +238,116 @@ export type ListarItensLoteParams = {
 	offset?: number;
 };
 
+function normalizarEnvioCtributaria(
+	bruto: Record<string, unknown>,
+): CtributariaEnvio {
+	const resumo =
+		bruto.resumo && typeof bruto.resumo === "object" && !Array.isArray(bruto.resumo)
+			? (bruto.resumo as Record<string, unknown>)
+			: null;
+
+	const itensInvalidos = Number(
+		bruto.itensinvalidos ?? bruto.itenscomerro ?? 0,
+	);
+	const invalidosResumo = Array.isArray(resumo?.invalidos)
+		? resumo.invalidos
+		: null;
+	const detalhesInvalidos =
+		bruto.detalhesinvalidos !== undefined
+			? bruto.detalhesinvalidos
+			: invalidosResumo && invalidosResumo.length > 0
+				? invalidosResumo
+				: null;
+
+	const statusStr = String(bruto.status ?? "PENDENTE") as CtributariaEnvioStatus;
+	const httpBruto = bruto.httpstatus ?? resumo?.httpStatus;
+	const httpStatus =
+		typeof httpBruto === "number" && Number.isFinite(httpBruto)
+			? httpBruto
+			: itensInvalidos > 0
+				? 400
+				: statusStr === "CONCLUIDO"
+					? 200
+					: null;
+
+	return {
+		...(bruto as unknown as CtributariaEnvio),
+		status: statusStr,
+		itensinvalidos: Number.isFinite(itensInvalidos) ? itensInvalidos : 0,
+		httpstatus: httpStatus,
+		detalhesinvalidos: detalhesInvalidos,
+	};
+}
+
+function normalizarListaStringsCampos(valor: unknown): string[] {
+	if (!Array.isArray(valor)) return [];
+	return valor
+		.map((entry) => {
+			if (typeof entry === "string") return entry;
+			if (entry && typeof entry === "object" && "campo" in entry) {
+				return String((entry as { campo?: unknown }).campo ?? "");
+			}
+			return "";
+		})
+		.filter(Boolean);
+}
+
+function normalizarListaAlertas(valor: unknown): string[] {
+	if (!Array.isArray(valor)) return [];
+	return valor
+		.map((entry) => {
+			if (typeof entry === "string") return entry;
+			if (entry && typeof entry === "object" && "mensagem" in entry) {
+				return String((entry as { mensagem?: unknown }).mensagem ?? "");
+			}
+			return "";
+		})
+		.filter(Boolean);
+}
+
+function normalizarLoteItemCtributaria(
+	bruto: Record<string, unknown>,
+): CtributariaLoteItem {
+	const dadosCtrib =
+		bruto.dadosctributaria &&
+		typeof bruto.dadosctributaria === "object" &&
+		!Array.isArray(bruto.dadosctributaria)
+			? (bruto.dadosctributaria as Record<string, unknown>)
+			: null;
+
+	const snapshotSugerido =
+		(bruto.snapshotctributaria as CtributariaSnapshotTributario | null | undefined) ??
+		(dadosCtrib?.snapshot as CtributariaSnapshotTributario | null | undefined) ??
+		null;
+
+	const descricao =
+		(typeof bruto.descricao === "string" && bruto.descricao.trim()) ||
+		(typeof bruto.nomeproduto === "string" && bruto.nomeproduto.trim()) ||
+		(typeof bruto.descricaoapi === "string" && bruto.descricaoapi.trim()) ||
+		null;
+
+	const leiFederal =
+		(typeof bruto.leifederal === "string" ? bruto.leifederal : null) ??
+		(typeof snapshotSugerido?.leiFederal === "string"
+			? snapshotSugerido.leiFederal
+			: null);
+	const leiEstadual =
+		(typeof bruto.leiestadual === "string" ? bruto.leiestadual : null) ??
+		(typeof snapshotSugerido?.leiEstadual === "string"
+			? snapshotSugerido.leiEstadual
+			: null);
+
+	return {
+		...(bruto as unknown as CtributariaLoteItem),
+		descricao,
+		snapshotctributaria: snapshotSugerido,
+		camposdivergentes: normalizarListaStringsCampos(bruto.camposdivergentes),
+		alertas: normalizarListaAlertas(bruto.alertas),
+		leifederal: leiFederal,
+		leiestadual: leiEstadual,
+	};
+}
+
 export const ctributariaService = {
 	async buscarConfiguracao(
 		idempresa: string,
@@ -282,26 +392,28 @@ export const ctributariaService = {
 
 	async listarEnvios(params: ListarEnviosParams): Promise<CtributariaEnvio[]> {
 		const { data } = await api.get<
-			| CtributariaEnvio[]
+			| Record<string, unknown>[]
 			| {
-					envios?: CtributariaEnvio[];
-					itens?: CtributariaEnvio[];
-					data?: CtributariaEnvio[];
+					envios?: Record<string, unknown>[];
+					itens?: Record<string, unknown>[];
+					data?: Record<string, unknown>[];
 			  }
 		>("/ctributaria/envios", { params });
-		if (Array.isArray(data)) return data;
-		return data.envios ?? data.itens ?? data.data ?? [];
+		const lista = Array.isArray(data)
+			? data
+			: (data.envios ?? data.itens ?? data.data ?? []);
+		return lista.map(normalizarEnvioCtributaria);
 	},
 
 	async dispararEnvio(payload: {
 		idempresa: string;
 		tipo: CtributariaEnvioTipo;
 	}): Promise<CtributariaEnvio> {
-		const { data } = await api.post<CtributariaEnvio>(
+		const { data } = await api.post<Record<string, unknown>>(
 			"/ctributaria/envios",
 			payload,
 		);
-		return data;
+		return normalizarEnvioCtributaria(data);
 	},
 
 	async sincronizarLotes(idempresa: string): Promise<{
@@ -333,11 +445,16 @@ export const ctributariaService = {
 	): Promise<CtributariaLoteItem[]> {
 		const { idLote, ...query } = params;
 		const { data } = await api.get<
-			| CtributariaLoteItem[]
-			| { itens?: CtributariaLoteItem[]; data?: CtributariaLoteItem[] }
+			| Record<string, unknown>[]
+			| {
+					itens?: Record<string, unknown>[];
+					data?: Record<string, unknown>[];
+			  }
 		>(`/ctributaria/lotes/${idLote}/itens`, { params: query });
-		if (Array.isArray(data)) return data;
-		return data.itens ?? data.data ?? [];
+		const lista = Array.isArray(data)
+			? data
+			: (data.itens ?? data.data ?? []);
+		return lista.map(normalizarLoteItemCtributaria);
 	},
 
 	async aprovarItens(payload: {
