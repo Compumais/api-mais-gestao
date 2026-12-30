@@ -63,7 +63,7 @@ Chaves que outras telas leem:
 - Na emissão, a tela lê `["produtos-emissao"]`, `["tipos-documento-financeiro"]`, `["condicoes-pagamento"]`, `["plano-contas", "receitas"]`, `["locais-estoque"]`, `["lotes-produto-item"]`
 - Colunas: `TABELA_NOTA_FISCAL_PRODUTO`, `TABELA_NOTA_FISCAL_SERVICO`, `TABELA_NOTA_FISCAL_COMPRA`, `TABELA_NFCE`
 
-Rascunho de importação é fluxo de várias etapas (`importar` → `rascunho/[id]` → pendências, fator, preço). Apagar o rascunho da UI no meio deixa a API com documento órfão; não há limpeza automática confirmada no front.
+Rascunho de importação é fluxo de várias etapas (`importar` → `rascunho/[id]` → pendências, fator, preço). Apagar o rascunho da UI no meio deixa a API com documento órfão; não há limpeza automática confirmada no front. No lançamento do produto da nota de entrada, e na edição da nota confirmada, a tela mostra a reforma tributária do cadastro vinculado (CST IBS/CBS, classificação, alíquotas, redução, diferimento e crédito presumido).
 
 ## Permissões / guards
 

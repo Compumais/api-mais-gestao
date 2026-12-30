@@ -34,16 +34,17 @@ import {
 	itemImportacaoSchema,
 } from "@/schemas/nota-fiscal.schema";
 import { hierarquiasService } from "@/services/hierarquias.service";
-import { produtosService } from "@/services/produtos.service";
 import {
 	type DadosImportacaoItem,
 	type NotaFiscalItemImportacao,
 	notaFiscalService,
 } from "@/services/nota-fiscal.service";
+import { produtosService } from "@/services/produtos.service";
 import { DialogCriarGrupoRapido } from "../dialog-criar-grupo-rapido";
 import { CampoCfopImportacao } from "./campo-cfop-importacao";
 import { CampoLocalEstoqueImportacao } from "./campo-local-estoque-importacao";
 import { CampoUnidadeMedidaImportacao } from "./campo-unidade-medida-importacao";
+import { VisualizacaoReformaTributariaProduto } from "./visualizacao-reforma-tributaria-produto";
 
 type ModalItemImportacaoProps = {
 	idempresa: string;
@@ -205,16 +206,25 @@ export function ModalItemImportacao({
 	});
 
 	const idprodutoVinculado = dados?.idproduto;
-	const { data: produtoVinculado } = useQuery({
-		queryKey: ["produto", idprodutoVinculado],
-		queryFn: () => produtosService.buscar(idprodutoVinculado!),
-		enabled: aberto && !!idprodutoVinculado,
-	});
+	const idprodutoVisualizacao =
+		idprodutoVinculado ??
+		(sugestoesHabilitadas ? dados?.produtoSugerido?.id : undefined);
+	const { data: produtoVinculado, isLoading: carregandoProdutoVinculado } =
+		useQuery({
+			queryKey: ["produto", idprodutoVisualizacao],
+			queryFn: () => {
+				if (!idprodutoVisualizacao) {
+					throw new Error("Produto não informado");
+				}
+				return produtosService.buscar(idprodutoVisualizacao);
+			},
+			enabled: aberto && !!idprodutoVisualizacao,
+		});
 	const xmlTemLote = (dados?.rastrosXml ?? []).some((rastro) =>
 		Boolean(rastro.numeroLote?.trim()),
 	);
 	const mostrarCamposLote =
-		produtoVinculado?.controlalote === 1 ||
+		(!!idprodutoVinculado && produtoVinculado?.controlalote === 1) ||
 		xmlTemLote ||
 		Boolean(dados?.rastrosXml?.[0]?.numeroLote);
 
@@ -258,6 +268,7 @@ export function ModalItemImportacao({
 
 			if (
 				exigirLote &&
+				!!idprodutoVinculado &&
 				produtoVinculado?.controlalote === 1 &&
 				!formData.numeroLote?.trim()
 			) {
@@ -410,6 +421,13 @@ export function ModalItemImportacao({
 								</p>
 							) : null}
 						</div>
+					) : null}
+
+					{idprodutoVisualizacao ? (
+						<VisualizacaoReformaTributariaProduto
+							produto={produtoVinculado}
+							carregando={carregandoProdutoVinculado}
+						/>
 					) : null}
 
 					<form
@@ -637,6 +655,7 @@ export function ModalItemImportacao({
 												<FieldLabel htmlFor="numeroLote">
 													Número do lote
 													{exigirLote &&
+													!!idprodutoVinculado &&
 													produtoVinculado?.controlalote === 1
 														? " *"
 														: ""}

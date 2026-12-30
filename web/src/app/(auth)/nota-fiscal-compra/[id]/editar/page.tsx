@@ -33,6 +33,7 @@ import {
 	CampoPlanoContasDespesa,
 } from "../../components/campos-financeiros-nf-compra";
 import { DialogRevalidarProdutos } from "../../components/dialog-revalidar-produtos";
+import { VisualizacaoReformaTributariaProdutoCadastro } from "../../components/importacao/visualizacao-reforma-tributaria-produto";
 
 const STATUS_CANCELADA = 2;
 const STATUS_CONFIRMADA = 1;
@@ -381,7 +382,9 @@ export default function EditarNotaFiscalCompraPage() {
 										/>
 									</Field>
 									<Field>
-										<FieldLabel htmlFor={`itens.${index}.cfop`}>CFOP</FieldLabel>
+										<FieldLabel htmlFor={`itens.${index}.cfop`}>
+											CFOP
+										</FieldLabel>
 										<Input
 											id={`itens.${index}.cfop`}
 											{...register(`itens.${index}.cfop`)}
@@ -403,12 +406,23 @@ export default function EditarNotaFiscalCompraPage() {
 											{...register(`itens.${index}.unidade`)}
 										/>
 									</Field>
-									{(data.itens[index]?.classtributariaibs ||
+									{(data.itens[index]?.cstibs ||
+										data.itens[index]?.classtributariaibs ||
 										data.itens[index]?.valoribs ||
 										data.itens[index]?.valorcbs ||
+										data.itens[index]?.dadosimportacao?.tributacao?.cstibs ||
 										data.itens[index]?.dadosimportacao?.tributacao
 											?.classtributariaibs) && (
 										<>
+											<Field>
+												<FieldLabel>CST IBS/CBS</FieldLabel>
+												<p className="text-sm font-mono">
+													{data.itens[index]?.cstibs ??
+														data.itens[index]?.dadosimportacao?.tributacao
+															?.cstibs ??
+														"-"}
+												</p>
+											</Field>
 											<Field>
 												<FieldLabel>cClassTrib</FieldLabel>
 												<p className="text-sm font-mono">
@@ -438,6 +452,13 @@ export default function EditarNotaFiscalCompraPage() {
 											</Field>
 										</>
 									)}
+									{data.itens[index]?.idproduto ? (
+										<div className="sm:col-span-2 lg:col-span-4">
+											<VisualizacaoReformaTributariaProdutoCadastro
+												idproduto={data.itens[index]?.idproduto}
+											/>
+										</div>
+									) : null}
 								</div>
 							))}
 						</div>
