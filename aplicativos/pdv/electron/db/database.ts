@@ -233,6 +233,11 @@ async function aplicarMigracoesLeves(database: Pool): Promise<void> {
 	if (!nomes.has("codigo")) {
 		await database.query("ALTER TABLE produto_cache ADD COLUMN codigo INTEGER");
 	}
+	if (!nomes.has("pesavel")) {
+		await database.query(
+			"ALTER TABLE produto_cache ADD COLUMN pesavel INTEGER NOT NULL DEFAULT 0",
+		);
+	}
 	const colunasFiscais: Array<{ nome: string; ddl: string }> = [
 		{ nome: "ncm", ddl: "ALTER TABLE produto_cache ADD COLUMN ncm TEXT" },
 		{ nome: "cest", ddl: "ALTER TABLE produto_cache ADD COLUMN cest TEXT" },

@@ -448,6 +448,7 @@ export async function listarProdutos(params: {
 		preco: number;
 		unidademedida: string | null;
 		idunidademedida: string | null;
+		pesavel: number;
 		ean: string | null;
 		codigo: number | null;
 		idgrupo: string | null;
@@ -488,6 +489,7 @@ export async function listarProdutos(params: {
 				preco?: number | string | null;
 				unidademedida?: string | null;
 				idunidademedida?: string | null;
+				pesavel?: number | null;
 				ean?: string | null;
 				codigo?: number | string | null;
 				idgrupo?: string | null;
@@ -522,6 +524,7 @@ export async function listarProdutos(params: {
 			preco: Number(p.preco ?? 0),
 			unidademedida: p.unidademedida ?? null,
 			idunidademedida: p.idunidademedida ?? null,
+			pesavel: Number(p.pesavel) === 1 ? 1 : 0,
 			ean: p.ean ?? null,
 			codigo: Number(p.codigo) > 0 ? Number(p.codigo) : null,
 			idgrupo: p.idgrupo ?? null,
@@ -585,6 +588,7 @@ export async function listarProdutos(params: {
 			preco?: number | string;
 			unidademedida?: string;
 			idunidademedida?: string;
+			pesavel?: number | null;
 			ean?: string;
 			codigoean?: string;
 			codigo?: number | string | null;
@@ -619,6 +623,7 @@ export async function listarProdutos(params: {
 		preco: Number(p.preco ?? 0),
 		unidademedida: p.unidademedida ?? null,
 		idunidademedida: p.idunidademedida ?? null,
+		pesavel: Number(p.pesavel) === 1 ? 1 : 0,
 		ean: p.ean ?? p.codigoean ?? null,
 		codigo: Number(p.codigo) > 0 ? Number(p.codigo) : null,
 		idgrupo: p.idgrupo ?? null,

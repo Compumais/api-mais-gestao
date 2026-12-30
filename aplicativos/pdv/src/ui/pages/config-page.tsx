@@ -2603,10 +2603,11 @@ export function ConfigPage() {
 											</Button>
 										</div>
 										<p className="sm:col-span-2 text-xs text-muted-foreground">
-											Produtos com a unidade de sistema KG (Quilograma) abrem a
-											tela de peso ao lançar em mesa, comanda ou balcão. Com a
-											integração ligada, se a balança responder o peso entra
-											sozinho; senão o operador digita.
+											Produtos com a unidade de sistema KG (Quilograma) ou
+											marcados como pesáveis abrem a tela de peso ao lançar em
+											mesa, comanda ou balcão. Com a integração ligada, se a
+											balança responder o peso entra sozinho; senão o operador
+											digita.
 											{statusBalanca ? ` ${statusBalanca.mensagem}.` : ""}
 										</p>
 									</CardContent>

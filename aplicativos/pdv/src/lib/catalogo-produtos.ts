@@ -1,15 +1,18 @@
+import type { PaginacaoProdutosPdv } from "./pdv-paginacao-produtos";
 import type { ProdutoLocal } from "./pdv-types";
 
 export type EstadoBuscaProdutos = {
 	termo: string;
 	produtos: ProdutoLocal[];
 	buscando: boolean;
+	paginacao: PaginacaoProdutosPdv;
 };
 
 export const ESTADO_BUSCA_PRODUTOS_VAZIO: EstadoBuscaProdutos = {
 	termo: "",
 	produtos: [],
 	buscando: false,
+	paginacao: { page: 1, limit: 24, total: 0, totalPages: 0 },
 };
 
 export function pareceCodigoBarras(valor: string): boolean {

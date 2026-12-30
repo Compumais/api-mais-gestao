@@ -75,6 +75,7 @@ import {
 	buscarProdutoPorCodigo,
 	buscarProdutoPorEan,
 	buscarProdutosLocal,
+	buscarProdutosLocalPaginado,
 	buscarUsuarioCachePorId,
 	buscarUsuarioCachePorLogin,
 	type ClienteVenda,
@@ -120,6 +121,8 @@ import {
 	listarPizzasLocal,
 	listarProdutosPorGrupo,
 	listarProdutosPorGrupoGourmet,
+	listarProdutosPorGrupoGourmetPaginado,
+	listarProdutosPorGrupoPaginado,
 	listarSangriasTurnoAberto,
 	registrarSangriaCaixa,
 	LIMITE_HISTORICO_VENDAS,
@@ -1814,6 +1817,10 @@ export const localApi = {
 		return buscarProdutosLocal(termo ?? "", 80);
 	},
 
+	async buscarProdutosPaginado(termo?: string, page?: number, limit?: number) {
+		return buscarProdutosLocalPaginado(termo ?? "", page ?? 1, limit ?? 24);
+	},
+
 	async listarAtalhos() {
 		return listarAtalhos();
 	},
@@ -1862,12 +1869,40 @@ export const localApi = {
 		return listarProdutosPorGrupo(idgrupo, termo ?? "", 200);
 	},
 
+	async listarProdutosPorGrupoPaginado(
+		idgrupo: string,
+		page?: number,
+		limit?: number,
+		termo?: string,
+	) {
+		return listarProdutosPorGrupoPaginado(
+			idgrupo,
+			page ?? 1,
+			limit ?? 24,
+			termo ?? "",
+		);
+	},
+
 	async listarGruposGourmet() {
 		return listarGruposGourmetLocal();
 	},
 
 	async listarProdutosPorGrupoGourmet(idgrupogourmet: string, termo?: string) {
 		return listarProdutosPorGrupoGourmet(idgrupogourmet, termo ?? "", 200);
+	},
+
+	async listarProdutosPorGrupoGourmetPaginado(
+		idgrupogourmet: string,
+		page?: number,
+		limit?: number,
+		termo?: string,
+	) {
+		return listarProdutosPorGrupoGourmetPaginado(
+			idgrupogourmet,
+			page ?? 1,
+			limit ?? 24,
+			termo ?? "",
+		);
 	},
 
 	async listarPizzas(excetoId?: string) {

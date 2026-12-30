@@ -1130,6 +1130,7 @@ export type ProdutoCatalogoPdv = {
 	idgrupo: string | null;
 	idgrupogourmet: string | null;
 	espizza: number | null;
+	pesavel: number | null;
 	imagem: string | null;
 	caminhoimagem: string | null;
 	imagemurl: string | null;
@@ -1201,6 +1202,7 @@ export async function listarProdutosCatalogoPdv({
 				idgrupo: produtos.idgrupo,
 				idgrupogourmet: produtos.idgrupogourmet,
 				espizza: produtos.espizza,
+				pesavel: produtos.pesavel,
 				imagem: produtos.imagem,
 				caminhoimagem: produtos.caminhoimagem,
 				imagemPai: produtoPai.imagem,
@@ -1268,6 +1270,7 @@ export async function listarProdutosCatalogoPdv({
 			idgrupo: row.idgrupo,
 			idgrupogourmet: row.idgrupogourmet,
 			espizza: row.espizza,
+			pesavel: row.pesavel,
 			imagem: imagemResolvida.imagem,
 			caminhoimagem: imagemResolvida.caminhoimagem,
 			imagemurl: imagemResolvida.caminhoimagem?.startsWith("/produtos/")
