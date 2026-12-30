@@ -11,7 +11,7 @@ Pastas em `src/app/(auth)/`:
 - `/clientes`, `/clientes/novo`, `/clientes/[id]/editar`
 - `/fornecedores`, `/fornecedores/novo`, `/fornecedores/[id]/editar`
 - `/compradores` e `/comissionados` — listagens; **não** estão no `nav-constants.ts` (atalho de menu não confirmado). As queries chamam `entidadesService.listar` só com `idempresa` e paginação. Filtro de papel “comprador”/“comissionado” não aparece nesse `listar`.
-- `/produtos`, `/produtos/novo`, `/produtos/[id]/editar`. Preço de venda é obrigatório no formulário enquanto `obrigatoriedade_preco_venda` estiver ligada (padrão) em `/configuracoes?tab=nota-entrada`. A exportação da tela escolhe entre a grade atual (padrão) e o modelo de importação.
+- `/produtos`, `/produtos/novo`, `/produtos/[id]/editar`. Preço de venda é obrigatório no formulário enquanto `obrigatoriedade_preco_venda` estiver ligada (padrão) em `/configuracoes?tab=nota-entrada`. A exportação da tela escolhe entre a grade atual (padrão) e o modelo de importação. A importação aceita as colunas da reforma tributária do cadastro e também os cabeçalhos `Classificação tributária (cClassTrib)`, `Alíquota IBS` e `Alíquota CBS`.
 - `/servicos`, `/servicos/novo`, `/servicos/[id]/editar`
 - `/grupos`, `/grupos/novo`, `/grupos/[id]/editar`
 - `/grupos-gourmet`, `/grupos-gourmet/novo`, `/grupos-gourmet/[id]/editar`
