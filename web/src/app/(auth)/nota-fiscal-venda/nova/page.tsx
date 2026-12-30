@@ -104,6 +104,10 @@ import {
 } from "@/services/nfe-emissao.service";
 import { produtosService } from "@/services/produtos.service";
 import {
+	aplicarTributacaoPadraoNaturezaNoItem,
+	naturezaPorCodigoCfop,
+} from "@/util/aplicar-tributacao-padrao-natureza-item";
+import {
 	calcularIcmsItemEmissao,
 	calcularTotaisFiscaisEmissaoNfe,
 	type TotaisFiscaisEmissaoNfe,
@@ -1677,7 +1681,17 @@ export default function NovaEmissaoNfePage() {
 		if (propagarItens) {
 			const itens = form.getValues("itens") ?? [];
 			if (itens.length > 0) {
-				replaceItens(itens.map((item) => ({ ...item, cfop: codigo })));
+				const usaCsosn = empresaUsaCsosn(empresaFiscal?.crt ?? 3);
+				const natureza = naturezaPorCodigoCfop(codigo, cfopsOperacao ?? []);
+				replaceItens(
+					itens.map((item) =>
+						aplicarTributacaoPadraoNaturezaNoItem(
+							{ ...item, cfop: codigo },
+							natureza,
+							usaCsosn,
+						),
+					),
+				);
 			}
 		}
 		await recalcularPrecosItensAposNatureza(codigo, snapshot);
@@ -4172,6 +4186,30 @@ export default function NovaEmissaoNfePage() {
 						id: cfop.id,
 						codigo: cfop.codigo,
 						tipovalorpreco: cfop.tipovalorpreco ?? null,
+						situacaotributaria:
+							typeof cfop.situacaotributaria === "string" ||
+							typeof cfop.situacaotributaria === "number"
+								? cfop.situacaotributaria
+								: null,
+						situacaotributariasn:
+							typeof cfop.situacaotributariasn === "string" ||
+							typeof cfop.situacaotributariasn === "number"
+								? cfop.situacaotributariasn
+								: null,
+						cstpis:
+							typeof cfop.cstpis === "string" || typeof cfop.cstpis === "number"
+								? cfop.cstpis
+								: null,
+						cstcofins:
+							typeof cfop.cstcofins === "string" ||
+							typeof cfop.cstcofins === "number"
+								? cfop.cstcofins
+								: null,
+						cstipisaida:
+							typeof cfop.cstipisaida === "string" ||
+							typeof cfop.cstipisaida === "number"
+								? cfop.cstipisaida
+								: null,
 					}))}
 				ufEmpresa={empresaFiscal?.uf ?? null}
 				devolucaoCompra={tipoDevolucaoAtivo === "compra"}

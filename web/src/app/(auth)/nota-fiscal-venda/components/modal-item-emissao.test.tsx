@@ -477,3 +477,116 @@ describe("ModalItemEmissao preço de custo ausente", () => {
 		expect(screen.queryByText("Informe o preço de inserção")).toBeNull();
 	});
 });
+
+const CFOP_CST_PADRAO = [
+	{
+		id: "cfop-5102",
+		codigo: "5102",
+		situacaotributaria: "40",
+		situacaotributariasn: "400",
+		cstpis: "01",
+		cstcofins: "01",
+		cstipisaida: "50",
+	},
+];
+
+describe("ModalItemEmissao CST da natureza", () => {
+	beforeEach(() => {
+		listarMock.mockReset();
+		buscarMock.mockReset();
+	});
+
+	it("aplica o CST padrão da natureza no item mesmo com CST no produto", async () => {
+		const usuario = userEvent.setup();
+		const onConfirmar = vi.fn();
+		const arroz = produtoFixture({
+			id: "prod-arroz",
+			nome: "Arroz Tipo 1",
+			situacaotributaria: "00",
+			cstpis: "07",
+			cstcofins: "07",
+		});
+		listarMock.mockResolvedValue({
+			data: [arroz],
+			paginacao: { page: 1, limit: 20, total: 1, totalPages: 1 },
+		});
+		buscarMock.mockResolvedValue(arroz);
+
+		renderModal({ onConfirmar, cfopsReferencia: CFOP_CST_PADRAO });
+
+		await usuario.type(
+			screen.getByPlaceholderText(
+				"Buscar por nome, código ou código de barras...",
+			),
+			"Arroz",
+		);
+		await usuario.click(
+			await screen.findByRole("button", { name: /Arroz Tipo 1/ }),
+		);
+
+		await waitFor(() => {
+			expect(
+				(screen.getByLabelText(/Vlr Unitário/) as HTMLInputElement).value,
+			).toBe("12.5");
+		});
+
+		await usuario.click(screen.getByRole("button", { name: "Adicionar item" }));
+
+		expect(onConfirmar).toHaveBeenCalledWith(
+			expect.objectContaining({
+				cst: "40",
+				cstPis: "01",
+				cstCofins: "01",
+				cstIpi: "50",
+				idcfop: "cfop-5102",
+			}),
+		);
+	});
+
+	it("mantém o CST do produto quando a natureza não tem padrão", async () => {
+		const usuario = userEvent.setup();
+		const onConfirmar = vi.fn();
+		const arroz = produtoFixture({
+			id: "prod-arroz",
+			nome: "Arroz Tipo 1",
+			situacaotributaria: "00",
+			cstpis: "07",
+		});
+		listarMock.mockResolvedValue({
+			data: [arroz],
+			paginacao: { page: 1, limit: 20, total: 1, totalPages: 1 },
+		});
+		buscarMock.mockResolvedValue(arroz);
+
+		renderModal({
+			onConfirmar,
+			cfopsReferencia: [{ id: "cfop-5102", codigo: "5102" }],
+		});
+
+		await usuario.type(
+			screen.getByPlaceholderText(
+				"Buscar por nome, código ou código de barras...",
+			),
+			"Arroz",
+		);
+		await usuario.click(
+			await screen.findByRole("button", { name: /Arroz Tipo 1/ }),
+		);
+
+		await waitFor(() => {
+			expect(
+				(screen.getByLabelText(/Vlr Unitário/) as HTMLInputElement).value,
+			).toBe("12.5");
+		});
+
+		await usuario.click(screen.getByRole("button", { name: "Adicionar item" }));
+
+		expect(onConfirmar).toHaveBeenCalledWith(
+			expect.objectContaining({
+				cst: "00",
+				cstPis: "07",
+				idcfop: "cfop-5102",
+			}),
+		);
+	});
+});

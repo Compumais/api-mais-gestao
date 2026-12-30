@@ -33,6 +33,11 @@ import { cestService } from "@/services/cest.service";
 import { type Produto, produtosService } from "@/services/produtos.service";
 import { taxaUfService } from "@/services/taxauf.service";
 import {
+	aplicarTributacaoPadraoNaturezaNoItem,
+	type NaturezaTributacaoPadraoItem,
+	naturezaPorCodigoCfop,
+} from "@/util/aplicar-tributacao-padrao-natureza-item";
+import {
 	cstSemIcmsProprio,
 	round2,
 } from "@/util/calcular-totais-fiscais-emissao-nfe";
@@ -122,11 +127,13 @@ interface ModalItemEmissaoProps {
 	itemParaEditar?: ItemNfe | null;
 	cfopSaidaPadrao?: string;
 	cfopOpcoes?: { value: string; label: string }[];
-	cfopsReferencia?: Array<{
-		id: string;
-		codigo: string;
-		tipovalorpreco?: number | null;
-	}>;
+	cfopsReferencia?: Array<
+		NaturezaTributacaoPadraoItem & {
+			id: string;
+			codigo: string;
+			tipovalorpreco?: number | null;
+		}
+	>;
 	ufEmpresa?: string | null;
 	devolucaoCompra?: boolean;
 	idlocalestoque?: string;
@@ -307,11 +314,19 @@ export function ModalItemEmissao({
 							itemNormalizado,
 							doCadastro,
 						);
+						const comNatureza = aplicarTributacaoPadraoNaturezaNoItem(
+							mesclado,
+							naturezaPorCodigoCfop(
+								mesclado.cfop || cfopSaidaPadrao,
+								cfopsReferencia,
+							),
+							usaCsosn,
+						);
 						setItem(
 							prepararItemEmissaoFormulario(
 								{
-									...mesclado,
-									...sugerirIcmsStPeloMva(mesclado),
+									...comNatureza,
+									...sugerirIcmsStPeloMva(comNatureza),
 								},
 								usaCsosn,
 							),
@@ -397,7 +412,17 @@ export function ModalItemEmissao({
 				tipovalorpreco,
 			);
 
-			const idCfopTributacao = produto.idcfopsaida || idCfopReferencia;
+			const naturezaItem =
+				naturezaPorCodigoCfop(itemMapeado.cfop || cfop, cfopsReferencia) ??
+				naturezaPorCodigoCfop(cfopSaidaPadrao, cfopsReferencia);
+			itemMapeado = aplicarTributacaoPadraoNaturezaNoItem(
+				itemMapeado,
+				naturezaItem,
+				usaCsosn,
+			);
+
+			const idCfopTributacao =
+				naturezaItem?.id || produto.idcfopsaida || idCfopReferencia;
 			if (!itemMapeado.cst && !itemMapeado.csosn && idCfopTributacao) {
 				try {
 					const tributacaoCfop = await produtosService.tributacaoPorCfop(
@@ -487,10 +512,12 @@ export function ModalItemEmissao({
 
 		const tributacao = normalizarTributacaoItemFormulario(item, usaCsosn);
 		const gtin = normalizarGtinItemFormulario({ ...item, ...tributacao });
+		const naturezaItem = naturezaPorCodigoCfop(item.cfop, cfopsReferencia);
 		const itemFinal = {
 			...item,
 			...tributacao,
 			...gtin,
+			...(naturezaItem?.id ? { idcfop: naturezaItem.id } : {}),
 			desconto: descontoInformado > 0 ? descontoInformado : undefined,
 			...sugerirIcmsStPeloMva({ ...item, ...tributacao }),
 		};
@@ -830,7 +857,15 @@ export function ModalItemEmissao({
 								<Combobox
 									options={cfopOpcoesUnicas}
 									value={item.cfop || undefined}
-									onChange={(v) => atualizarCampo("cfop", v)}
+									onChange={(v) =>
+										setItem((prev) =>
+											aplicarTributacaoPadraoNaturezaNoItem(
+												{ ...prev, cfop: v },
+												naturezaPorCodigoCfop(v, cfopsReferencia),
+												usaCsosn,
+											),
+										)
+									}
 									placeholder="Selecionar CFOP..."
 									searchPlaceholder="Buscar CFOP..."
 									emptyMessage="Nenhum CFOP encontrado."

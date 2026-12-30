@@ -45,6 +45,7 @@ export const itemNfeSchema = z.object({
 	ncm: z.string().min(1, "NCM obrigatório"),
 	cest: cestItemEmissaoSchema,
 	cfop: z.string().min(4, "CFOP obrigatório"),
+	idcfop: uuidOpcionalSchema,
 	unidade: z.string().min(1, "Unidade obrigatória"),
 	quantidade: z.coerce
 		.number({ error: "Quantidade inválida" })
@@ -58,6 +59,7 @@ export const itemNfeSchema = z.object({
 	orig: z.number().default(0),
 	cstPis: z.string().optional(),
 	cstCofins: z.string().optional(),
+	cstIpi: z.string().optional(),
 	aliquotaPis: z.number().optional(),
 	aliquotaCofins: z.number().optional(),
 	baseIcms: z.number().min(0).optional(),
