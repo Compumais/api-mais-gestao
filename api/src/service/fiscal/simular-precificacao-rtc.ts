@@ -9,9 +9,9 @@ import {
 import { buscarProdutoPorId } from "@/repositories/produtos-repositories.js";
 import {
 	ErroCalculoRtc,
-	simularPrecoMercadoriaRtc,
 	type SimulacaoPrecoRtc,
 } from "@/service/fiscal/aplicar-calculo-rtc.js";
+import { simularPrecoDoProdutoRtc } from "@/service/fiscal/simular-preco-produto-rtc.js";
 import { ErroCalculadoraRtc } from "@/lib/calculadora-rtc-client.js";
 import {
 	httpBadRequest,
@@ -26,12 +26,6 @@ export type PrecificacaoRtcResposta = SimulacaoPrecoRtc & {
 	uf: string;
 	municipioIbge: string;
 };
-
-function numeroOuNulo(valor: string | number | null | undefined): number | null {
-	if (valor == null || valor === "") return null;
-	const numero = typeof valor === "number" ? valor : Number(valor);
-	return Number.isFinite(numero) ? numero : null;
-}
 
 function textoMoeda(valor: number): string {
 	return valor.toFixed(2);
@@ -82,18 +76,10 @@ export async function simularPrecificacaoRtcService(params: {
 	const contexto = await carregarContexto(params);
 	if (!contexto.ok) return contexto.resposta;
 	try {
-		const simulacao = await simularPrecoMercadoriaRtc({
-			crt: contexto.fiscal.crt,
-			municipioIbge: contexto.fiscal.codigomunicipioibge,
-			uf: contexto.fiscal.uf,
-			simples: contexto.fiscal,
+		const simulacao = await simularPrecoDoProdutoRtc({
+			produto: contexto.produto,
+			fiscal: contexto.fiscal,
 			preco: params.preco,
-			ncm: contexto.produto.ncm,
-			cst: contexto.produto.cstibs,
-			cClassTrib: contexto.produto.classtributariaibs,
-			aliquotaIbs: numeroOuNulo(contexto.produto.aliquotaiibs),
-			aliquotaCbs: numeroOuNulo(contexto.produto.aliquotacbs),
-			descricao: contexto.produto.nome,
 		});
 		return httpOk({
 			...simulacao,

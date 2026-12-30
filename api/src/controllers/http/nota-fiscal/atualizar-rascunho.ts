@@ -20,9 +20,25 @@ const cabecalhoBodySchema = z.object({
 	idtipodocumento: z.string().optional().nullable(),
 	idoperacaofiscal: z.string().optional().nullable(),
 	observacao: z.string().optional().nullable(),
+	observacaoInterna: z.string().optional().nullable(),
 	entradasaida: z.string().optional().nullable(),
 	aplicarCfopItens: z.boolean().optional(),
 	aplicarLocalEstoqueItens: z.boolean().optional(),
+	duplicatas: z
+		.array(
+			z.object({
+				numero: z.string().optional(),
+				vencimento: z.string().optional(),
+				valor: z.string().optional(),
+			}),
+		)
+		.optional(),
+	incluirFornecedorAutomatico: z.boolean().optional(),
+	incluirTransportadoraAutomatico: z.boolean().optional(),
+	codigoFornecedorNaReferencia: z.boolean().optional(),
+	desconsiderarEan: z.boolean().optional(),
+	desconsiderarDescricao: z.boolean().optional(),
+	controlarLote: z.boolean().optional(),
 });
 
 const tributacaoSchema = z
@@ -38,6 +54,7 @@ const tributacaoSchema = z
 		pis: z.string().optional(),
 		cofins: z.string().optional(),
 		ipi: z.string().optional(),
+		cstipi: z.string().optional(),
 		origem: z.number().int().optional(),
 		baseicmsst: z.string().optional(),
 		icmsst: z.string().optional(),
@@ -79,6 +96,17 @@ const itemBodySchema = z.object({
 	unidadeEstoque: z.string().optional(),
 	codigoProduto: z.number().int().positive().optional(),
 	tributacao: tributacaoSchema,
+	rastrosXml: z
+		.array(
+			z.object({
+				numeroLote: z.string().optional(),
+				quantidadeLote: z.string().optional(),
+				dataFabricacao: z.string().optional(),
+				dataValidade: z.string().optional(),
+				codigoAgregacao: z.string().optional(),
+			}),
+		)
+		.optional(),
 });
 
 export async function atualizarRascunhoImportacao(
@@ -183,6 +211,7 @@ export async function atualizarItemRascunhoImportacao(
 					codigoProduto: dados.codigoProduto,
 				}),
 				...(dados.tributacao !== undefined && { tributacao: dados.tributacao }),
+				...(dados.rastrosXml !== undefined && { rastrosXml: dados.rastrosXml }),
 			},
 		});
 

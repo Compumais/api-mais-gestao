@@ -6,6 +6,8 @@ import { listarHierarquiasPorEmpresa } from "@/repositories/hierarquia-repositor
 import { buscarNcmPorCodigo } from "@/repositories/ncm-repositories.js";
 import { listarIdentificadoresProdutos } from "@/repositories/produtos-repositories.js";
 import { listarUnidadesMedidaPorEmpresa } from "@/repositories/unidade-medida-repositories.js";
+import { garantirCestsGlobais } from "@/util/cest-globais.js";
+import { garantirNcmsGlobais } from "@/util/ncm-globais.js";
 import {
 	COLUNAS_ALIQUOTA_PRODUTO,
 	type LinhaImportacaoProduto,
@@ -45,6 +47,9 @@ export async function resolverProdutosImportacao(parametros: {
 	validacao: ResultadoValidacaoImportacaoProdutos;
 }): Promise<ProdutoImportacaoResolvido[]> {
 	const { idempresa, validacao } = parametros;
+
+	await garantirCestsGlobais();
+	await garantirNcmsGlobais();
 
 	const [grupos, unidades, identificadores] = await Promise.all([
 		listarHierarquiasPorEmpresa(idempresa),
@@ -153,6 +158,11 @@ export async function resolverProdutosImportacao(parametros: {
 		}
 
 		const ncm = linha.ncm ? await buscarNcm(linha.ncm) : undefined;
+		if (linha.ncm && !ncm) {
+			erros.push(
+				`NCM "${linha.ncm}" não encontrado na tabela oficial vigente`,
+			);
+		}
 		let cestRegistro:
 			| Awaited<ReturnType<typeof buscarCestPorCodigo>>
 			| undefined;

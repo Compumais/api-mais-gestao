@@ -2,6 +2,7 @@ import {
 	ArrowLeft,
 	MessageSquareText,
 	Minus,
+	Pencil,
 	Plus,
 	ShoppingCart,
 	Tag,
@@ -29,6 +30,14 @@ import {
 	rotuloModelo,
 	type StatusContext,
 } from "@/lib/pdv-types";
+import {
+	PDV_PRODUTOS_POR_PAGINA,
+	type PaginaProdutosPdv,
+	type PaginacaoProdutosPdv,
+	paginaAposBuscaOuFiltro,
+	paginaProdutosPdvValida,
+	paginarListaLocal,
+} from "@/lib/pdv-paginacao-produtos";
 import { produtoEhPizza } from "@/lib/pizza-meio-a-meio";
 import { devePedirPeso, formatarQuantidade } from "@/lib/produto-kg";
 import { teclaCorresponde } from "@/lib/teclas-funcao";
@@ -53,6 +62,7 @@ import { DialogQuantidadePeso } from "@/ui/components/dialog-quantidade-peso";
 import { DialogRejeicaoNfce } from "@/ui/components/dialog-rejeicao-nfce";
 import { FunctionBar } from "@/ui/components/function-bar";
 import { GrupoGourmetCard } from "@/ui/components/grupo-gourmet-card";
+import { PdvPaginacaoProdutos } from "@/ui/components/pdv-paginacao-produtos";
 import { PdvShell } from "@/ui/components/pdv-shell";
 import { ProdutoCard } from "@/ui/components/produto-card";
 import { SeletorLayoutCatalogo } from "@/ui/components/seletor-layout-catalogo";
@@ -75,7 +85,7 @@ type Item = {
 
 export function BalcaoPage() {
 	const navigate = useNavigate();
-	const { status } = useOutletContext<StatusContext>();
+	const { status, refresh } = useOutletContext<StatusContext>();
 	const rotulo = rotuloModelo(status?.modeloAtendimento);
 	const gourmet = Boolean(status?.moduloGourmet);
 	const bloqueado = secundarioDesconectado(status);
@@ -96,6 +106,15 @@ export function BalcaoPage() {
 	const [loading, setLoading] = useState(false);
 	const [pizzaPrimeiro, setPizzaPrimeiro] = useState<ProdutoLocal | null>(null);
 	const [produtoPeso, setProdutoPeso] = useState<ProdutoLocal | null>(null);
+	const [chavePesoEdicao, setChavePesoEdicao] = useState<string | null>(null);
+	const [paginaCatalogo, setPaginaCatalogo] = useState(1);
+	const [paginacaoGrupo, setPaginacaoGrupo] = useState<PaginacaoProdutosPdv>({
+		page: 1,
+		limit: PDV_PRODUTOS_POR_PAGINA,
+		total: 0,
+		totalPages: 0,
+	});
+	const [paginaAtalhos, setPaginaAtalhos] = useState(1);
 	const [obsFilaChave, setObsFilaChave] = useState<string | null>(null);
 	const [fechando, setFechando] = useState(false);
 	const [sangriaAberta, setSangriaAberta] = useState(false);
@@ -105,7 +124,10 @@ export function BalcaoPage() {
 
 	useEscapeFechaModal(Boolean(rejeicaoNfce), () => setRejeicaoNfce(null));
 	useEscapeFechaModal(Boolean(pizzaPrimeiro), () => setPizzaPrimeiro(null));
-	useEscapeFechaModal(Boolean(produtoPeso), () => setProdutoPeso(null));
+	useEscapeFechaModal(Boolean(produtoPeso), () => {
+		setProdutoPeso(null);
+		setChavePesoEdicao(null);
+	});
 	useEscapeFechaModal(Boolean(obsFilaChave), () => setObsFilaChave(null));
 
 	const total = useMemo(
@@ -115,6 +137,10 @@ export function BalcaoPage() {
 	const modoCatalogo = obterModoCatalogoProdutos(
 		buscaProdutos.termo,
 		Boolean(grupoAtivo),
+	);
+	const atalhosPaginados = useMemo(
+		() => paginarListaLocal(atalhos, paginaAtalhos),
+		[atalhos, paginaAtalhos],
 	);
 
 	useEffect(() => {
@@ -147,22 +173,48 @@ export function BalcaoPage() {
 		});
 	}, [gourmet]);
 
-	async function abrirGrupo(grupo: GrupoLocal) {
-		setGrupoAtivo(grupo);
-		setProdutos([]);
+	useEffect(() => {
+		setPaginaCatalogo(paginaAposBuscaOuFiltro());
+	}, [buscaProdutos.termo]);
+
+	useEffect(() => {
+		if (!grupoAtivo || modoCatalogo !== "produtos") return;
+		void carregarProdutosGrupo(grupoAtivo, paginaCatalogo);
+		// biome-ignore lint/correctness/useExhaustiveDependencies: recarrega só quando grupo/página mudam
+	}, [grupoAtivo, paginaCatalogo, modoCatalogo, gourmet]);
+
+	async function carregarProdutosGrupo(grupo: GrupoLocal, pagina: number) {
 		setCarregandoProdutos(true);
 		try {
-			setProdutos(
-				await pdvInvoke<ProdutoLocal[]>(
-					gourmet ? "listarProdutosPorGrupoGourmet" : "listarProdutosPorGrupo",
-					grupo.id,
-				),
+			const resultado = await pdvInvoke<PaginaProdutosPdv<ProdutoLocal>>(
+				gourmet
+					? "listarProdutosPorGrupoGourmetPaginado"
+					: "listarProdutosPorGrupoPaginado",
+				grupo.id,
+				pagina,
+				PDV_PRODUTOS_POR_PAGINA,
 			);
+			const paginaValida = paginaProdutosPdvValida(
+				pagina,
+				resultado.paginacao.totalPages,
+			);
+			if (paginaValida !== pagina) {
+				setPaginaCatalogo(paginaValida);
+				return;
+			}
+			setProdutos(resultado.produtos);
+			setPaginacaoGrupo(resultado.paginacao);
 		} catch (err) {
 			setMsg(err instanceof Error ? err.message : "Erro ao carregar produtos");
 		} finally {
 			setCarregandoProdutos(false);
 		}
+	}
+
+	function abrirGrupo(grupo: GrupoLocal) {
+		setGrupoAtivo(grupo);
+		setProdutos([]);
+		setPaginaCatalogo(paginaAposBuscaOuFiltro());
 	}
 
 	function adicionarLinha(item: Item) {
@@ -176,12 +228,14 @@ export function BalcaoPage() {
 		espizza?: number | null;
 		unidademedida?: string | null;
 		idunidademedida?: string | null;
+		pesavel?: number | null;
 	}) {
 		if (gourmet && produtoEhPizza(produto)) {
 			setPizzaPrimeiro(produto as ProdutoLocal);
 			return;
 		}
 		if (devePedirPeso(produto)) {
+			setChavePesoEdicao(null);
 			setProdutoPeso(produto as ProdutoLocal);
 			return;
 		}
@@ -220,16 +274,46 @@ export function BalcaoPage() {
 
 	function confirmarPeso(quantidade: number) {
 		const produto = produtoPeso;
+		const chaveEdicao = chavePesoEdicao;
 		setProdutoPeso(null);
-		if (!produto || quantidade <= 0) return;
+		setChavePesoEdicao(null);
+		if (quantidade <= 0) return;
+		if (chaveEdicao) {
+			setItens((prev) =>
+				prev.map((item) =>
+					item.chave === chaveEdicao
+						? {
+								...item,
+								quantidade,
+								precototal: Math.round(quantidade * item.precounitario * 100) / 100,
+							}
+						: item,
+				),
+			);
+			return;
+		}
+		if (!produto) return;
 		adicionarLinha({
 			chave: crypto.randomUUID(),
 			idproduto: produto.id,
 			descricao: produto.descricao,
 			quantidade,
 			precounitario: produto.preco,
-			precototal: quantidade * produto.preco,
+			precototal: Math.round(quantidade * produto.preco * 100) / 100,
 			pesado: true,
+		});
+	}
+
+	function editarPeso(item: Item) {
+		setChavePesoEdicao(item.chave);
+		setProdutoPeso({
+			id: item.idproduto,
+			descricao: item.descricao,
+			preco: item.precounitario,
+			unidademedida: "KG",
+			idunidademedida: null,
+			ean: null,
+			idgrupo: null,
 		});
 	}
 
@@ -533,6 +617,7 @@ export function BalcaoPage() {
 							onProduto={(produto) => adicionarProdutoSimples(produto)}
 							resultadosExternos
 							onBuscaChange={setBuscaProdutos}
+							paginaCatalogo={paginaCatalogo}
 							pausado={
 								pagando ||
 								fechando ||
@@ -600,6 +685,22 @@ export function BalcaoPage() {
 										</p>
 									) : null}
 								</div>
+								<PdvPaginacaoProdutos
+									paginacao={buscaProdutos.paginacao}
+									onAnterior={() =>
+										setPaginaCatalogo((atual) => Math.max(1, atual - 1))
+									}
+									onProxima={() =>
+										setPaginaCatalogo((atual) =>
+											buscaProdutos.paginacao.totalPages > 0
+												? Math.min(
+														buscaProdutos.paginacao.totalPages,
+														atual + 1,
+													)
+												: atual,
+										)
+									}
+								/>
 							</div>
 						) : modoCatalogo === "grupos" ? (
 							<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto">
@@ -641,7 +742,7 @@ export function BalcaoPage() {
 										<div
 											className={classeContainerCatalogo(layoutCatalogo, "balcao")}
 										>
-											{atalhos.map((p) => (
+											{atalhosPaginados.produtos.map((p) => (
 												<ProdutoCard
 													key={`atalho-${p.id}`}
 													produto={p}
@@ -651,6 +752,22 @@ export function BalcaoPage() {
 												/>
 											))}
 										</div>
+										<PdvPaginacaoProdutos
+											paginacao={atalhosPaginados.paginacao}
+											onAnterior={() =>
+												setPaginaAtalhos((atual) => Math.max(1, atual - 1))
+											}
+											onProxima={() =>
+												setPaginaAtalhos((atual) =>
+													atalhosPaginados.paginacao.totalPages > 0
+														? Math.min(
+																atalhosPaginados.paginacao.totalPages,
+																atual + 1,
+															)
+														: atual,
+												)
+											}
+										/>
 									</div>
 								)}
 							</div>
@@ -711,6 +828,19 @@ export function BalcaoPage() {
 										</p>
 									)}
 								</div>
+								<PdvPaginacaoProdutos
+									paginacao={paginacaoGrupo}
+									onAnterior={() =>
+										setPaginaCatalogo((atual) => Math.max(1, atual - 1))
+									}
+									onProxima={() =>
+										setPaginaCatalogo((atual) =>
+											paginacaoGrupo.totalPages > 0
+												? Math.min(paginacaoGrupo.totalPages, atual + 1)
+												: atual,
+										)
+									}
+								/>
 							</>
 						)}
 				</section>
@@ -742,7 +872,8 @@ export function BalcaoPage() {
 											{item.descricao}
 										</div>
 										<p className="mt-1 text-xs text-muted-foreground">
-											{money(item.precounitario)} un.
+											{money(item.precounitario)}
+											{item.pesado ? "/kg" : " un."}
 										</p>
 									</div>
 									<Button
@@ -762,6 +893,32 @@ export function BalcaoPage() {
 									</p>
 								) : null}
 								<div className="mt-3 flex items-center justify-between gap-2">
+									{item.pesado ? (
+										<div className="flex items-center gap-2">
+											<span className="text-xs font-semibold tabular-nums">
+												{formatarQuantidade(item.quantidade)} kg
+											</span>
+											<Button
+												size="icon"
+												variant="outline"
+												className="size-7"
+												title="Editar peso"
+												onClick={() => editarPeso(item)}
+											>
+												<Pencil className="size-3.5" />
+												<span className="sr-only">Editar peso</span>
+											</Button>
+											<Button
+												size="icon"
+												variant="ghost"
+												className="size-7"
+												onClick={() => alterarQtd(item.chave, -1)}
+											>
+												<Minus className="size-3.5" />
+												<span className="sr-only">Remover item</span>
+											</Button>
+										</div>
+									) : (
 									<div className="flex items-center rounded-lg border bg-muted/40 p-0.5">
 										<Button
 											size="icon"
@@ -774,19 +931,18 @@ export function BalcaoPage() {
 										</Button>
 										<span className="min-w-12 text-center text-xs font-semibold tabular-nums">
 											{formatarQuantidade(item.quantidade)}
-											{item.pesado ? " kg" : ""}
 										</span>
 										<Button
 											size="icon"
 											variant="ghost"
 											className="size-7"
-											disabled={item.pesado}
 											onClick={() => alterarQtd(item.chave, 1)}
 										>
 											<Plus className="size-3.5" />
 											<span className="sr-only">Aumentar quantidade</span>
 										</Button>
 									</div>
+									)}
 									<span className="text-sm font-bold">
 										{money(item.precototal)}
 									</span>
@@ -919,7 +1075,15 @@ export function BalcaoPage() {
 			{produtoPeso && (
 				<DialogQuantidadePeso
 					produto={produtoPeso}
-					onCancelar={() => setProdutoPeso(null)}
+					pesoInicial={
+						chavePesoEdicao
+							? itens.find((item) => item.chave === chavePesoEdicao)?.quantidade
+							: undefined
+					}
+					onCancelar={() => {
+						setProdutoPeso(null);
+						setChavePesoEdicao(null);
+					}}
 					onConfirmar={confirmarPeso}
 				/>
 			)}

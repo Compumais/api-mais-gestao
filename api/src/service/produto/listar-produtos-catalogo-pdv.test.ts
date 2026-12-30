@@ -28,6 +28,7 @@ describe("listarProdutosCatalogoPdvService", () => {
 					idgrupo: "g1",
 					idgrupogourmet: null,
 					espizza: 0,
+					pesavel: 0,
 					imagem: null,
 					caminhoimagem: null,
 					imagemurl: null,

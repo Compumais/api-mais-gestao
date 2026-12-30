@@ -34,6 +34,17 @@ Instale e execute sempre dentro do pacote (`api/`, `web/` ou `pdv/`). Não mistu
 
 Não duplique código entre pacotes. Não crie pacote compartilhado sem solicitação explícita.
 
+## Alterações com feature flag
+
+A partir de 2026-12-29, toda alteração de comportamento no Mais Gestão segue esta regra:
+
+- Implementar a funcionalidade nova.
+- Manter o comportamento antigo acessível.
+- Expor ativar/desativar por feature flag ou configuração persistida (em geral por empresa).
+- Não substituir um comportamento existente sem deixar o caminho antigo disponível por configuração, salvo impossibilidade técnica justificada no relatório da alteração.
+
+O padrão da flag deve preservar o comportamento já em uso, salvo decisão explícita em contrário documentada no relatório.
+
 ## Invariantes — não remover
 
 - Autenticação multi-empresa com Better Auth e vínculo usuário–empresa.

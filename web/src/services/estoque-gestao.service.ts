@@ -54,6 +54,22 @@ export interface ResultadoBaixaEstoqueVenda {
 		erro?: string;
 		pendencias?: Array<{ codigo: string; mensagem: string }>;
 	};
+	emissaoNfe?: {
+		emitida: boolean;
+		modelo?: "55";
+		idnotafiscal?: string;
+		chave?: string;
+		protocolo?: string;
+		cStat?: string;
+		xMotivo?: string;
+		erro?: string;
+		pendencias?: Array<{ codigo: string; mensagem: string }>;
+	};
+	modelo?: "55" | "65";
+	idnotafiscal?: string;
+	chave?: string;
+	erro?: string;
+	pendencias?: Array<{ codigo: string; mensagem: string }>;
 }
 
 export interface ResultadoAjusteEstoqueEmMassa {

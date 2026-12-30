@@ -28,11 +28,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import {
-	Field,
-	FieldGroup,
-	FieldLabel,
-} from "@/components/ui/field";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { MoneyInput } from "@/components/ui/money-input";
 import {
 	Select,
@@ -41,6 +37,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import { useEmitirNfe55Cnpj } from "@/hooks/use-configuracao-pdv";
 import { useEmpresa } from "@/hooks/use-empresa";
 import { useNfceAmbientePdv } from "@/hooks/use-nfce-ambiente-pdv";
 import {
@@ -137,9 +134,8 @@ export function PagamentoPdvDialog({
 }: PagamentoPdvDialogProps) {
 	const [passo, setPasso] = useState<PassoPagamento>("selecao");
 	const [pagamentos, setPagamentos] = useState<PagamentoParcialPdv[]>([]);
-	const [meioSelecionado, setMeioSelecionado] = useState<MeioPagamentoPdv | null>(
-		null,
-	);
+	const [meioSelecionado, setMeioSelecionado] =
+		useState<MeioPagamentoPdv | null>(null);
 	const [formaErpSelecionada, setFormaErpSelecionada] =
 		useState<TipoDocumentoFinanceiro | null>(null);
 	const [identidade, setIdentidade] = useState("");
@@ -221,6 +217,13 @@ export function PagamentoPdvDialog({
 	const exigeCliente =
 		pagamentoPdvExigeCliente(pagamentos) ||
 		(formaErpSelecionada?.aprazo === 1 && passo === "valor");
+	const emitirNfe55Cnpj = useEmitirNfe55Cnpj(empresa?.id);
+	const clienteSelecionado = clientes.find((c) => c.id === identidade);
+	const documentoCliente = (clienteSelecionado?.cnpjcpf ?? "").replace(
+		/\D/g,
+		"",
+	);
+	const clienteCnpj = documentoCliente.length === 14;
 
 	const descontoNum = parseValor(desconto);
 	const taxaServicoNum = parseValor(taxaServico);
@@ -396,7 +399,9 @@ export function PagamentoPdvDialog({
 				couvert: couvertNum,
 			}),
 			...(identidade.trim() ? { identidade: identidade.trim() } : {}),
-			...(idcondicaopagto.trim() ? { idcondicaopagto: idcondicaopagto.trim() } : {}),
+			...(idcondicaopagto.trim()
+				? { idcondicaopagto: idcondicaopagto.trim() }
+				: {}),
 			...(extrairPagamentosErpForm(pagamentosFinais).length > 0
 				? { pagamentosErp: extrairPagamentosErpForm(pagamentosFinais) }
 				: {}),
@@ -414,8 +419,7 @@ export function PagamentoPdvDialog({
 							quantidade: item.quantidade,
 							precounitario: item.precounitario,
 							pago:
-								itemContaMesaEstaPago(item) ||
-								idsPagosNestafatia.has(item.id),
+								itemContaMesaEstaPago(item) || idsPagosNestafatia.has(item.id),
 						}))
 					: itens;
 
@@ -517,6 +521,13 @@ export function PagamentoPdvDialog({
 										emptyMessage="Nenhum cliente encontrado."
 										disabled={processando}
 									/>
+									{clienteCnpj ? (
+										<p className="text-xs text-amber-700 dark:text-amber-400">
+											{emitirNfe55Cnpj
+												? "Esta venda sairá em NF-e 55. O DANFE será aberto após a autorização."
+												: "Cliente com CNPJ exige NF-e 55. Ative a opção nas configurações do PDV ou remova o cliente para vender como consumidor."}
+										</p>
+									) : null}
 								</Field>
 								<Field>
 									<FieldLabel>Condição de pagamento</FieldLabel>
@@ -758,8 +769,16 @@ export function PagamentoPdvDialog({
 										disabled={processando}
 									/>
 									<p className="text-xs text-muted-foreground">
-										Obrigatório para gerar contas a receber do pagamento a prazo.
+										Obrigatório para gerar contas a receber do pagamento a
+										prazo.
 									</p>
+									{clienteCnpj ? (
+										<p className="text-xs text-amber-700 dark:text-amber-400">
+											{emitirNfe55Cnpj
+												? "Esta venda sairá em NF-e 55. O DANFE será aberto após a autorização."
+												: "Cliente com CNPJ exige NF-e 55. Ative a opção nas configurações do PDV ou remova o cliente para vender como consumidor."}
+										</p>
+									) : null}
 								</Field>
 								<Field>
 									<FieldLabel>Condição de pagamento</FieldLabel>
@@ -788,49 +807,83 @@ export function PagamentoPdvDialog({
 							</FieldGroup>
 						)}
 
+						{!exigeCliente && passo === "selecao" && (
+							<FieldGroup className="gap-3 rounded-lg border p-3">
+								<Field>
+									<FieldLabel>Cliente (opcional)</FieldLabel>
+									<Combobox
+										options={opcoesClientes}
+										value={identidade}
+										onChange={setIdentidade}
+										placeholder="Consumidor não identificado"
+										searchPlaceholder="Buscar cliente..."
+										emptyMessage="Nenhum cliente encontrado."
+										disabled={processando}
+									/>
+									{clienteCnpj ? (
+										<p className="text-xs text-amber-700 dark:text-amber-400">
+											{emitirNfe55Cnpj
+												? "Esta venda sairá em NF-e 55. O DANFE será aberto após a autorização."
+												: "Cliente com CNPJ exige NF-e 55. Ative a opção nas configurações do PDV ou remova o cliente para vender como consumidor."}
+										</p>
+									) : null}
+								</Field>
+							</FieldGroup>
+						)}
+
 						{!modoFatiaItens && (
-							<Collapsible open={ajustesAbertos} onOpenChange={setAjustesAbertos}>
-							<CollapsibleTrigger asChild>
-								<Button type="button" variant="ghost" className="w-full">
-									{ajustesAbertos ? "Ocultar ajustes" : "Desconto, taxa e couvert"}
-								</Button>
-							</CollapsibleTrigger>
-							<CollapsibleContent>
-								<FieldGroup className="mt-2 gap-3">
-									<Field>
-										<FieldLabel>Desconto</FieldLabel>
-										<MoneyInput
-											value={desconto}
-											onChange={setDesconto}
-											placeholder="R$ 0,00"
-										/>
-									</Field>
-									<Field>
-										<FieldLabel>Taxa de serviço</FieldLabel>
-										<MoneyInput
-											value={taxaServico}
-											onChange={setTaxaServico}
-											placeholder="R$ 0,00"
-										/>
-									</Field>
-									<Field>
-										<FieldLabel>Couvert artístico</FieldLabel>
-										<MoneyInput
-											value={couvert}
-											onChange={setCouvert}
-											placeholder="R$ 0,00"
-										/>
-									</Field>
-								</FieldGroup>
-							</CollapsibleContent>
-						</Collapsible>
+							<Collapsible
+								open={ajustesAbertos}
+								onOpenChange={setAjustesAbertos}
+							>
+								<CollapsibleTrigger asChild>
+									<Button type="button" variant="ghost" className="w-full">
+										{ajustesAbertos
+											? "Ocultar ajustes"
+											: "Desconto, taxa e couvert"}
+									</Button>
+								</CollapsibleTrigger>
+								<CollapsibleContent>
+									<FieldGroup className="mt-2 gap-3">
+										<Field>
+											<FieldLabel>Desconto</FieldLabel>
+											<MoneyInput
+												value={desconto}
+												onChange={setDesconto}
+												placeholder="R$ 0,00"
+											/>
+										</Field>
+										<Field>
+											<FieldLabel>Taxa de serviço</FieldLabel>
+											<MoneyInput
+												value={taxaServico}
+												onChange={setTaxaServico}
+												placeholder="R$ 0,00"
+											/>
+										</Field>
+										<Field>
+											<FieldLabel>Couvert artístico</FieldLabel>
+											<MoneyInput
+												value={couvert}
+												onChange={setCouvert}
+												placeholder="R$ 0,00"
+											/>
+										</Field>
+									</FieldGroup>
+								</CollapsibleContent>
+							</Collapsible>
 						)}
 
 						{modoFatiaItens && (
-							<Collapsible open={ajustesAbertos} onOpenChange={setAjustesAbertos}>
+							<Collapsible
+								open={ajustesAbertos}
+								onOpenChange={setAjustesAbertos}
+							>
 								<CollapsibleTrigger asChild>
 									<Button type="button" variant="ghost" className="w-full">
-										{ajustesAbertos ? "Ocultar ajustes" : "Desconto, taxa e couvert"}
+										{ajustesAbertos
+											? "Ocultar ajustes"
+											: "Desconto, taxa e couvert"}
 									</Button>
 								</CollapsibleTrigger>
 								<CollapsibleContent>

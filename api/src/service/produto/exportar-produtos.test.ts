@@ -99,6 +99,7 @@ describe("exportarProdutosService", () => {
 			expect(csv).toContain("1,6500");
 			expect(csv).toContain(";inativo;");
 			expect(csv).toContain("'=2+2");
+			expect(csv).toContain(";0100203;");
 			expect(resultado.body.filename).toBe("produtos-para-importacao.csv");
 
 			const validacaoReimportacao = await validarArquivoImportacaoProdutos(
@@ -108,6 +109,136 @@ describe("exportarProdutosService", () => {
 			expect(validacaoReimportacao.errosGerais).toEqual([]);
 			expect(validacaoReimportacao.totalProdutos).toBe(1);
 			expect(validacaoReimportacao.produtos[0]?.inativo).toBe(1);
+		}
+	});
+
+	it("exporta produto de exemplo e reimporta CSV e XLSX sem erro nem perda dos campos do modelo", async () => {
+		const produtoExemplo = {
+			...produtoFiscal,
+			codigo: 1,
+			ean: "7891000055120",
+			referencia: "REF01",
+			nome: "Refrigerante 2L",
+			grupo: "BEBIDAS",
+			unidademedida: "UN",
+			preco: "9.90",
+			custoaquisicao: "5.50",
+			ncm: "22021000",
+			cestExportacao: "0302300",
+			origem: 0,
+			percentualmva: "40.00",
+			quantidadepadrao: 10,
+			inativo: 0,
+			cfopEntradaExportacao: "1102",
+			tipoproduto: "04",
+			situacaotributariasnentrada: "00",
+			cfopSaidaExportacao: "5102",
+			cfopNfceExportacao: "5102",
+			situacaotributaria: "00",
+			situacaotributariasn: "102",
+			tributacaoespecial: "00",
+			tributacaosn: "102",
+			cstipientrada: "00",
+			cstipisaida: "50",
+			cstpisentrada: "50",
+			cstcofinsentrada: "50",
+			cstpis: "01",
+			cstcofins: "01",
+			aliquotaicmsinterna: "18.00",
+			aliquotaicmsdiferencialentrada: "4.00",
+			aliquotareducaoicmsnfcesat: "0.00",
+			aliquotafcpnf: "2.00",
+			ultimaaliquotaicmsst: "18.00",
+			ultimaaliquotafcpst: "2.00",
+			aliquotapis: "1.65",
+			aliquotapisentrada: "1.65",
+			aliquotacofins: "7.60",
+			aliquotaconfinsentrada: "7.60",
+			aliquotapisconfinssaidapreco: "9.25",
+			aliquotapisconfinsentradapreco: "9.25",
+			aliquotaiss: "0.00",
+		} as ProdutoParaExportacao;
+
+		vi.mocked(
+			entidadeRepository.verificarUsuarioPertenceEmpresa,
+		).mockResolvedValue(true);
+		vi.mocked(
+			produtosRepository.listarTodosProdutosParaExportacao,
+		).mockResolvedValue([produtoExemplo]);
+
+		const esperado = {
+			codigo: 1,
+			ean: "7891000055120",
+			referencia: "REF01",
+			nome: "Refrigerante 2L",
+			grupo: "BEBIDAS",
+			unidade: "UN",
+			preco: "9.90",
+			custo: "5.50",
+			ncm: "22021000",
+			cest: "0302300",
+			origem: 0,
+			mva: "40.00",
+			estoque: 10,
+			inativo: 0,
+			cfopEntrada: "1102",
+			tipoproduto: "04",
+			situacaotributariasnentrada: "00",
+			cfopSaida: "5102",
+			cfopNfce: "5102",
+			cst: "00",
+			csosn: "102",
+			tributacaoespecial: "00",
+			tributacaosn: "102",
+			cstipientrada: "00",
+			cstipisaida: "50",
+			cstpisentrada: "50",
+			cstcofinsentrada: "50",
+			cstpis: "01",
+			cstcofins: "01",
+			aliquotas: {
+				aliquotaicmsinterna: "18.00",
+				aliquotaicmsdiferencialentrada: "4.00",
+				aliquotareducaoicmsnfcesat: "0.00",
+				aliquotafcpnf: "2.00",
+				ultimaaliquotaicmsst: "18.00",
+				ultimaaliquotafcpst: "2.00",
+				aliquotapis: "1.65",
+				aliquotapisentrada: "1.65",
+				aliquotacofins: "7.60",
+				aliquotaconfinsentrada: "7.60",
+				aliquotapisconfinssaidapreco: "9.25",
+				aliquotapisconfinsentradapreco: "9.25",
+				aliquotaiss: "0.00",
+			},
+		};
+
+		for (const formato of ["csv", "xlsx"] as const) {
+			const resultado = await exportarProdutosService({
+				idusuario: "usuario-1",
+				idempresa: "empresa-1",
+				formato,
+			});
+
+			expect(resultado.success).toBe(true);
+			if (!resultado.success || !resultado.body) {
+				continue;
+			}
+
+			const conteudo =
+				formato === "csv"
+					? resultado.body.content.toString("utf-8")
+					: resultado.body.content.toString("base64");
+			const validacao = await validarArquivoImportacaoProdutos(
+				formato,
+				conteudo,
+			);
+
+			expect(validacao.errosGerais).toEqual([]);
+			expect(validacao.totalErros).toBe(0);
+			expect(validacao.produtos).toHaveLength(1);
+			expect(validacao.produtos[0]).toMatchObject(esperado);
+			expect(validacao.produtos[0]?.erros).toEqual([]);
 		}
 	});
 
@@ -146,6 +277,94 @@ describe("exportarProdutosService", () => {
 			expect(resultado.body.filename).toBe("produtos-para-importacao.xlsx");
 		}
 	});
+
+	it("exporta o CEST do cadastro (idcest) e ignora o inteiro legado defasado", async () => {
+		vi.mocked(
+			entidadeRepository.verificarUsuarioPertenceEmpresa,
+		).mockResolvedValue(true);
+		vi.mocked(
+			produtosRepository.listarTodosProdutosParaExportacao,
+		).mockResolvedValue([
+			{
+				...produtoFiscal,
+				codigo: 21,
+				nome: "Produto 21",
+				cest: 302100,
+				cestExportacao: "0302300",
+			} as ProdutoParaExportacao,
+			{
+				...produtoFiscal,
+				id: "produto-75",
+				codigo: 75,
+				nome: "Produto 75",
+				cest: null,
+				cestExportacao: "0302300",
+			} as ProdutoParaExportacao,
+			{
+				...produtoFiscal,
+				id: "produto-80",
+				codigo: 80,
+				nome: "Produto 80",
+				cest: 0,
+				cestExportacao: "0302100",
+			} as ProdutoParaExportacao,
+			{
+				...produtoFiscal,
+				id: "produto-65",
+				codigo: 65,
+				nome: "Produto 65",
+				cest: null,
+				cestExportacao: "0100203",
+			} as ProdutoParaExportacao,
+		]);
+
+		const resultado = await exportarProdutosService({
+			idusuario: "usuario-1",
+			idempresa: "empresa-1",
+			formato: "csv",
+		});
+
+		expect(resultado.success).toBe(true);
+		if (resultado.success && resultado.body) {
+			const csv = resultado.body.content.toString("utf-8");
+			const linhas = csv.split(/\r?\n/).filter(Boolean);
+			expect(linhas[1]).toContain(";0302300;");
+			expect(linhas[1]).not.toContain(";0302100;");
+			expect(linhas[1]).not.toContain(";302100;");
+			expect(linhas[2]).toContain(";0302300;");
+			expect(linhas[3]).toContain(";0302100;");
+			expect(linhas[4]).toContain(";0100203;");
+		}
+	});
+
+	it("exporta CEST legado com 7 dígitos quando não há idcest", async () => {
+		vi.mocked(
+			entidadeRepository.verificarUsuarioPertenceEmpresa,
+		).mockResolvedValue(true);
+		vi.mocked(
+			produtosRepository.listarTodosProdutosParaExportacao,
+		).mockResolvedValue([
+			{
+				...produtoFiscal,
+				codigo: 21,
+				cest: 302100,
+				cestExportacao: null,
+			} as ProdutoParaExportacao,
+		]);
+
+		const resultado = await exportarProdutosService({
+			idusuario: "usuario-1",
+			idempresa: "empresa-1",
+			formato: "csv",
+		});
+
+		expect(resultado.success).toBe(true);
+		if (resultado.success && resultado.body) {
+			const csv = resultado.body.content.toString("utf-8");
+			expect(csv).toContain(";0302100;");
+			expect(csv).not.toContain(";302100;");
+		}
+	});
 });
 
 describe("exportarProdutosService filtros e serviços", () => {
@@ -168,6 +387,7 @@ describe("exportarProdutosService filtros e serviços", () => {
 			tipo: "P",
 			q: "coca",
 			nome: "Refri",
+			filtrosColuna: { ncm: "22021000" },
 		});
 
 		expect(
@@ -177,6 +397,7 @@ describe("exportarProdutosService filtros e serviços", () => {
 			tipo: "P",
 			q: "coca",
 			nome: "Refri",
+			filtrosColuna: { ncm: "22021000" },
 		});
 	});
 

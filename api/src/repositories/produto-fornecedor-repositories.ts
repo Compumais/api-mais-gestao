@@ -72,6 +72,7 @@ export async function salvarVinculoProdutoFornecedor(
 			idproduto: dados.idproduto,
 			descricaofornecedor: dados.descricaofornecedor ?? existente.descricaofornecedor,
 			cnpjfornecedor: dados.cnpjfornecedor ?? existente.cnpjfornecedor,
+			fatorconversao: dados.fatorconversao ?? existente.fatorconversao,
 		})
 		.where(eq(produtofornecedor.id, existente.id))
 		.returning();

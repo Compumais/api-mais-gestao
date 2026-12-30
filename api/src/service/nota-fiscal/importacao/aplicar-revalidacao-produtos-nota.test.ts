@@ -7,6 +7,15 @@ vi.mock("@/repositories/local-estoque-repositories.js");
 vi.mock("@/repositories/produtos-repositories.js");
 vi.mock("@/service/nota-fiscal/registrar-movimentos-estoque-nf.js");
 vi.mock("@/service/nota-fiscal/importacao/resolver-referencias-importacao.js");
+vi.mock("@/service/produto/valor-total-ibs-cbs-produto.js", async () => {
+	const actual = await vi.importActual<
+		typeof import("@/service/produto/valor-total-ibs-cbs-produto.js")
+	>("@/service/produto/valor-total-ibs-cbs-produto.js");
+	return {
+		...actual,
+		persistirValorTotalIbsCbsPorId: vi.fn(async () => null),
+	};
+});
 
 import * as auditoriaRepositories from "@/repositories/auditoria-entrada-nf-repositories.js";
 import * as entidadeRepositories from "@/repositories/entidade-repositories.js";

@@ -11,7 +11,7 @@ Pastas em `src/app/(auth)/`:
 - `/clientes`, `/clientes/novo`, `/clientes/[id]/editar`
 - `/fornecedores`, `/fornecedores/novo`, `/fornecedores/[id]/editar`
 - `/compradores` e `/comissionados` — listagens; **não** estão no `nav-constants.ts` (atalho de menu não confirmado). As queries chamam `entidadesService.listar` só com `idempresa` e paginação. Filtro de papel “comprador”/“comissionado” não aparece nesse `listar`.
-- `/produtos`, `/produtos/novo`, `/produtos/[id]/editar`
+- `/produtos`, `/produtos/novo`, `/produtos/[id]/editar`. Preço de venda é obrigatório no formulário enquanto `obrigatoriedade_preco_venda` estiver ligada (padrão) em `/configuracoes?tab=nota-entrada`. A exportação da tela escolhe entre a grade atual (padrão) e o modelo de importação.
 - `/servicos`, `/servicos/novo`, `/servicos/[id]/editar`
 - `/grupos`, `/grupos/novo`, `/grupos/[id]/editar`
 - `/grupos-gourmet`, `/grupos-gourmet/novo`, `/grupos-gourmet/[id]/editar`
@@ -63,6 +63,8 @@ Invalidar o prefixo errado deixa outra tela com cadastro velho:
 ## O que não remover
 
 - Zod de entidade (CPF/CNPJ e endereço) e de produto (NCM, CFOP, unidade, lote). A emissão e a entrada de nota leem esse cadastro.
+- Aba **Reforma tributária** do produto: CST/cClassTrib do catálogo `/ibscbs`, alíquotas nominais e reduções. A simulação IBS/CBS usa o mesmo `ConsultaPrecoRtc` da composição de preço (`POST /calculadora-rtc/precificacao`), com Aceitar preço e Descartar.
+- Grade de produtos e o cadastro, embaixo do preço de venda, mostram `valortotalibscbs` (valor total com IBS/CBS) gravado pela API. O front não calcula esse total.
 - `idempresa` vindo da empresa ativa, não de um id fixo no form.
 - Invalidação cruzada produto ↔ serviço.
 - Consulta CNPJ como auxílio de preenchimento; não substituir o schema.
@@ -74,3 +76,4 @@ Invalidar o prefixo errado deixa outra tela com cadastro velho:
 - Remover fator de conversão do cadastro e quebrar a célula de conversão na importação de XML (`["fatores-conversao", idempresa, "importacao-nf"]`).
 - Apagar grupos gourmet achando que é só cosmético: o módulo gourmet e o produto dependem da chave.
 - Esquecer `exibircardapiodelivery` no produto: o cardápio público fica vazio mesmo com grupos gourmet.
+- Mostrar na grade/exportação o inteiro legado `cest` em vez de `cestCodigo`: a coluna CEST fica diferente da edição.

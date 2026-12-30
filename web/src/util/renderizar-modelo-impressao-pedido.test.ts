@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import {
 	DADOS_AMOSTRA_MODELO_IMPRESSAO_PEDIDO as dados,
 	renderizarHtmlModeloImpressaoPedido as renderizar,

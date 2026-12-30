@@ -18,8 +18,12 @@ export type ClassificacaoIbsCbs = {
 	tipoaliquota: number;
 	percentualreducaoibs: number;
 	percentualreducaocbs: number;
+	creditopresumido: boolean;
 	aliquotaiibs: string;
 	aliquotacbs: string;
+	aliquotacbsnominal: string;
+	aliquotibsufnominal: string;
+	aliquotibsmunnominal: string;
 };
 
 export const ibsCbsService = {

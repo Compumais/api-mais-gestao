@@ -972,8 +972,63 @@
                         "idx": 137,
                         "version": "7",
                         "when": 1797700000000,
-                        "tag":  "0136_ctributaria_fundacao",
+                        "tag": "0136_ctributaria_fundacao",
                         "breakpoints": true
-                    }
-                ]
+                    },
+                    {
+                        "idx": 138,
+                        "version": "7",
+                        "when": 1797786400000,
+                        "tag": "0137_ncm_catalogo_global",
+                        "breakpoints": true
+                    },
+                    {
+                        "idx": 139,
+                        "version": "7",
+                        "when": 1797872800000,
+                        "tag": "0138_nfe55_pdv",
+                        "breakpoints": true
+                    },
+                    {
+                        "idx": 140,
+                        "version": "7",
+                        "when": 1797959200000,
+                        "tag": "0139_produtos_reforma_tributaria",
+                        "breakpoints": true
+                    },
+                    {
+                        "idx": 141,
+                        "version": "7",
+                        "when": 1798045600000,
+                        "tag": "0140_produtos_valor_total_ibscbs",
+                        "breakpoints": true
+                    },
+                    {
+                        "idx": 142,
+                        "version": "7",
+                        "when": 1798132000000,
+                        "tag": "0141_configuracao_nota_entrada",
+                        "breakpoints": true
+                    },
+                    {
+                        "idx": 143,
+                        "version": "7",
+                        "when": 1798218400000,
+                        "tag": "0142_configuracao_nota_entrada_preco_venda",
+                        "breakpoints": true
+                    },
+                    {
+                        "idx": 144,
+                        "version": "7",
+                        "when": 1798391200000,
+                        "tag": "0143_configuracao_nota_entrada_exigir_lote",
+                        "breakpoints": true
+                    },		{
+			"idx": 145,
+			"version": "7",
+			"when": 1798304800000,
+			"tag": "0144_layout_alternativo_entrada",
+			"breakpoints": true
+		}
+	]
 }

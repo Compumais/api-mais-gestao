@@ -5,12 +5,21 @@ import type {
 } from "@/model/nota-fiscal-importacao-model.js";
 import type { NotaFiscalItem } from "@/model/nota-fiscal-item-model.js";
 import type { NotaFiscal } from "@/model/nota-fiscal-model.js";
-import { buscarEntidadePorId, verificarUsuarioPertenceEmpresa } from "@/repositories/entidade-repositories.js";
+import {
+	buscarEntidadePorId,
+	verificarUsuarioPertenceEmpresa,
+} from "@/repositories/entidade-repositories.js";
 import {
 	buscarNotaFiscalRascunhoPorId,
 	listarItensPorNotaFiscal,
 } from "@/repositories/nota-fiscal-repositories.js";
+import { empresaUsaSugestoesVinculoProdutoImportacao } from "@/service/configuracao-nota-entrada/empresa-usa-sugestoes-vinculo-produto-importacao.js";
+import {
+	localizarNotaEntradaConfirmadaDuplicada,
+	type NotaEntradaConfirmadaResumo,
+} from "@/service/nota-fiscal/garantir-nota-entrada-nao-duplicada.js";
 import { httpNaoEncontrado, httpOk, httpProibido } from "@/util/http-util.js";
+import { ocultarSugestoesVinculoImportacao } from "./ocultar-sugestoes-vinculo-importacao.js";
 import { reidratarTributosRascunhoImportacao } from "./reidratar-tributos-xml-importacao.js";
 
 type BuscarRascunhoImportacaoNfParametros = {
@@ -25,6 +34,7 @@ type BuscarRascunhoImportacaoNfResposta = {
 		NotaFiscalItem & { dadosimportacao: DadosImportacaoItem | null }
 	>;
 	fornecedor: FornecedorSugeridoImportacao;
+	notaExistenteConfirmada: NotaEntradaConfirmadaResumo | null;
 };
 
 export async function buscarRascunhoImportacaoNfService({
@@ -50,11 +60,19 @@ export async function buscarRascunhoImportacaoNfService({
 	}
 
 	const itens = await listarItensPorNotaFiscal(idRascunho);
+	const sugestoesHabilitadas =
+		await empresaUsaSugestoesVinculoProdutoImportacao(idempresa);
 
-	const itensComDados = itens.map((item) => ({
-		...item,
-		dadosimportacao: (item.dadosimportacao as DadosImportacaoItem | null) ?? null,
-	}));
+	const itensComDados = itens.map((item) => {
+		const dados =
+			(item.dadosimportacao as DadosImportacaoItem | null) ?? null;
+		return {
+			...item,
+			dadosimportacao: sugestoesHabilitadas
+				? dados
+				: ocultarSugestoesVinculoImportacao(dados),
+		};
+	});
 
 	const { nota: notaComTributos, itens: itensComTributos } =
 		nota.arquivoxmlnotaoriginal
@@ -87,9 +105,21 @@ export async function buscarRascunhoImportacaoNfService({
 		}
 	}
 
+	const notaExistenteConfirmada = await localizarNotaEntradaConfirmadaDuplicada(
+		{
+			idempresa,
+			chavenfe: notaComTributos.chavenfe,
+			numero: notaComTributos.numeronotafiscal ?? notaComTributos.numero,
+			serie: notaComTributos.serie,
+			cnpjemissor: notaComTributos.cnpjemissor,
+			excluirId: idRascunho,
+		},
+	);
+
 	return httpOk<BuscarRascunhoImportacaoNfResposta>({
 		nota: notaComTributos,
 		itens: itensComTributos,
 		fornecedor,
+		notaExistenteConfirmada,
 	});
 }

@@ -7,6 +7,8 @@ import {
 	DropdownMenu,
 	DropdownMenuCheckboxItem,
 	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
@@ -20,12 +22,14 @@ type PersonalizarColunasDropdownProps<TData> = {
 	table: Table<TData>;
 	definicoes: DefinicaoColunaUi[];
 	disabled?: boolean;
+	onRetornarPadrao?: () => void;
 };
 
 export function PersonalizarColunasDropdown<TData>({
 	table,
 	definicoes,
 	disabled,
+	onRetornarPadrao,
 }: PersonalizarColunasDropdownProps<TData>) {
 	const visibilidade = table.getState().columnVisibility;
 
@@ -66,6 +70,19 @@ export function PersonalizarColunasDropdown<TData>({
 							</DropdownMenuCheckboxItem>
 						);
 					})}
+				{onRetornarPadrao ? (
+					<>
+						<DropdownMenuSeparator />
+						<DropdownMenuItem
+							onSelect={(event) => {
+								event.preventDefault();
+								onRetornarPadrao();
+							}}
+						>
+							Retornar ao padrão
+						</DropdownMenuItem>
+					</>
+				) : null}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

@@ -46,6 +46,7 @@ Layout `(pdv)`: `ProtectedRoute` + `CaixaPdvProvider` + `CaixaBloqueioOverlay`.
 - Checagem de empresa antes de listar produto.
 - Ambiente NFC-e (`use-nfce-ambiente-pdv`) na hora de emitir. Homologação vs produção não é detalhe visual.
 - Diálogo de pagamento ligado a condição, cliente e tipo de documento a prazo.
+- Configurações → estoque: flag `emitir_nfe55_cnpj` (padrão desligada). No pagamento, cliente com CNPJ mostra aviso de NF-e 55. Após autorizar 55, o PDV web abre o DANFE PDF.
 
 ## Regressões típicas
 

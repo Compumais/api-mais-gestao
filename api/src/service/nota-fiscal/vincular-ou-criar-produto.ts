@@ -1,12 +1,13 @@
 import { v4 as uuidv4 } from "uuid";
 import type { Produto } from "@/model/produto-model.js";
+import { buscarProdutoFornecedorPorCodigo } from "@/repositories/produto-fornecedor-repositories.js";
 import {
 	buscarProdutoPorCodigoOuEan,
 	buscarProdutoPorId,
 	criarProduto,
 } from "@/repositories/produtos-repositories.js";
 import { buscarProximoCodigoProduto } from "@/repositories/proximo-codigo-repositories.js";
-import { buscarProdutoFornecedorPorCodigo } from "@/repositories/produto-fornecedor-repositories.js";
+import { persistirValorTotalIbsCbsProduto } from "@/service/produto/valor-total-ibs-cbs-produto.js";
 import {
 	inteiroValidoParaPostgres,
 	normalizarCodigoBarras,
@@ -50,6 +51,7 @@ export type DadosProdutoNF = {
 	idtaxauf?: string | undefined;
 	cstipientrada?: string | undefined;
 	cstipisaida?: string | undefined;
+	classtributariaibs?: string | undefined;
 	idenquadramentoipi?: string | undefined;
 	ultimaaliquotaicmsst?: string | undefined;
 	ultimovaloricmsst?: string | undefined;
@@ -136,7 +138,7 @@ export async function criarProdutoParaNf(
 			? codigoInformado
 			: Number(await buscarProximoCodigoProduto(dados.idempresa));
 
-	return (
+	const criado =
 		(await criarProduto({
 			id: uuidv4(),
 			idempresa: dados.idempresa,
@@ -178,6 +180,7 @@ export async function criarProdutoParaNf(
 			idtaxauf: dados.idtaxauf ?? null,
 			cstipientrada: dados.cstipientrada ?? null,
 			cstipisaida: dados.cstipisaida ?? null,
+			classtributariaibs: dados.classtributariaibs ?? null,
 			idenquadramentoipisaida: dados.idenquadramentoipi ?? null,
 			ultimaaliquotaicmsst: dados.ultimaaliquotaicmsst ?? null,
 			ultimovaloricmsst: dados.ultimovaloricmsst ?? null,
@@ -198,8 +201,10 @@ export async function criarProdutoParaNf(
 				}),
 			);
 			return null;
-		})) ?? null
-	);
+		})) ?? null;
+
+	if (!criado) return null;
+	return persistirValorTotalIbsCbsProduto(criado);
 }
 
 export function montarAtualizacaoProdutoNf(
@@ -238,6 +243,7 @@ export function montarAtualizacaoProdutoNf(
 		idtaxauf: dados.idtaxauf ?? undefined,
 		cstipientrada: dados.cstipientrada ?? undefined,
 		cstipisaida: dados.cstipisaida ?? undefined,
+		classtributariaibs: dados.classtributariaibs ?? undefined,
 		idenquadramentoipisaida: dados.idenquadramentoipi ?? undefined,
 		ultimaaliquotaicmsst: dados.ultimaaliquotaicmsst ?? undefined,
 		ultimovaloricmsst: dados.ultimovaloricmsst ?? undefined,

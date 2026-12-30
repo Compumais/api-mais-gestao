@@ -16,6 +16,7 @@ import {
 	COLUNAS_BASE_TEMPLATE_PRODUTOS,
 	COLUNAS_FISCAIS_PRODUTO,
 } from "@/util/produtos-importacao.js";
+import { resolverCodigoCestProduto } from "@/util/resolver-cest-produto.js";
 
 export type FormatoExportacaoProdutos = "csv" | "xlsx";
 
@@ -100,7 +101,9 @@ function valorBase(
 		case "ncm":
 			return normalizarValor(produto.ncm || produto.ncmExportacao);
 		case "cest":
-			return normalizarValor(produto.cestExportacao ?? produto.cest);
+			return normalizarValor(
+				resolverCodigoCestProduto(produto.cestExportacao, produto.cest),
+			);
 		case "origem":
 			return normalizarValor(produto.origem);
 		case "mva":

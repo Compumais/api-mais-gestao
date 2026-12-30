@@ -4,6 +4,7 @@ import * as movimentoRepository from "@/repositories/movimento-estoque-repositor
 import * as nfceConfigRepository from "@/repositories/nfce-configuracao-repositories.js";
 import * as vendaRepository from "@/repositories/venda-pdv-gourmet-repositories.js";
 import * as emitirNfce from "@/service/nfce-emissao/emitir-nfce-venda-pdv.js";
+import * as emitirNfePdv from "@/service/nfe-emissao/emitir-nfe-venda-pdv.js";
 import { TIPO_ESTOQUE } from "@/util/tipo-estoque.js";
 import { baixaEstoqueVendaService } from "./baixa-estoque-venda.js";
 import * as complementarFiscal from "./complementar-baixa-fiscal-venda-pdv.js";
@@ -13,6 +14,7 @@ vi.mock("@/repositories/configuracao-pdv-repositories.js", () => ({
 	buscarConfiguracaoPdvPorEmpresa: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/repositories/entidade-repositories.js");
+vi.mock("@/service/nfe-emissao/emitir-nfe-venda-pdv.js");
 vi.mock("@/repositories/movimento-estoque-repositories.js");
 vi.mock("@/repositories/nfce-configuracao-repositories.js");
 vi.mock("@/repositories/venda-pdv-gourmet-repositories.js");
@@ -47,6 +49,11 @@ describe("baixaEstoqueVendaService", () => {
 		vi.mocked(vendaRepository.atualizarVendaPdvGourmet).mockResolvedValue(
 			{} as never,
 		);
+		vi.mocked(vendaRepository.buscarVendaPdvGourmetPorId).mockResolvedValue({
+			id: "venda-1",
+			idempresa: "emp-1",
+			identidade: null,
+		} as never);
 		vi.mocked(
 			movimentoRepository.listarMovimentosEstoquePorIdOriginal,
 		).mockResolvedValue([]);
@@ -263,5 +270,117 @@ describe("baixaEstoqueVendaService", () => {
 				aviso.includes("estoque operacional e fiscal não foram movimentados"),
 			),
 		).toBe(true);
+	});
+
+	it("bloqueia NFC-e quando o cliente tem CNPJ e a flag está desligada", async () => {
+		vi.mocked(vendaRepository.buscarVendaPdvGourmetPorId).mockResolvedValue({
+			id: "venda-1",
+			idempresa: "emp-1",
+			identidade: "cli-pj",
+		} as never);
+		vi.mocked(entidadeRepository.buscarEntidadePorId).mockResolvedValue({
+			id: "cli-pj",
+			cnpjcpf: "04252011000110",
+		} as never);
+
+		const resultado = await baixaEstoqueVendaService({
+			idempresa: "emp-1",
+			idusuario: "user-1",
+			idvenda: "venda-1",
+			itens: [
+				{
+					idproduto: "prod-1",
+					quantidade: "1",
+					precounitario: "10",
+				},
+			],
+			pagamentos: { valortotal: "10", valordinheiro: "10" },
+		});
+
+		expect(resultado.success).toBe(true);
+		expect(emitirNfce.emitirNfceVendaPdvService).not.toHaveBeenCalled();
+		expect(emitirNfePdv.emitirNfeVendaPdvService).not.toHaveBeenCalled();
+		expect(resultado.body?.erro).toContain("NF-e modelo 55");
+	});
+
+	it("emite NF-e 55 quando o cliente tem CNPJ e a flag está ligada", async () => {
+		vi.mocked(vendaRepository.buscarVendaPdvGourmetPorId).mockResolvedValue({
+			id: "venda-1",
+			idempresa: "emp-1",
+			identidade: "cli-pj",
+		} as never);
+		vi.mocked(entidadeRepository.buscarEntidadePorId).mockResolvedValue({
+			id: "cli-pj",
+			cnpjcpf: "04252011000110",
+		} as never);
+		const { buscarConfiguracaoPdvPorEmpresa } = await import(
+			"@/repositories/configuracao-pdv-repositories.js"
+		);
+		vi.mocked(buscarConfiguracaoPdvPorEmpresa).mockResolvedValue({
+			emitirnfe55cnpj: 1,
+		} as never);
+		vi.mocked(emitirNfePdv.emitirNfeVendaPdvService).mockResolvedValue({
+			success: true,
+			status: 200,
+			body: {
+				emitida: true,
+				modelo: "55",
+				idnotafiscal: "nfe-55",
+				chave: "chave-55",
+			},
+		} as never);
+
+		const resultado = await baixaEstoqueVendaService({
+			idempresa: "emp-1",
+			idusuario: "user-1",
+			idvenda: "venda-1",
+			itens: [
+				{
+					idproduto: "prod-1",
+					quantidade: "1",
+					precounitario: "10",
+				},
+			],
+			pagamentos: { valortotal: "10", valordinheiro: "10" },
+		});
+
+		expect(resultado.success).toBe(true);
+		expect(emitirNfce.emitirNfceVendaPdvService).not.toHaveBeenCalled();
+		expect(emitirNfePdv.emitirNfeVendaPdvService).toHaveBeenCalled();
+		expect(resultado.body?.modelo).toBe("55");
+		expect(resultado.body?.idnotafiscal).toBe("nfe-55");
+		expect(
+			complementarFiscal.complementarBaixaFiscalVendaPdv,
+		).toHaveBeenCalled();
+	});
+
+	it("não emite 65 nem 55 quando o CNPJ é inválido", async () => {
+		vi.mocked(vendaRepository.buscarVendaPdvGourmetPorId).mockResolvedValue({
+			id: "venda-1",
+			idempresa: "emp-1",
+			identidade: "cli-pj",
+		} as never);
+		vi.mocked(entidadeRepository.buscarEntidadePorId).mockResolvedValue({
+			id: "cli-pj",
+			cnpjcpf: "12345678000199",
+		} as never);
+
+		const resultado = await baixaEstoqueVendaService({
+			idempresa: "emp-1",
+			idusuario: "user-1",
+			idvenda: "venda-1",
+			itens: [
+				{
+					idproduto: "prod-1",
+					quantidade: "1",
+					precounitario: "10",
+				},
+			],
+			pagamentos: { valortotal: "10", valordinheiro: "10" },
+		});
+
+		expect(emitirNfce.emitirNfceVendaPdvService).not.toHaveBeenCalled();
+		expect(emitirNfePdv.emitirNfeVendaPdvService).not.toHaveBeenCalled();
+		expect(resultado.body?.erro).toContain("CNPJ inválido");
 	});
 });

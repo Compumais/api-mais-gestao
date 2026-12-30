@@ -8,7 +8,7 @@ Cliente desktop próprio (`Electron` + React + Vite + PostgreSQL local). Não é
 - O processo main fala com a retaguarda só por HTTP (`electron/api/client.ts`), com o token da tabela `sessao`.
 - O PostgreSQL do PDV é local. Não aponte este cliente para o banco da API (`mais_gestao` ou equivalente). Não há evidência no `pdv/` de conexão com esse banco.
 - O renderer (`pdv/src`) não abre Postgres. A UI chama `window.pdv.invoke` → IPC `pdv:invoke` → `electron/local-api/index.ts`.
-- NFC-e (modelo 65) existe neste pacote. NF-e modelo 55 e chamada direta ao gateway PHP `api_Nfe/` **não confirmadas** no `pdv/`. O XML de contingência usa o elemento `<NFe>` do leiaute 4.00 com `<mod>65</mod>`.
+- NFC-e (modelo 65) existe neste pacote. NF-e modelo 55 no caixa é emitida pela API (`POST /estoque/baixa-venda`); o PDV não chama o gateway PHP `api_Nfe/`. O XML de contingência usa o elemento `<NFe>` do leiaute 4.00 com `<mod>65</mod>` e não se aplica a venda com CNPJ.
 
 ## Ordem de leitura
 

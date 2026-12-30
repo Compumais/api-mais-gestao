@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS produto_cache (
 	preco DOUBLE PRECISION NOT NULL DEFAULT 0,
 	unidademedida TEXT,
 	idunidademedida TEXT,
+	pesavel INTEGER NOT NULL DEFAULT 0,
 	ean TEXT,
 	idgrupo TEXT,
 	idgrupogourmet TEXT,

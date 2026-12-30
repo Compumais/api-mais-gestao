@@ -21,6 +21,11 @@ export function useVendaSemEstoque(idempresa: string | null | undefined) {
 	return data?.venda_sem_estoque === "1";
 }
 
+export function useEmitirNfe55Cnpj(idempresa: string | null | undefined) {
+	const { data } = useConfiguracaoPdv(idempresa);
+	return data?.emitir_nfe55_cnpj === "1";
+}
+
 export function useSalvarConfiguracaoPdv() {
 	const queryClient = useQueryClient();
 
@@ -34,7 +39,7 @@ export function useSalvarConfiguracaoPdv() {
 		}) => configuracaoPdvService.salvar(idempresa, dados),
 		onSuccess: (data, variables) => {
 			queryClient.setQueryData(["configuracao-pdv", variables.idempresa], data);
-			toast.success("Configuração de estoque atualizada");
+			toast.success("Configuração do PDV atualizada");
 		},
 		onError: (error: Error) => {
 			toast.error(error.message || "Erro ao salvar a configuração");

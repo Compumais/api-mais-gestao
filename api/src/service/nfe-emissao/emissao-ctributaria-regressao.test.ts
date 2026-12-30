@@ -194,9 +194,7 @@ describe("emissao-ctributaria-regressao", () => {
 			cClassTrib: "000001",
 			aliquotaIbsUf: 0.05,
 			aliquotaIbsMun: 0.05,
-			percentualReducaoIbsUf: 60,
-			percentualReducaoIbsMun: 60,
-			percentualReducaoCbs: 60,
 		});
+		expect(item?.ibsCbs?.gRed).toBeUndefined();
 	});
 });

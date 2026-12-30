@@ -16,6 +16,8 @@ type ConsultaPrecoRtcProps = {
 	idproduto?: string | null;
 	precoSugerido: number;
 	resetKey?: string;
+	campoId?: string;
+	mensagemSemProduto?: string;
 	onAceitar: (precoMercadoria: string) => Promise<void>;
 };
 
@@ -37,6 +39,8 @@ export function ConsultaPrecoRtc({
 	idproduto,
 	precoSugerido,
 	resetKey,
+	campoId = "preco-mercadoria-rtc",
+	mensagemSemProduto = "Vincule um produto para consultar o IBS/CBS.",
 	onAceitar,
 }: ConsultaPrecoRtcProps) {
 	const queryClient = useQueryClient();
@@ -97,9 +101,9 @@ export function ConsultaPrecoRtc({
 			{idproduto ? (
 				<div className="grid gap-3 md:grid-cols-[minmax(0,16rem)_auto] md:items-end">
 					<div className="space-y-1">
-						<Label htmlFor="preco-mercadoria-rtc">Preço da mercadoria</Label>
+						<Label htmlFor={campoId}>Preço da mercadoria</Label>
 						<MoneyInput
-							id="preco-mercadoria-rtc"
+							id={campoId}
 							value={preco}
 							onChange={(valor) => {
 								setPreco(valor);
@@ -117,9 +121,7 @@ export function ConsultaPrecoRtc({
 					</Button>
 				</div>
 			) : (
-				<p className="text-sm text-muted-foreground">
-					Vincule um produto para consultar o IBS/CBS.
-				</p>
+				<p className="text-sm text-muted-foreground">{mensagemSemProduto}</p>
 			)}
 			{consultaValida && consulta ? (
 				<div className="space-y-3">

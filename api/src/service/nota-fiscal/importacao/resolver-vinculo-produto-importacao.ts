@@ -123,6 +123,7 @@ export async function resolverVinculoProdutoImportacao({
 	descricao,
 	ncm,
 	unidade,
+	sugestoesHabilitadas = true,
 }: {
 	idempresa: string;
 	idfornecedor?: string | undefined;
@@ -131,6 +132,7 @@ export async function resolverVinculoProdutoImportacao({
 	descricao?: string | undefined;
 	ncm?: string | undefined;
 	unidade?: string | undefined;
+	sugestoesHabilitadas?: boolean | undefined;
 }): Promise<ResultadoVinculoProdutoImportacao> {
 	const codigoFornecedorNormalizado = codigoFornecedor?.trim();
 
@@ -152,6 +154,10 @@ export async function resolverVinculoProdutoImportacao({
 						"vinculo-fornecedor",
 						"Vinculado pelo de-para já salvo deste fornecedor. Confiança alta.",
 					);
+				}
+
+				if (!sugestoesHabilitadas) {
+					return {};
 				}
 
 				return sugerir(
@@ -178,6 +184,10 @@ export async function resolverVinculoProdutoImportacao({
 				);
 			}
 
+			if (!sugestoesHabilitadas) {
+				return {};
+			}
+
 			return sugerir(
 				produtosEan[0],
 				"ean",
@@ -186,12 +196,20 @@ export async function resolverVinculoProdutoImportacao({
 		}
 
 		if (produtosEan.length > 1 && produtosEan[0]) {
+			if (!sugestoesHabilitadas) {
+				return {};
+			}
+
 			return sugerir(
 				produtosEan[0],
 				"ambiguo",
 				"Há mais de um produto com este EAN. Confirme o produto correto.",
 			);
 		}
+	}
+
+	if (!sugestoesHabilitadas) {
+		return {};
 	}
 
 	const codigo = codigoNumerico(codigoFornecedorNormalizado);

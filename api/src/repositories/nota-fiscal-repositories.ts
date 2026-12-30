@@ -939,12 +939,16 @@ export async function buscarNotaFiscalEntradaDuplicada({
 	numero,
 	serie,
 	cnpjemissor,
+	excluirId,
+	apenasConfirmadas,
 }: {
 	idempresa: string;
 	chavenfe?: string | null | undefined;
 	numero?: string | null | undefined;
 	serie?: string | null | undefined;
 	cnpjemissor?: string | null | undefined;
+	excluirId?: string | undefined;
+	apenasConfirmadas?: boolean | undefined;
 }) {
 	const chave = chavenfe?.replace(/\D/g, "") ?? "";
 	const numeroNormalizado = (numero ?? "").trim();
@@ -980,20 +984,30 @@ export async function buscarNotaFiscalEntradaDuplicada({
 		return undefined;
 	}
 
+	const filtros = [
+		eq(notafiscal.idempresa, idempresa),
+		or(eq(notafiscal.tipoorigem, 0), isNull(notafiscal.tipoorigem)),
+		or(isNull(notafiscal.status), ne(notafiscal.status, 2)),
+		condicaoDuplicidade,
+	];
+
+	if (excluirId) {
+		filtros.push(ne(notafiscal.id, excluirId));
+	}
+
+	if (apenasConfirmadas) {
+		filtros.push(
+			or(
+				isNull(notafiscal.status),
+				notInArray(notafiscal.status, [...STATUS_NF_QUE_NAO_BLOQUEIAM_CHAVE]),
+			),
+		);
+	}
+
 	const [registro] = await db
 		.select()
 		.from(notafiscal)
-		.where(
-			and(
-				eq(notafiscal.idempresa, idempresa),
-				or(eq(notafiscal.tipoorigem, 0), isNull(notafiscal.tipoorigem)),
-				or(
-					isNull(notafiscal.status),
-					ne(notafiscal.status, 2),
-				),
-				condicaoDuplicidade,
-			),
-		)
+		.where(and(...filtros))
 		.limit(1);
 
 	return registro;

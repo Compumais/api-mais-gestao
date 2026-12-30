@@ -23,6 +23,7 @@ export type RegistrarMovimentosEstoqueNfParametros = {
 	sentido?: "entrada" | "saida" | undefined;
 	itens: ItemMovimentoEstoqueNf[];
 	idusuario?: string | undefined;
+	permitirSemLote?: boolean | undefined;
 };
 
 export type ResultadoMovimentosEstoqueNf = {
@@ -57,6 +58,7 @@ export async function registrarMovimentosEstoqueNf({
 	sentido = "entrada",
 	itens,
 	idusuario,
+	permitirSemLote = false,
 }: RegistrarMovimentosEstoqueNfParametros): Promise<ResultadoMovimentosEstoqueNf> {
 	const avisos: string[] = [];
 
@@ -166,6 +168,7 @@ export async function registrarMovimentosEstoqueNf({
 				precoultimacompra: custoUnitario.toFixed(2),
 				observacao: item.lote ? `Lote ${item.lote}`.slice(0, 50) : null,
 				permitirSaldoNegativo: sentido === "saida" && vendaSemEstoque,
+				permitirSemLote,
 			});
 
 			if (movimento) movimentosCriados++;

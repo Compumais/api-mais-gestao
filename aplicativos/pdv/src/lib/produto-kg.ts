@@ -15,6 +15,7 @@ const CODIGOS_KG = new Set([
 export type UnidadeProduto = {
 	unidademedida?: string | null;
 	idunidademedida?: string | null;
+	pesavel?: number | null;
 };
 
 function normalizarUnidade(valor: string): string {
@@ -64,6 +65,14 @@ export function digitosDeKg(kg: number): string {
 	return String(Math.round(kg * 1000));
 }
 
+export function parsePesoKg(valor: string): number {
+	const normalizado = valor.trim().replace(/\s/g, "").replace(",", ".");
+	if (!normalizado) return 0;
+	const n = Number.parseFloat(normalizado);
+	if (!Number.isFinite(n) || n <= 0) return 0;
+	return Math.round(n * 1000) / 1000;
+}
+
 export function formatarKg(kg: number): string {
 	return kg.toLocaleString("pt-BR", {
 		minimumFractionDigits: 3,
@@ -78,6 +87,10 @@ export function formatarQuantidade(qtd: number): string {
 	return formatarKg(arred);
 }
 
+/**
+ * Pede peso no PDV local no mesmo critério do PDV web:
+ * unidade KG ou cadastro marcado como pesável.
+ */
 export function devePedirPeso(produto: UnidadeProduto): boolean {
-	return produtoEhKg(produto);
+	return produtoEhKg(produto) || produto.pesavel === 1;
 }

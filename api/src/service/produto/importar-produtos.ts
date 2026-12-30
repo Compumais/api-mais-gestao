@@ -11,6 +11,7 @@ import {
 	resolverProdutosImportacao,
 } from "@/service/produto/resolver-importacao-produtos.js";
 import { sincronizarSaldoEstoqueProduto } from "@/service/produto/sincronizar-saldo-estoque-produto.js";
+import { persistirValorTotalIbsCbsProdutos } from "@/service/produto/valor-total-ibs-cbs-produto.js";
 import { httpOk, httpProibido } from "@/util/http-util.js";
 import {
 	type FormatoArquivoImportacao,
@@ -180,6 +181,11 @@ export async function importarProdutosService({
 			});
 		}
 	}
+
+	await persistirValorTotalIbsCbsProdutos([
+		...persistido.criados,
+		...persistido.atualizados,
+	]);
 
 	await criarAuditoriaService({
 		id: uuidv4(),

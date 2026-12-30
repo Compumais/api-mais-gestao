@@ -142,8 +142,12 @@ export type ClassificacaoIbsCbsListItem = {
 	tipoaliquota: number;
 	percentualreducaoibs: number;
 	percentualreducaocbs: number;
+	creditopresumido: boolean;
 	aliquotaiibs: string;
 	aliquotacbs: string;
+	aliquotacbsnominal: string;
+	aliquotibsufnominal: string;
+	aliquotibsmunnominal: string;
 };
 
 function normalizarCst(cst: string | number | null | undefined): string {
@@ -255,6 +259,7 @@ export function listarClassificacoesIbsCbs(
 				percentualreducaoibs,
 				percentualreducaocbs,
 			});
+			const aliquotaZero = tipoaliquota === 3;
 			return {
 				cst: normalizarCst(item.cst),
 				codigo: normalizarCodigo(item.codigo),
@@ -265,8 +270,16 @@ export function listarClassificacoesIbsCbs(
 				tipoaliquota,
 				percentualreducaoibs,
 				percentualreducaocbs,
+				creditopresumido: item.creditopresumido === 1,
 				aliquotaiibs: aliquotas.aliquotaiibs,
 				aliquotacbs: aliquotas.aliquotacbs,
+				aliquotacbsnominal: formatarAliquota(
+					aliquotaZero ? 0 : ALIQUOTA_PADRAO_TRANSICAO_CBS,
+				),
+				aliquotibsufnominal: formatarAliquota(
+					aliquotaZero ? 0 : ALIQUOTA_PADRAO_TRANSICAO_IBS,
+				),
+				aliquotibsmunnominal: formatarAliquota(0),
 				datainiciovigencia: item.datainiciovigencia,
 				datafimvigencia: item.datafimvigencia,
 				nfeFlag: item.nfe,
@@ -312,10 +325,18 @@ export function listarClassificacoesIbsCbs(
 export function buscarCstIbsCbs(cst?: string | null): {
 	cst: string;
 	label: string;
+	gruporeducaoaliquota: number;
 } | null {
 	const cstNormalizado = normalizarCstIbsCbs(cst);
 	if (!cstNormalizado) return null;
 	return listarCstIbsCbs().find((item) => item.cst === cstNormalizado) ?? null;
+}
+
+/** CST com ind_gRed = 1 (catálogo: gruporeducaoaliquota). Ex.: 200 e 515. */
+export function cstIbsCbsExigeGrupoReducao(
+	cst?: string | null,
+): boolean {
+	return buscarCstIbsCbs(cst)?.gruporeducaoaliquota === 1;
 }
 
 export function buscarClassificacaoIbsCbs(

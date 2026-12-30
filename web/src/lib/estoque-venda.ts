@@ -12,6 +12,7 @@ import {
 	estoqueGestaoService,
 	type ResultadoBaixaEstoqueVenda,
 } from "@/services/estoque-gestao.service";
+import { abrirDanfeNfe } from "@/services/nfe-emissao.service";
 
 interface ItemBaixa {
 	idproduto: string;
@@ -45,8 +46,10 @@ function notificarAvisos(resultado: ResultadoBaixaEstoqueVenda) {
 	}
 
 	if (avaliacao.falhaNfce) {
+		const documento =
+			resultado.modelo === "55" || resultado.emissaoNfe ? "NF-e 55" : "NFC-e";
 		toast.error(
-			`Falha na NFC-e: ${obterMotivoFalhaNfceResultado(resultado)}`,
+			`Falha na ${documento}: ${obterMotivoFalhaNfceResultado(resultado)}`,
 		);
 	}
 
@@ -78,6 +81,22 @@ export async function baixarEstoqueVenda({
 
 	if (!avaliacao.sucessoCompleto && avaliacao.mensagemErro) {
 		throw new BaixaEstoqueVendaError(avaliacao.mensagemErro);
+	}
+
+	if (
+		resultado.modelo === "55" &&
+		resultado.emissaoNfe?.emitida &&
+		resultado.idnotafiscal
+	) {
+		try {
+			await abrirDanfeNfe(resultado.idnotafiscal);
+		} catch (erro) {
+			toast.warning(
+				erro instanceof Error
+					? erro.message
+					: "NF-e 55 autorizada, mas o DANFE não pôde ser aberto.",
+			);
+		}
 	}
 
 	return resultado;

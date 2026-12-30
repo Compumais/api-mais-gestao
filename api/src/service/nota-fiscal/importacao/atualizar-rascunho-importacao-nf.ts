@@ -16,8 +16,8 @@ import {
 	buscarNotaFiscalRascunhoPorId,
 	listarItensPorNotaFiscal,
 } from "@/repositories/nota-fiscal-repositories.js";
-import { buscarProdutoPorId } from "@/repositories/produtos-repositories.js";
 import { salvarVinculoProdutoFornecedor } from "@/repositories/produto-fornecedor-repositories.js";
+import { buscarProdutoPorId } from "@/repositories/produtos-repositories.js";
 import { buscarUnidadeMedidaPorId } from "@/repositories/unidade-medida-repositories.js";
 import {
 	buscarProximoCodigoProdutoImportacao,
@@ -53,9 +53,17 @@ type AtualizarCabecalhoRascunhoParametros = {
 		idtipodocumento?: string | null | undefined;
 		idoperacaofiscal?: string | null | undefined;
 		observacao?: string | null | undefined;
+		observacaoInterna?: string | null | undefined;
 		entradasaida?: string | null | undefined;
 		aplicarCfopItens?: boolean | undefined;
 		aplicarLocalEstoqueItens?: boolean | undefined;
+		duplicatas?: DadosImportacaoNota["duplicatas"];
+		incluirFornecedorAutomatico?: boolean | undefined;
+		incluirTransportadoraAutomatico?: boolean | undefined;
+		codigoFornecedorNaReferencia?: boolean | undefined;
+		desconsiderarEan?: boolean | undefined;
+		desconsiderarDescricao?: boolean | undefined;
+		controlarLote?: boolean | undefined;
 	};
 };
 
@@ -144,6 +152,37 @@ export async function atualizarCabecalhoRascunhoImportacaoNfService({
 		codigoCfopEntrada = cfopResolvido.codigo;
 	}
 
+	const dadosImportacaoAtuais =
+		(validacao.nota.dadosimportacao as DadosImportacaoNota | null) ?? {};
+	const dadosImportacaoAtualizados: DadosImportacaoNota = {
+		...dadosImportacaoAtuais,
+		...(dados.duplicatas !== undefined ? { duplicatas: dados.duplicatas } : {}),
+		...(dados.observacaoInterna !== undefined
+			? { observacaoInterna: dados.observacaoInterna ?? undefined }
+			: {}),
+		...(dados.incluirFornecedorAutomatico !== undefined
+			? { incluirFornecedorAutomatico: dados.incluirFornecedorAutomatico }
+			: {}),
+		...(dados.incluirTransportadoraAutomatico !== undefined
+			? {
+					incluirTransportadoraAutomatico:
+						dados.incluirTransportadoraAutomatico,
+				}
+			: {}),
+		...(dados.codigoFornecedorNaReferencia !== undefined
+			? { codigoFornecedorNaReferencia: dados.codigoFornecedorNaReferencia }
+			: {}),
+		...(dados.desconsiderarEan !== undefined
+			? { desconsiderarEan: dados.desconsiderarEan }
+			: {}),
+		...(dados.desconsiderarDescricao !== undefined
+			? { desconsiderarDescricao: dados.desconsiderarDescricao }
+			: {}),
+		...(dados.controlarLote !== undefined
+			? { controlarLote: dados.controlarLote }
+			: {}),
+	};
+
 	const notaAtualizada = await atualizarNotaFiscal(idRascunho, {
 		identidade: idOpcionalOuNulo(dados.identidade) ?? undefined,
 		idcfop: idOpcionalOuNulo(dados.idcfop) ?? undefined,
@@ -154,6 +193,7 @@ export async function atualizarCabecalhoRascunhoImportacaoNfService({
 		idoperacaofiscal: idOpcionalOuNulo(dados.idoperacaofiscal) ?? undefined,
 		observacao: dados.observacao ?? undefined,
 		entradasaida: dados.entradasaida ?? undefined,
+		dadosimportacao: dadosImportacaoAtualizados,
 	});
 
 	if (!notaAtualizada) {
@@ -341,6 +381,11 @@ export async function atualizarItemRascunhoImportacaoNfService({
 			statusVinculo: "novo",
 			idproduto: undefined,
 			produtoEncontrado: undefined,
+			produtoSugerido: undefined,
+			motivoVinculo: undefined,
+			motivoVinculoTexto: undefined,
+			confiancaVinculo: undefined,
+			vinculoRevisado: true,
 			confirmarCadastro: true,
 			codigoProduto,
 		};
@@ -352,8 +397,10 @@ export async function atualizarItemRascunhoImportacaoNfService({
 			statusVinculo: "pendente",
 			idproduto: undefined,
 			produtoEncontrado: undefined,
+			produtoSugerido: undefined,
 			confirmarCadastro: false,
 			codigoProduto: undefined,
+			vinculoRevisado: false,
 		};
 	}
 
@@ -540,6 +587,7 @@ export async function atualizarItemRascunhoImportacaoNfService({
 			idproduto: dadosMesclados.idproduto,
 			codigofornecedor: dadosMesclados.codigoFornecedor,
 			descricaofornecedor: dadosMesclados.descricaoFornecedor,
+			fatorconversao: dadosMesclados.fatorConversao,
 			criadoem: new Date().toISOString(),
 		});
 	}

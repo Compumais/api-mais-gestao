@@ -7,6 +7,7 @@ type MontarIdentificacaoFinanceiroNfParametros = {
 	nomeCliente?: string | null | undefined;
 	tipo?: "compra" | "venda";
 	codigosPedidos?: number[] | undefined;
+	modelo?: string | null | undefined;
 };
 
 function truncarTexto(texto: string, maximo: number): string {
@@ -23,6 +24,7 @@ export function montarIdentificacaoFinanceiroNf({
 	nomeCliente,
 	tipo = "compra",
 	codigosPedidos,
+	modelo,
 }: MontarIdentificacaoFinanceiroNfParametros): {
 	documento: string;
 	emitente: string;
@@ -30,7 +32,10 @@ export function montarIdentificacaoFinanceiroNf({
 } {
 	const numeroExibicao = numero?.trim() || "S/N";
 	const serieTexto = serie?.trim();
+	const modeloTexto = modelo?.trim();
 	const serieParte = serieTexto ? `/${serieTexto}` : "";
+	const modeloParte =
+		tipo === "compra" && modeloTexto ? `/${modeloTexto}` : "";
 	const parcelaTexto =
 		totalParcelas > 1 ? ` Parc. ${parcela}/${totalParcelas}` : "";
 	const entidadeTexto =
@@ -44,7 +49,7 @@ export function montarIdentificacaoFinanceiroNf({
 			: null;
 
 	const documento = truncarTexto(
-		`NF ${numeroExibicao}${serieParte}${parcelaTexto}`.trim(),
+		`NF ${numeroExibicao}${serieParte}${modeloParte}${parcelaTexto}`.trim(),
 		60,
 	);
 
@@ -56,7 +61,9 @@ export function montarIdentificacaoFinanceiroNf({
 	);
 
 	const partesHistorico = [
-		`${rotuloNf} nº ${numeroExibicao}${serieParte}`,
+		tipo === "compra" && modeloTexto
+			? `Ref. NF ${numeroExibicao}${serieParte}${modeloParte}`
+			: `${rotuloNf} nº ${numeroExibicao}${serieParte}`,
 		entidadeTexto
 			? `${tipo === "venda" ? "Cliente" : "Fornecedor"}: ${entidadeTexto}`
 			: null,

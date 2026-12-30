@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	buscarClassificacaoIbsCbs,
 	calcularAliquotasSugeridasIbsCbs,
+	cstIbsCbsExigeGrupoReducao,
 	listarClassificacoesIbsCbs,
 	listarCstIbsCbs,
 	validarCstEClassificacaoIbsCbs,
@@ -43,12 +44,26 @@ describe("catalogo-ibs-cbs", () => {
 		expect(inconsistente.ok).toBe(false);
 	});
 
+	it("identifica CST que exige grupo de redução", () => {
+		expect(cstIbsCbsExigeGrupoReducao("200")).toBe(true);
+		expect(cstIbsCbsExigeGrupoReducao("515")).toBe(true);
+		expect(cstIbsCbsExigeGrupoReducao("000")).toBe(false);
+		const bares = buscarClassificacaoIbsCbs("200047");
+		expect(bares?.percentualreducaoibs).toBe(40);
+		expect(bares?.percentualreducaocbs).toBe(40);
+	});
+
 	it("busca classificação por código", () => {
 		const item = buscarClassificacaoIbsCbs("000001");
 		expect(item?.cst).toBe("000");
 		expect(item?.codigo).toBe("000001");
 		expect(item?.aliquotaiibs).toBe("0.1000");
 		expect(item?.aliquotacbs).toBe("0.9000");
+		expect(item?.aliquotacbsnominal).toBe("0.9000");
+		expect(item?.aliquotibsufnominal).toBe("0.1000");
+		expect(item?.aliquotibsmunnominal).toBe("0.0000");
+		expect(item?.percentualreducaoibs).toBe(0);
+		expect(item?.percentualreducaocbs).toBe(0);
 	});
 
 	it("calcula alíquotas com redução da classificação", () => {

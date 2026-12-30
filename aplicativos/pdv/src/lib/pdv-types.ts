@@ -39,6 +39,7 @@ export type ProdutoLocal = {
 	preco: number;
 	unidademedida: string | null;
 	idunidademedida: string | null;
+	pesavel?: number | null;
 	ean: string | null;
 	codigo?: number | null;
 	idgrupo: string | null;

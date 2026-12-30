@@ -171,4 +171,73 @@ describe("resolverVinculoProdutoImportacao", () => {
 		expect(resultado.motivoVinculo).toBe("ambiguo");
 		expect(resultado.produtoSugerido?.id).toBe("prod-ean");
 	});
+
+	it("com sugestões desligadas mantém de-para e EAN certos e não sugere o restante", async () => {
+		vi.mocked(
+			produtoFornecedorRepo.buscarProdutoFornecedorPorCodigo,
+		).mockResolvedValue({
+			idproduto: produtoVinculo.id,
+		} as never);
+		vi.mocked(produtosRepo.buscarProdutoPorId).mockResolvedValue(
+			produtoVinculo as never,
+		);
+
+		const dePara = await resolverVinculoProdutoImportacao({
+			idempresa: "empresa-1",
+			idfornecedor: "forn-1",
+			codigoFornecedor: "9",
+			ean: "7891000100103",
+			descricao: "BATATA MAIS BATATA 2KG",
+			ncm: "20041000",
+			sugestoesHabilitadas: false,
+		});
+
+		expect(dePara.produto?.id).toBe("prod-vinculo");
+		expect(dePara.motivoVinculo).toBe("vinculo-fornecedor");
+		expect(dePara.produtoSugerido).toBeUndefined();
+
+		vi.mocked(
+			produtoFornecedorRepo.buscarProdutoFornecedorPorCodigo,
+		).mockResolvedValue(undefined);
+		vi.mocked(produtosRepo.listarProdutosPorEan).mockResolvedValue([
+			produtoEan,
+		] as never);
+
+		const ean = await resolverVinculoProdutoImportacao({
+			idempresa: "empresa-1",
+			ean: "7891000100103",
+			descricao: "BATATA MAIS BATATA 2KG",
+			ncm: "20041000",
+			sugestoesHabilitadas: false,
+		});
+
+		expect(ean.produto?.id).toBe("prod-ean");
+		expect(ean.motivoVinculo).toBe("ean");
+		expect(ean.produtoSugerido).toBeUndefined();
+
+		vi.mocked(produtosRepo.listarProdutosPorEan).mockResolvedValue([]);
+		vi.mocked(produtosRepo.listarProdutosPorCodigo).mockResolvedValue([
+			produtoCodigoErrado,
+		] as never);
+		vi.mocked(produtosRepo.listarProdutosPorSimilaridadeNome).mockResolvedValue([
+			produtoDescricao,
+		] as never);
+
+		const semSugestao = await resolverVinculoProdutoImportacao({
+			idempresa: "empresa-1",
+			codigoFornecedor: "9",
+			descricao: "BATATA MAIS BATATA 2KG",
+			ncm: "20041000",
+			unidade: "KG",
+			sugestoesHabilitadas: false,
+		});
+
+		expect(semSugestao.produto).toBeUndefined();
+		expect(semSugestao.produtoSugerido).toBeUndefined();
+		expect(semSugestao.motivoVinculo).toBeUndefined();
+		expect(produtosRepo.listarProdutosPorCodigo).not.toHaveBeenCalled();
+		expect(
+			produtosRepo.listarProdutosPorSimilaridadeNome,
+		).not.toHaveBeenCalled();
+	});
 });

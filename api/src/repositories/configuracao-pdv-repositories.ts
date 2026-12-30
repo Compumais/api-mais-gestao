@@ -28,6 +28,7 @@ export async function salvarConfiguracaoPdv(dados: ConfiguracaoPdv) {
 				etiquetabalancacentavos: dados.etiquetabalancacentavos,
 				etiquetabalancaindicadoruso: dados.etiquetabalancaindicadoruso,
 				vendasemestoque: dados.vendasemestoque,
+				emitirnfe55cnpj: dados.emitirnfe55cnpj,
 				atualizadoem: dados.atualizadoem,
 			},
 		})

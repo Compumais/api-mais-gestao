@@ -1,10 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { NovoCEST } from "@/model/cest-mode.js";
+import type { CEST, NovoCEST } from "@/model/cest-mode.js";
 import {
-	contarCestsGlobais,
+	atualizarCest,
 	criarCestsEmLote,
+	listarCestsGlobais,
 } from "@/repositories/cest-repositories.js";
 
 type CestGlobaisJsonItem = {
@@ -15,13 +17,18 @@ type CestGlobaisJsonItem = {
 };
 
 type CestGlobaisArquivo = {
+	fonte?: string;
+	atualizadoAte?: string;
+	dataExtracao?: string;
 	cest: CestGlobaisJsonItem[];
 };
 
-function gerarIdGlobal(indice: number): string {
-	const sufixo = String(indice).padStart(12, "0");
-	return `c0000001-0000-4000-8000-${sufixo}`;
-}
+export type CestGlobalSincronizavel = {
+	codigo: string;
+	descricao: string;
+	descricaoncm: string;
+	inativo: number;
+};
 
 function normalizarCodigoCest(codigo: string): string {
 	return codigo.replace(/\D/g, "");
@@ -40,7 +47,7 @@ function resolverArquivoCestGlobais(): string {
 	return join(process.cwd(), "drizzle/seeds/cest-seed.data.json");
 }
 
-function carregarCestsGlobaisJson(): CestGlobaisArquivo {
+export function carregarCestsGlobaisJson(): CestGlobaisArquivo {
 	const conteudo = readFileSync(resolverArquivoCestGlobais(), "utf-8");
 	const dados = JSON.parse(conteudo) as CestGlobaisArquivo;
 
@@ -51,26 +58,105 @@ function carregarCestsGlobaisJson(): CestGlobaisArquivo {
 	return dados;
 }
 
-export function montarCestsGlobais(): NovoCEST[] {
+export function montarCestsGlobais(): CestGlobalSincronizavel[] {
 	const dados = carregarCestsGlobaisJson();
+	const vistos = new Set<string>();
+	const registros: CestGlobalSincronizavel[] = [];
 
-	return dados.cest.map((item, indice) => ({
-		id: gerarIdGlobal(indice + 1),
-		idempresa: null,
-		codigo: normalizarCodigoCest(item.codigo),
-		descricao: item.descricao.trim(),
-		descricaoncm: item.descricaoncm.trim(),
-		inativo: item.inativo ?? 0,
-	}));
-}
+	for (const item of dados.cest) {
+		const codigo = normalizarCodigoCest(item.codigo);
+		if (!codigo || vistos.has(codigo)) {
+			continue;
+		}
 
-export async function garantirCestsGlobais(): Promise<void> {
-	const totalExistente = await contarCestsGlobais();
-
-	if (totalExistente > 0) {
-		return;
+		vistos.add(codigo);
+		registros.push({
+			codigo,
+			descricao: item.descricao.trim(),
+			descricaoncm: item.descricaoncm.trim(),
+			inativo: item.inativo ?? 0,
+		});
 	}
 
-	const registros = montarCestsGlobais();
-	await criarCestsEmLote(registros);
+	return registros;
+}
+
+function precisaAtualizar(
+	existente: CEST,
+	oficial: CestGlobalSincronizavel,
+): boolean {
+	return (
+		existente.descricao !== oficial.descricao ||
+		existente.descricaoncm !== oficial.descricaoncm ||
+		(existente.inativo ?? 0) !== oficial.inativo
+	);
+}
+
+export async function sincronizarCestsGlobais(): Promise<void> {
+	const oficiais = montarCestsGlobais();
+	const existentes = await listarCestsGlobais();
+	const porCodigo = new Map<string, CEST>();
+
+	for (const registro of existentes) {
+		if (!porCodigo.has(registro.codigo)) {
+			porCodigo.set(registro.codigo, registro);
+		}
+	}
+
+	const novos: NovoCEST[] = [];
+	const codigosOficiais = new Set<string>();
+
+	for (const oficial of oficiais) {
+		codigosOficiais.add(oficial.codigo);
+		const existente = porCodigo.get(oficial.codigo);
+
+		if (!existente) {
+			novos.push({
+				id: randomUUID(),
+				idempresa: null,
+				codigo: oficial.codigo,
+				descricao: oficial.descricao,
+				descricaoncm: oficial.descricaoncm,
+				inativo: oficial.inativo,
+			});
+			continue;
+		}
+
+		if (precisaAtualizar(existente, oficial)) {
+			await atualizarCest(existente.id, {
+				descricao: oficial.descricao,
+				descricaoncm: oficial.descricaoncm,
+				inativo: oficial.inativo,
+			});
+		}
+	}
+
+	if (novos.length > 0) {
+		await criarCestsEmLote(novos);
+	}
+
+	for (const existente of existentes) {
+		if (codigosOficiais.has(existente.codigo)) {
+			continue;
+		}
+
+		if ((existente.inativo ?? 0) === 1) {
+			continue;
+		}
+
+		await atualizarCest(existente.id, { inativo: 1 });
+	}
+}
+
+let sincronizacaoEmAndamento: Promise<void> | null = null;
+
+export async function garantirCestsGlobais(): Promise<void> {
+	if (!sincronizacaoEmAndamento) {
+		sincronizacaoEmAndamento = sincronizarCestsGlobais().catch((erro) => {
+			sincronizacaoEmAndamento = null;
+			throw erro;
+		});
+	}
+
+	await sincronizacaoEmAndamento;
 }

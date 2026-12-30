@@ -272,6 +272,85 @@ describe("enriquecerItensEmissaoComProduto", () => {
 			aliquotaIbs: 0.1,
 			aliquotaCbs: 0.9,
 		});
+		expect(itens[0]?.ibsCbs?.gRed).toBeUndefined();
+	});
+
+	it("CST 200/200047 monta gRed 40% pelo catálogo mesmo com redução vazia no produto", async () => {
+		vi.mocked(produtosRepositories.buscarProdutoPorId).mockResolvedValue({
+			id: "prod-ref",
+			idempresa: "emp-1",
+			codigo: 10,
+			idcest: null,
+			cest: null,
+			ean: null,
+			eantributavel: null,
+			cstibs: "200",
+			classtributariaibs: "200047",
+			aliquotaiibs: "0.0600",
+			aliquotacbs: "0.5400",
+			percentualreducaoibs: null,
+			percentualreducaocbs: null,
+			percentualreducaoibsuf: null,
+			percentualreducaoibsmun: null,
+		} as Awaited<ReturnType<typeof produtosRepositories.buscarProdutoPorId>>);
+
+		const itens = await enriquecerItensEmissaoComProduto([
+			{
+				idproduto: "prod-ref",
+				descricao: "REFEIÇÃO",
+				ncm: "21069090",
+				cfop: "5102",
+				unidade: "UN",
+				quantidade: 1,
+				valorUnitario: 25,
+			},
+		]);
+
+		expect(itens[0]?.ibsCbs).toMatchObject({
+			cst: "200",
+			cClassTrib: "200047",
+			aliquotaIbsUf: 0.1,
+			aliquotaCbs: 0.9,
+			gRed: {
+				pRedAliqIbsUf: 40,
+				pRedAliqIbsMun: 40,
+				pRedAliqCbs: 40,
+			},
+		});
+	});
+
+	it("alinha % redução IBS/CBS do cadastro com gRed da emissão", async () => {
+		vi.mocked(produtosRepositories.buscarProdutoPorId).mockResolvedValue({
+			id: "prod-ref",
+			idempresa: "emp-1",
+			cstibs: "200",
+			classtributariaibs: "200047",
+			percentualreducaoibs: "40.0000",
+			percentualreducaocbs: "40.0000",
+			aliquotibsuf: "0.1000",
+			aliquotibsmun: "0.0000",
+			aliquotacbsnominal: "0.9000",
+			aliquotaiibs: "0.0600",
+			aliquotacbs: "0.5400",
+		} as Awaited<ReturnType<typeof produtosRepositories.buscarProdutoPorId>>);
+
+		const itens = await enriquecerItensEmissaoComProduto([
+			{
+				idproduto: "prod-ref",
+				descricao: "REFEIÇÃO",
+				ncm: "21069090",
+				cfop: "5102",
+				unidade: "UN",
+				quantidade: 1,
+				valorUnitario: 25,
+			},
+		]);
+
+		expect(itens[0]?.ibsCbs?.gRed).toEqual({
+			pRedAliqIbsUf: 40,
+			pRedAliqIbsMun: 40,
+			pRedAliqCbs: 40,
+		});
 	});
 
 	it("taxauf interna (idDest=1): aplica alíquota da UF emitente e redução de BC em baseicms", async () => {

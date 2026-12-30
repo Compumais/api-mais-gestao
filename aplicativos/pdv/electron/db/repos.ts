@@ -81,6 +81,7 @@ export type ProdutoLocal = {
 	preco: number;
 	unidademedida: string | null;
 	idunidademedida: string | null;
+	pesavel: number;
 	ean: string | null;
 	codigo: number | null;
 	idgrupo: string | null;
@@ -584,7 +585,7 @@ export async function listarUsuariosCacheLocal(): Promise<
 }
 
 const PRODUTO_SELECT =
-	"id, descricao, preco, unidademedida, idunidademedida, ean, codigo, idgrupo, idgrupogourmet, espizza, imagem, caminhoimagem, imagemremota, ncm, cest, cfop, cst, csosn, origem, aliquotaicms, pis_cst, aliquotapis, cofins_cst, aliquotacofins";
+	"id, descricao, preco, unidademedida, idunidademedida, pesavel, ean, codigo, idgrupo, idgrupogourmet, espizza, imagem, caminhoimagem, imagemremota, ncm, cest, cfop, cst, csosn, origem, aliquotaicms, pis_cst, aliquotapis, cofins_cst, aliquotacofins";
 
 function padraoIlike(termo: string): string {
 	return `%${termo.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
@@ -600,6 +601,7 @@ export type ProdutoUpsertInput = {
 	preco: number;
 	unidademedida?: string | null;
 	idunidademedida?: string | null;
+	pesavel?: number | null;
 	ean?: string | null;
 	codigo?: number | null;
 	idgrupo?: string | null;
@@ -629,18 +631,19 @@ export async function upsertProdutos(
 		for (const p of produtos) {
 			await execute(
 				`INSERT INTO produto_cache (
-					id, descricao, preco, unidademedida, idunidademedida, ean, codigo,
+					id, descricao, preco, unidademedida, idunidademedida, pesavel, ean, codigo,
 					idgrupo, idgrupogourmet, espizza, imagem, caminhoimagem, imagemremota,
 					ncm, cest, cfop, cst, csosn, origem, aliquotaicms,
 					pis_cst, aliquotapis, cofins_cst, aliquotacofins,
 					inativo, atualizadoem
 				)
-				 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, 0, $25)
+				 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, 0, $26)
 				 ON CONFLICT (id) DO UPDATE SET
 					descricao = excluded.descricao,
 					preco = excluded.preco,
 					unidademedida = excluded.unidademedida,
 					idunidademedida = excluded.idunidademedida,
+					pesavel = excluded.pesavel,
 					ean = excluded.ean,
 					codigo = excluded.codigo,
 					idgrupo = excluded.idgrupo,
@@ -668,6 +671,7 @@ export async function upsertProdutos(
 					p.preco,
 					p.unidademedida ?? null,
 					p.idunidademedida ?? null,
+					p.pesavel === 1 ? 1 : 0,
 					p.ean ?? null,
 					p.codigo ?? null,
 					p.idgrupo ?? null,
@@ -1159,6 +1163,201 @@ export async function listarProdutosPorGrupo(
 	);
 }
 
+export type PaginacaoProdutosLocal = {
+	page: number;
+	limit: number;
+	total: number;
+	totalPages: number;
+};
+
+export type PaginaProdutosLocal = {
+	produtos: ProdutoLocal[];
+	paginacao: PaginacaoProdutosLocal;
+};
+
+function normalizarPaginacaoLocal(
+	page?: number,
+	limit?: number,
+): { page: number; limit: number; offset: number } {
+	const pagina = Math.max(1, Math.trunc(Number(page) || 1));
+	const tamanho = Math.min(100, Math.max(1, Math.trunc(Number(limit) || 24)));
+	return { page: pagina, limit: tamanho, offset: (pagina - 1) * tamanho };
+}
+
+function montarPaginaProdutos(
+	produtos: ProdutoLocal[],
+	total: number,
+	page: number,
+	limit: number,
+): PaginaProdutosLocal {
+	return {
+		produtos,
+		paginacao: {
+			page,
+			limit,
+			total,
+			totalPages: total > 0 ? Math.ceil(total / limit) : 0,
+		},
+	};
+}
+
+export async function buscarProdutosLocalPaginado(
+	termo = "",
+	page = 1,
+	limit = 24,
+): Promise<PaginaProdutosLocal> {
+	const q = termo.trim();
+	const pag = normalizarPaginacaoLocal(page, limit);
+	if (!q) {
+		const totalRow = await queryOne<{ total: string | number }>(
+			`SELECT COUNT(*)::int AS total FROM produto_cache WHERE inativo = 0`,
+		);
+		const produtos = await query<ProdutoLocal>(
+			`SELECT ${PRODUTO_SELECT}
+			 FROM produto_cache WHERE inativo = 0
+			 ORDER BY descricao LIMIT $1 OFFSET $2`,
+			[pag.limit, pag.offset],
+		);
+		return montarPaginaProdutos(
+			produtos,
+			Number(totalRow?.total ?? 0),
+			pag.page,
+			pag.limit,
+		);
+	}
+	const contem = padraoIlike(q);
+	const prefixo = padraoIlikePrefixo(q);
+	const filtro = `inativo = 0 AND (
+			descricao ILIKE $1 ESCAPE '\\'
+			OR ean ILIKE $1 ESCAPE '\\'
+			OR id ILIKE $1 ESCAPE '\\'
+			OR CAST(codigo AS TEXT) ILIKE $1 ESCAPE '\\'
+		 )`;
+	const totalRow = await queryOne<{ total: string | number }>(
+		`SELECT COUNT(*)::int AS total FROM produto_cache WHERE ${filtro}`,
+		[contem],
+	);
+	const produtos = await query<ProdutoLocal>(
+		`SELECT ${PRODUTO_SELECT}
+		 FROM produto_cache
+		 WHERE ${filtro}
+		 ORDER BY
+			CASE WHEN descricao ILIKE $2 ESCAPE '\\' THEN 0 ELSE 1 END,
+			descricao
+		 LIMIT $3 OFFSET $4`,
+		[contem, prefixo, pag.limit, pag.offset],
+	);
+	return montarPaginaProdutos(
+		produtos,
+		Number(totalRow?.total ?? 0),
+		pag.page,
+		pag.limit,
+	);
+}
+
+export async function listarProdutosPorGrupoPaginado(
+	idgrupo: string,
+	page = 1,
+	limit = 24,
+	termo = "",
+): Promise<PaginaProdutosLocal> {
+	const q = termo.trim();
+	const pag = normalizarPaginacaoLocal(page, limit);
+	if (!q) {
+		const totalRow = await queryOne<{ total: string | number }>(
+			`SELECT COUNT(*)::int AS total
+			 FROM produto_cache WHERE inativo = 0 AND idgrupo = $1`,
+			[idgrupo],
+		);
+		const produtos = await query<ProdutoLocal>(
+			`SELECT ${PRODUTO_SELECT}
+			 FROM produto_cache WHERE inativo = 0 AND idgrupo = $1
+			 ORDER BY descricao LIMIT $2 OFFSET $3`,
+			[idgrupo, pag.limit, pag.offset],
+		);
+		return montarPaginaProdutos(
+			produtos,
+			Number(totalRow?.total ?? 0),
+			pag.page,
+			pag.limit,
+		);
+	}
+	const totalRow = await queryOne<{ total: string | number }>(
+		`SELECT COUNT(*)::int AS total
+		 FROM produto_cache
+		 WHERE inativo = 0 AND idgrupo = $1
+		   AND (descricao ILIKE $2 ESCAPE '\\' OR ean ILIKE $3 ESCAPE '\\')`,
+		[idgrupo, padraoIlike(q), padraoIlike(q)],
+	);
+	const produtos = await query<ProdutoLocal>(
+		`SELECT ${PRODUTO_SELECT}
+		 FROM produto_cache
+		 WHERE inativo = 0 AND idgrupo = $1
+		   AND (descricao ILIKE $2 ESCAPE '\\' OR ean ILIKE $3 ESCAPE '\\')
+		 ORDER BY descricao LIMIT $4 OFFSET $5`,
+		[idgrupo, padraoIlike(q), padraoIlike(q), pag.limit, pag.offset],
+	);
+	return montarPaginaProdutos(
+		produtos,
+		Number(totalRow?.total ?? 0),
+		pag.page,
+		pag.limit,
+	);
+}
+
+export async function listarProdutosPorGrupoGourmetPaginado(
+	idgrupogourmet: string,
+	page = 1,
+	limit = 24,
+	termo = "",
+): Promise<PaginaProdutosLocal> {
+	const q = termo.trim();
+	const pag = normalizarPaginacaoLocal(page, limit);
+	if (!idgrupogourmet) {
+		return buscarProdutosLocalPaginado(q, pag.page, pag.limit);
+	}
+	if (!q) {
+		const totalRow = await queryOne<{ total: string | number }>(
+			`SELECT COUNT(*)::int AS total
+			 FROM produto_cache WHERE inativo = 0 AND idgrupogourmet = $1`,
+			[idgrupogourmet],
+		);
+		const produtos = await query<ProdutoLocal>(
+			`SELECT ${PRODUTO_SELECT}
+			 FROM produto_cache WHERE inativo = 0 AND idgrupogourmet = $1
+			 ORDER BY descricao LIMIT $2 OFFSET $3`,
+			[idgrupogourmet, pag.limit, pag.offset],
+		);
+		return montarPaginaProdutos(
+			produtos,
+			Number(totalRow?.total ?? 0),
+			pag.page,
+			pag.limit,
+		);
+	}
+	const totalRow = await queryOne<{ total: string | number }>(
+		`SELECT COUNT(*)::int AS total
+		 FROM produto_cache
+		 WHERE inativo = 0 AND idgrupogourmet = $1
+		   AND (descricao ILIKE $2 ESCAPE '\\' OR ean ILIKE $3 ESCAPE '\\')`,
+		[idgrupogourmet, padraoIlike(q), padraoIlike(q)],
+	);
+	const produtos = await query<ProdutoLocal>(
+		`SELECT ${PRODUTO_SELECT}
+		 FROM produto_cache
+		 WHERE inativo = 0 AND idgrupogourmet = $1
+		   AND (descricao ILIKE $2 ESCAPE '\\' OR ean ILIKE $3 ESCAPE '\\')
+		 ORDER BY descricao LIMIT $4 OFFSET $5`,
+		[idgrupogourmet, padraoIlike(q), padraoIlike(q), pag.limit, pag.offset],
+	);
+	return montarPaginaProdutos(
+		produtos,
+		Number(totalRow?.total ?? 0),
+		pag.page,
+		pag.limit,
+	);
+}
+
 export async function buscarProdutoPorCodigo(
 	codigo: number,
 ): Promise<ProdutoLocal | null> {
@@ -1208,7 +1407,7 @@ export async function buscarProdutoPorId(
 
 export async function listarAtalhos(): Promise<ProdutoLocal[]> {
 	return query<ProdutoLocal>(
-		`SELECT p.id, p.descricao, p.preco, p.unidademedida, p.idunidademedida, p.ean, p.codigo, p.idgrupo, p.idgrupogourmet, p.espizza, p.imagem, p.caminhoimagem
+		`SELECT p.id, p.descricao, p.preco, p.unidademedida, p.idunidademedida, p.pesavel, p.ean, p.codigo, p.idgrupo, p.idgrupogourmet, p.espizza, p.imagem, p.caminhoimagem
 		 FROM atalho a
 		 JOIN produto_cache p ON p.id = a.idproduto
 		 WHERE p.inativo = 0

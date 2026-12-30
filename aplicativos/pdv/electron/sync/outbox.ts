@@ -1056,6 +1056,12 @@ async function baixarEstoqueVendaOutbox(params: {
 			await atualizarVendaSync(params.idlocal, { nfce_status: "nao_fiscal" });
 			return;
 		}
+		if (nfce.modelo === "55") {
+			await atualizarVendaSync(params.idlocal, {
+				nfce_status: nfce.emitida ? "autorizada" : "erro",
+			});
+			return;
+		}
 		const { aplicarEmissaoNfceNaVendaLocal } = await import(
 			"../fiscal/persistir-nfce-online"
 		);
@@ -1068,6 +1074,11 @@ async function baixarEstoqueVendaOutbox(params: {
 			err instanceof ApiError &&
 			(err.status === 0 || err.status === 408 || (err.status ?? 0) >= 500)
 		) {
+			const { documentoEhCnpj } = await import("../fiscal/nfe55-pdv");
+			if (emitir && documentoEhCnpj(vendaLocal?.cnpjcpf)) {
+				await atualizarVendaSync(params.idlocal, { nfce_status: "erro" });
+				return;
+			}
 			if (emitir) {
 				await atualizarVendaSync(params.idlocal, {
 					nfce_status: "pendente_contingencia",

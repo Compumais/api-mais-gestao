@@ -6,6 +6,7 @@ import {
 	digitosDeKg,
 	formatarQuantidade,
 	kgDeDigitos,
+	parsePesoKg,
 	produtoEhKg,
 	resolverSiglaUnidade,
 } from "./produto-kg";
@@ -81,13 +82,21 @@ describe("kgDeDigitos", () => {
 });
 
 describe("devePedirPeso", () => {
-	it("pede peso só quando a unidade é KG", () => {
+	it("pede peso quando a unidade é KG ou o cadastro é pesável", () => {
 		assert.equal(devePedirPeso({ unidademedida: "KG" }), true);
 		assert.equal(
 			devePedirPeso({ idunidademedida: ID_UNIDADE_KG_SISTEMA }),
 			true,
 		);
+		assert.equal(devePedirPeso({ pesavel: 1, unidademedida: "UN" }), true);
 		assert.equal(devePedirPeso({ unidademedida: "UN" }), false);
+	});
+});
+
+describe("parsePesoKg", () => {
+	it("aceita vírgula e recusa zero", () => {
+		assert.equal(parsePesoKg("0,350"), 0.35);
+		assert.equal(parsePesoKg("0"), 0);
 	});
 });
 

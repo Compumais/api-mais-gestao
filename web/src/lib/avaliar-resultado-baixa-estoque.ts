@@ -15,7 +15,35 @@ export interface AvaliacaoResultadoBaixa {
 	mensagemErro?: string;
 }
 
+function emissaoNfe55(resultado: ResultadoBaixaEstoqueVenda): boolean {
+	return resultado.modelo === "55" || Boolean(resultado.emissaoNfe);
+}
+
+function documentoFiscalEmitido(
+	resultado: ResultadoBaixaEstoqueVenda,
+): boolean {
+	if (emissaoNfe55(resultado)) {
+		return resultado.emissaoNfe?.emitida === true;
+	}
+	return resultado.emissaoNfce?.emitida === true;
+}
+
 function obterMotivoFalhaNfce(resultado: ResultadoBaixaEstoqueVenda): string {
+	if (resultado.erro) {
+		return resultado.erro;
+	}
+	if (emissaoNfe55(resultado)) {
+		return (
+			resultado.emissaoNfe?.erro ??
+			resultado.emissaoNfe?.xMotivo ??
+			resultado.emissaoNfe?.pendencias?.map((p) => p.mensagem).join("; ") ??
+			resultado.pendencias?.map((p) => p.mensagem).join("; ") ??
+			resultado.avisos.find((a) =>
+				/nf-e|sefaz|cfop|duplicidade|cnpj/i.test(a),
+			) ??
+			"Não foi possível emitir a NF-e 55"
+		);
+	}
 	return (
 		resultado.emissaoNfce?.erro ??
 		resultado.emissaoNfce?.xMotivo ??
@@ -32,14 +60,14 @@ export function avaliarResultadoBaixaEstoque(
 		a.toLowerCase().includes("estoque"),
 	);
 	const falhaNfce =
-		resultado.deveEmitirNfce && resultado.emissaoNfce?.emitida !== true;
+		resultado.deveEmitirNfce && !documentoFiscalEmitido(resultado);
 
 	const avisosCobertos = new Set(falhasEstoque);
 	if (falhaNfce) {
 		const motivoNfce = obterMotivoFalhaNfce(resultado);
 		avisosCobertos.add(motivoNfce);
 		for (const aviso of resultado.avisos) {
-			if (/nfc|sefaz|cfop|duplicidade|emissão/i.test(aviso)) {
+			if (/nfc|nf-e|sefaz|cfop|duplicidade|emissão|cnpj/i.test(aviso)) {
 				avisosCobertos.add(aviso);
 			}
 		}
@@ -50,7 +78,7 @@ export function avaliarResultadoBaixaEstoque(
 
 	let mensagemErro: string | undefined;
 	if (falhaNfce && falhasEstoque.length > 0) {
-		mensagemErro = `${falhasEstoque.join("; ")}. NFC-e: ${obterMotivoFalhaNfce(resultado)}`;
+		mensagemErro = `${falhasEstoque.join("; ")}. ${emissaoNfe55(resultado) ? "NF-e 55" : "NFC-e"}: ${obterMotivoFalhaNfce(resultado)}`;
 	} else if (falhaNfce) {
 		mensagemErro = obterMotivoFalhaNfce(resultado);
 	} else if (falhasEstoque.length > 0) {

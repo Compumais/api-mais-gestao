@@ -39,7 +39,7 @@ Integração pós-autorização: `src/service/nota-fiscal/integrar-nota-fiscal-v
 
 Status de nota: `src/util/nfe-status.ts`.
 
-CFOPs, taxas e parametrização padrão nascem com a empresa. Scripts npm: `popular-cfops-padrao`, `popular-taxas-padrao`, `popular-parametrizacao-tributos-padrao`, `seed:cest`, `seed:servicos-nfse`, `auditar-numeracao-fiscal`.
+CFOPs, taxas e parametrização padrão nascem com a empresa. Scripts npm: `popular-cfops-padrao`, `popular-taxas-padrao`, `popular-parametrizacao-tributos-padrao`, `seed:cest`, `seed:servicos-nfse`, `auditar-numeracao-fiscal`. `seed:cest` e `garantirCestsGlobais()` fazem upsert por código da tabela oficial, sem regenerar IDs.
 
 ## Contratos externos
 
@@ -76,6 +76,7 @@ IBPT fica copiado no PostgreSQL (`ibpt-aliquota`). Emissão lê a cópia local, 
 - XML assinado, autorizado, cancelado e inutilizado vai para disco (`src/util/xml-storage.ts`) e/ou `nota-fiscal-xml`.
 - Reconciliação NFC-e do PDV compara hash; divergência retorna `NFCE_CONTINGENCIA_HASH_DIVERGENTE` (ver service de contingência).
 - Regras fiscais e parametrização escolhem CST/CSOSN, CFOP e alíquotas. `src/service/fiscal/avaliar-emissao-fiscal-service.ts` e `resolver-regras-fiscais` não são opcionais na emissão.
+- PDV com cliente CNPJ: NFC-e 65 não é emitida. Flag `emitirnfe55cnpj` ligada emite NF-e 55 via `emitirNfeVendaPdvService` (`gerarEstoque: false`, `gerarFinanceiro: false`, sem `documentoReferenciado`). DANFE modelo 55 usa `DanfeRtc` / sped-da `^1.2.1` (NT 2026.010 v1.00).
 - De-para de CFOP (`cfop-depara`) converte CFOP de entrada/saída. Não apagar achando que é só cadastro.
 - Zod nos controllers de configuração NFC-e, emissão (há `emissao-nfe-body-schema.test.ts`) e schemas de NFC-e.
 

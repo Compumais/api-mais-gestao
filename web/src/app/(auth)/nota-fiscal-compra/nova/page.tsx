@@ -4,13 +4,30 @@ import { IconArrowLeft } from "@tabler/icons-react";
 import { PageContainer } from "@/app/(auth)/components/page-container";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useLayoutAlternativoEntrada } from "@/hooks/use-configuracao-nota-entrada";
+import { useEmpresa } from "@/hooks/use-empresa";
 import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { FormImportarChaveNotaFiscalCompra } from "../components/form-importar-chave";
 import { FormImportarXmlNotaFiscalCompra } from "../components/form-importar-xml";
 import { FormManualNotaFiscalCompra } from "../components/form-manual";
+import { NotaCompraAlternativaLayout } from "../components/importacao/nota-compra-alternativa-layout";
 
 export default function NovaNotaFiscalCompraPage() {
 	const { fecharAposCancelar } = useFecharAbaFormulario();
+	const { localStorageEmpresa: empresa } = useEmpresa();
+	const { ativo: layoutAlternativo, carregando } = useLayoutAlternativoEntrada(
+		empresa?.id,
+	);
+
+	if (empresa && layoutAlternativo && !carregando) {
+		return (
+			<PageContainer>
+				<div className="flex flex-col gap-4 px-4 py-4 md:gap-6 md:py-6">
+					<NotaCompraAlternativaLayout idempresa={empresa.id} />
+				</div>
+			</PageContainer>
+		);
+	}
 
 	return (
 		<PageContainer>

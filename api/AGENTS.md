@@ -8,7 +8,7 @@ Documentação do monorepo (outro agente): [../AGENTS.md](../AGENTS.md) e [../do
 
 Backend HTTP do SaaS Mais Gestão. Fastify 5, Drizzle, PostgreSQL, Better Auth, Zod. Entrypoint: `src/index.ts`. Porta de escuta fixa `3333` (não há `PORT` no código lido). Swagger em `/docs`.
 
-Scripts reais em `package.json`: `dev`, `build`, `start`, `test` / `test:unit` / `test:e2e`, seeds (`seed`, `seed:cest`, `seed:servicos-nfse`, `seed:products`, `seed:financeiro-dashboard`, `seed:budget`), worker (`worker:run`) e migrations (`db:generate`, `db:migrate`, `db:migrate:producao`, `db:push`, `db:migrate:status`, entre outros).
+Scripts reais em `package.json`: `dev`, `build`, `start`, `test` / `test:unit` / `test:e2e`, seeds (`seed`, `seed:cest`, `seed:ncm`, `seed:servicos-nfse`, `seed:products`, `seed:financeiro-dashboard`, `seed:budget`), worker (`worker:run`) e migrations (`db:generate`, `db:migrate`, `db:migrate:producao`, `db:push`, `db:migrate:status`, entre outros).
 
 ## Arquitetura em camadas
 

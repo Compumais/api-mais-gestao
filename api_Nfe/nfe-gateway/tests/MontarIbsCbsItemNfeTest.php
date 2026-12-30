@@ -134,6 +134,38 @@ $xml410 = MontarIbsCbsItemNfe::injetarNoXml($xmlBase, ['crt' => 3], $itensCst410
 assertTrue(str_contains($xml410, '<CST>410</CST>'), 'CST 410 no XML');
 assertTrue(!str_contains($xml410, '<gIBSCBS>'), 'CST 410 sem gIBSCBS');
 
+$itensCst200 = [[
+	'quantidade' => 1,
+	'valorUnitario' => 100,
+	'desconto' => 0,
+	'ibsCbs' => [
+		'cst' => '200',
+		'cClassTrib' => '200047',
+		'aliquotaIbsUf' => 0.1,
+		'aliquotaIbsMun' => 0,
+		'aliquotaCbs' => 0.9,
+		'gRed' => [
+			'pRedAliqIbsUf' => 40,
+			'pRedAliqIbsMun' => 40,
+			'pRedAliqCbs' => 40,
+		],
+	],
+]];
+$xml200 = MontarIbsCbsItemNfe::injetarNoXml($xmlBase, ['crt' => 3], $itensCst200, $configPl010);
+assertTrue(str_contains($xml200, '<CST>200</CST>'), 'CST 200 no XML');
+assertTrue(str_contains($xml200, '<cClassTrib>200047</cClassTrib>'), 'cClassTrib 200047');
+assertTrue(substr_count($xml200, '<gRed>') === 3, 'CST 200047 gera gRed em UF, Mun e CBS');
+assertTrue(str_contains($xml200, '<pRedAliq>40.0000</pRedAliq>'), 'pRedAliq 40%');
+assertTrue(str_contains($xml200, '<pIBSUF>0.1000</pIBSUF>'), 'pIBSUF nominal');
+assertTrue(str_contains($xml200, '<pAliqEfet>0.0600</pAliqEfet>'), 'pAliqEfet IBS UF 0,06');
+assertTrue(str_contains($xml200, '<pCBS>0.9000</pCBS>'), 'pCBS nominal');
+assertTrue(str_contains($xml200, '<pAliqEfet>0.5400</pAliqEfet>'), 'pAliqEfet CBS 0,54');
+assertTrue(str_contains($xml200, '<vIBSUF>0.06</vIBSUF>'), 'vIBSUF com alíquota efetiva');
+assertTrue(str_contains($xml200, '<vCBS>0.54</vCBS>'), 'vCBS com alíquota efetiva');
+
+$xmlSemRed = MontarIbsCbsItemNfe::injetarNoXml($xmlBase, ['crt' => 3], $itensLp, $configPl010);
+assertTrue(!str_contains($xmlSemRed, '<gRed>'), 'CST 000 sem redução não gera gRed');
+
 if ($falhas > 0) {
 	echo "\n{$falhas} falha(s)\n";
 	exit(1);

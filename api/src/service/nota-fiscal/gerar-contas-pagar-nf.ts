@@ -4,8 +4,8 @@ import type { DuplicataImportacaoNf } from "@/model/nota-fiscal-importacao-model
 import { buscarCondicaoPagamentoPorId } from "@/repositories/condicao-pagamento-repositories.js";
 import { buscarEntidadePorId } from "@/repositories/entidade-repositories.js";
 import { criarFinanceiro } from "@/repositories/financeiro-repositories.js";
-import { montarIdentificacaoFinanceiroNf } from "@/util/financeiro-nf-util.js";
 import { aplicarApropriacaoUnicaCentroFinanceiro } from "@/service/apropriacao-centro-custo/aplicar-apropriacao-origem.js";
+import { montarIdentificacaoFinanceiroNf } from "@/util/financeiro-nf-util.js";
 import { httpBadRequest, httpOk } from "@/util/http-util.js";
 import { TIPO_ORIGEM_FINANCEIRO_NF_COMPRA } from "@/util/nota-fiscal-constants.js";
 import { resolverParcelasCondicaoPagamento } from "@/util/resolver-parcelas-condicao-pagamento.js";
@@ -24,6 +24,7 @@ type GerarContasPagarNfParametros = {
 	emissao: string;
 	numero?: string | undefined;
 	serie?: string | undefined;
+	modelo?: string | undefined;
 	chavenfe?: string | undefined;
 	razaosocial?: string | undefined;
 };
@@ -85,6 +86,7 @@ async function gerarParcelasPorDuplicatas(
 		const identificacao = montarIdentificacaoFinanceiroNf({
 			numero: parametros.numero,
 			serie: parametros.serie,
+			modelo: parametros.modelo,
 			parcela: parcelaAtual,
 			totalParcelas,
 			nomeFornecedor,
@@ -146,6 +148,7 @@ export async function gerarContasPagarNfService({
 	emissao,
 	numero,
 	serie,
+	modelo,
 	chavenfe,
 	razaosocial,
 }: GerarContasPagarNfParametros): Promise<
@@ -177,6 +180,7 @@ export async function gerarContasPagarNfService({
 				emissao,
 				numero,
 				serie,
+				modelo,
 				chavenfe,
 				razaosocial,
 			},
@@ -221,6 +225,7 @@ export async function gerarContasPagarNfService({
 		const identificacao = montarIdentificacaoFinanceiroNf({
 			numero,
 			serie,
+			modelo,
 			parcela: parcelaAtual,
 			totalParcelas: parcelasResolvidas,
 			nomeFornecedor,

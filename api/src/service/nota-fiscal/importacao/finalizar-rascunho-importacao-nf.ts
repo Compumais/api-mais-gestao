@@ -13,22 +13,26 @@ import { buscarEmpresaPorId } from "@/repositories/empresa-repositories.js";
 import { verificarUsuarioPertenceEmpresa } from "@/repositories/entidade-repositories.js";
 import { garantirLocalEstoqueEmpresa } from "@/repositories/local-estoque-repositories.js";
 import {
-	buscarNotaFiscalPorChaveNfe,
 	buscarNotaFiscalRascunhoPorId,
 	excluirNotaFiscal,
 	finalizarRascunhoNotaFiscal,
 	listarItensPorNotaFiscal,
 } from "@/repositories/nota-fiscal-repositories.js";
-import { vincularProdutoFornecedorSeNaoExistir } from "@/repositories/produto-fornecedor-repositories.js";
+import { salvarVinculoProdutoFornecedor } from "@/repositories/produto-fornecedor-repositories.js";
 import {
 	atualizarProduto,
 	buscarProdutoPorId,
 } from "@/repositories/produtos-repositories.js";
 import { criarAuditoriaService } from "@/service/auditoria/criar-auditoria.js";
-import { garantirDestinatarioNfeEntradaDaEmpresa } from "@/service/nota-fiscal/garantir-destinatario-nfe-entrada.js";
+import { empresaExigeLoteNotaEntrada } from "@/service/configuracao-nota-entrada/empresa-exige-lote-nota-entrada.js";
+import { empresaExigePrecoVendaProduto } from "@/service/configuracao-nota-entrada/empresa-exige-preco-venda-produto.js";
+import { empresaUsaLayoutAlternativoEntrada } from "@/service/configuracao-nota-entrada/empresa-usa-layout-alternativo-entrada.js";
+import { precoVendaProdutoInformado } from "@/service/configuracao-nota-entrada/mapear-configuracao-nota-entrada.js";
 import { registrarCustosNfService } from "@/service/custo-produto/registrar-custos-nf.js";
 import { persistirLotesEntradaItemNf } from "@/service/lote/persistir-lotes-entrada-item-nf.js";
 import { arquivarXmlNotaFiscal } from "@/service/nota-fiscal/arquivar-xml-nota-fiscal.js";
+import { garantirDestinatarioNfeEntradaDaEmpresa } from "@/service/nota-fiscal/garantir-destinatario-nfe-entrada.js";
+import { localizarNotaEntradaConfirmadaDuplicada } from "@/service/nota-fiscal/garantir-nota-entrada-nao-duplicada.js";
 import { gerarContasPagarNfService } from "@/service/nota-fiscal/gerar-contas-pagar-nf.js";
 import { resolverCfopSaidaDeEntrada } from "@/service/nota-fiscal/importacao/resolver-referencias-importacao.js";
 import {
@@ -38,13 +42,20 @@ import {
 } from "@/service/nota-fiscal/montar-dados-produto-nf-importacao.js";
 import { registrarMovimentosEstoqueNf } from "@/service/nota-fiscal/registrar-movimentos-estoque-nf.js";
 import { validarEanProdutoNf } from "@/service/nota-fiscal/validar-ean-produto-nf.js";
-import { vincularOuCriarFornecedorNf } from "@/service/nota-fiscal/vincular-ou-criar-fornecedor-nf.js";
+import {
+	vincularOuCriarFornecedorNf,
+	vincularOuCriarTransportadoraNf,
+} from "@/service/nota-fiscal/vincular-ou-criar-fornecedor-nf.js";
 import {
 	criarProdutoParaNf,
 	type DadosProdutoNF,
 	montarAtualizacaoProdutoNf,
 } from "@/service/nota-fiscal/vincular-ou-criar-produto.js";
 import { aplicarParametrizacaoTributosProduto } from "@/service/parametrizacao-tributos/aplicar-parametrizacao-tributos-produto.js";
+import {
+	payloadAlteraPrecoOuTributacaoIbsCbs,
+	persistirValorTotalIbsCbsPorId,
+} from "@/service/produto/valor-total-ibs-cbs-produto.js";
 import {
 	calcularCustoContabilItem,
 	calcularRateioItensImportacaoNf,
@@ -73,8 +84,8 @@ import {
 import { obterConfigRegimeImportacaoNf } from "@/util/regime-tributario-empresa.js";
 import {
 	mesclarSugestaoTributacaoSaidaProduto,
-	sugerirTributacaoSaidaProdutoNf,
 	type SugestaoTributacaoSaidaProduto,
+	sugerirTributacaoSaidaProdutoNf,
 } from "@/util/sugerir-tributacao-saida-produto-nf.js";
 import { numeroOpcionalOuNulo, truncarTexto } from "@/util/texto-util.js";
 
@@ -92,7 +103,9 @@ type FinalizarRascunhoImportacaoNfResposta = {
 	avisos: string[];
 };
 
-function omitirIndefinidos<T extends Record<string, unknown>>(dados: T): Partial<T> {
+function omitirIndefinidos<T extends Record<string, unknown>>(
+	dados: T,
+): Partial<T> {
 	return Object.fromEntries(
 		Object.entries(dados).filter(([, valor]) => valor !== undefined),
 	) as Partial<T>;
@@ -205,6 +218,7 @@ async function validarItensRascunho(
 		cfop: string | null;
 		idcfop?: string | null;
 	}>,
+	exigePrecoVenda: boolean,
 ): Promise<{ pendencias: string[]; avisos: string[] }> {
 	const pendencias: string[] = [];
 	const avisos: string[] = [];
@@ -227,6 +241,7 @@ async function validarItensRascunho(
 		}
 
 		if (
+			dados.statusVinculo !== "novo" &&
 			dados.confiancaVinculo === "baixa" &&
 			dados.vinculoRevisado !== true
 		) {
@@ -295,6 +310,12 @@ async function validarItensRascunho(
 				`Item ${item.contador ?? "?"} (${dados.descricaoFornecedor}): informe a unidade de medida do produto`,
 			);
 		}
+
+		if (exigePrecoVenda && !precoVendaProdutoInformado(dados.precoVenda)) {
+			pendencias.push(
+				`Item ${item.contador ?? "?"} (${dados.descricaoFornecedor}): informe o preço de venda`,
+			);
+		}
 	}
 
 	return { pendencias, avisos };
@@ -340,8 +361,11 @@ export async function finalizarRascunhoImportacaoNfService({
 		dadosimportacao: item.dadosimportacao as DadosImportacaoItem | null,
 	}));
 
-	const { pendencias, avisos: avisosValidacao } =
-		await validarItensRascunho(itensComDados);
+	const exigePrecoVenda = await empresaExigePrecoVendaProduto(idempresa);
+	const { pendencias, avisos: avisosValidacao } = await validarItensRascunho(
+		itensComDados,
+		exigePrecoVenda,
+	);
 
 	if (pendencias.length > 0) {
 		return httpBadRequest(pendencias.join("; "));
@@ -360,16 +384,24 @@ export async function finalizarRascunhoImportacaoNfService({
 		);
 	}
 
-	if (nota.chavenfe) {
-		const duplicada = await buscarNotaFiscalPorChaveNfe(
-			idempresa,
-			nota.chavenfe,
-			idRascunho,
-		);
+	const duplicadaConfirmada = await localizarNotaEntradaConfirmadaDuplicada({
+		idempresa,
+		chavenfe: nota.chavenfe,
+		numero: nota.numeronotafiscal ?? nota.numero,
+		serie: nota.serie,
+		cnpjemissor: nota.cnpjemissor,
+		excluirId: idRascunho,
+	});
 
-		if (duplicada) {
-			return httpBadRequest("Já existe uma nota fiscal com esta chave NF-e");
-		}
+	if (duplicadaConfirmada) {
+		return httpBadRequest(duplicadaConfirmada.mensagem, {
+			notaExistente: {
+				id: duplicadaConfirmada.id,
+				status: duplicadaConfirmada.status,
+				url: duplicadaConfirmada.url,
+			},
+			codigoErro: "NOTA_DUPLICADA",
+		});
 	}
 
 	const produtosVinculados = new Map<
@@ -389,16 +421,40 @@ export async function finalizarRascunhoImportacaoNfService({
 		produtosVinculados.set(item.id, produto);
 	}
 
-	const identidadeFornecedor = await vincularOuCriarFornecedorNf({
-		idempresa,
-		identidade: nota.identidade,
-		cnpj: nota.cnpjemissor,
-		razaosocial: nota.razaosocial,
-		inscricaoestadual: nota.inscricaoestadual,
-	});
+	const incluirFornecedorAutomatico =
+		dadosNotaImportacao.incluirFornecedorAutomatico !== false;
+	const identidadeFornecedor = incluirFornecedorAutomatico
+		? await vincularOuCriarFornecedorNf({
+				idempresa,
+				identidade: nota.identidade,
+				cnpj: nota.cnpjemissor,
+				razaosocial: nota.razaosocial,
+				inscricaoestadual: nota.inscricaoestadual,
+			})
+		: (nota.identidade ?? null);
 
 	if (nota.cnpjemissor && !identidadeFornecedor) {
-		return httpBadRequest("Falha ao cadastrar o fornecedor da nota fiscal");
+		return httpBadRequest(
+			incluirFornecedorAutomatico
+				? "Falha ao cadastrar o fornecedor da nota fiscal"
+				: "Fornecedor não cadastrado. Ative a inclusão automática ou cadastre o fornecedor antes de finalizar.",
+		);
+	}
+
+	if (
+		dadosNotaImportacao.incluirTransportadoraAutomatico !== false &&
+		(nota.cnpjcpftransportadora || dadosNotaImportacao.transportadoraXml?.cnpj)
+	) {
+		await vincularOuCriarTransportadoraNf({
+			idempresa,
+			cnpj:
+				nota.cnpjcpftransportadora ??
+				dadosNotaImportacao.transportadoraXml?.cnpj,
+			nome:
+				nota.nometransportadora ??
+				dadosNotaImportacao.transportadoraXml?.nome,
+			ie: nota.ietransportadora ?? dadosNotaImportacao.transportadoraXml?.ie,
+		});
 	}
 
 	const empresa = await buscarEmpresaPorId(idempresa);
@@ -500,21 +556,22 @@ export async function finalizarRascunhoImportacaoNfService({
 				);
 			}
 
-			await atualizarProduto(
-				dados.idproduto,
-				montarPatchProdutoVinculadoNf({
-					dadosProduto,
-					produtoAtual,
-					sugestaoSaida,
-					tipoprodutoResolvido,
-					dataCompra: finalizadoEm.slice(0, 10),
-				}),
-			);
+			const patchProduto = montarPatchProdutoVinculadoNf({
+				dadosProduto,
+				produtoAtual,
+				sugestaoSaida,
+				tipoprodutoResolvido,
+				dataCompra: finalizadoEm.slice(0, 10),
+			});
+			await atualizarProduto(dados.idproduto, patchProduto);
+			if (payloadAlteraPrecoOuTributacaoIbsCbs(patchProduto)) {
+				await persistirValorTotalIbsCbsPorId(dados.idproduto);
+			}
 
 			produtosResolvidos.set(item.id, dados.idproduto);
 
 			if (identidadeFornecedor && dados.codigoFornecedor) {
-				await vincularProdutoFornecedorSeNaoExistir({
+				await salvarVinculoProdutoFornecedor({
 					id: uuidv4(),
 					idempresa,
 					identidade: identidadeFornecedor,
@@ -522,6 +579,7 @@ export async function finalizarRascunhoImportacaoNfService({
 					idproduto: dados.idproduto,
 					codigofornecedor: dados.codigoFornecedor,
 					descricaofornecedor: dados.descricaoFornecedor,
+					fatorconversao: dados.fatorConversao,
 					criadoem: finalizadoEm,
 				});
 			}
@@ -549,8 +607,7 @@ export async function finalizarRascunhoImportacaoNfService({
 				parametrizacao?.sugestao.tipoproduto?.trim() ||
 				(await resolverTipoprodutoPorCfopEntrada(dadosProduto.idcfopentrada));
 
-			const numeroNf =
-				nota.numero?.trim() || nota.numeronotafiscal?.trim();
+			const numeroNf = nota.numero?.trim() || nota.numeronotafiscal?.trim();
 			const observacaoNf = numeroNf
 				? `cadastro incluido automaticamente atraves da nf n° ${numeroNf}`
 				: "cadastro incluido automaticamente atraves da nf";
@@ -579,7 +636,7 @@ export async function finalizarRascunhoImportacaoNfService({
 			produtosResolvidos.set(item.id, novoProduto.id);
 
 			if (identidadeFornecedor && dados.codigoFornecedor) {
-				await vincularProdutoFornecedorSeNaoExistir({
+				await salvarVinculoProdutoFornecedor({
 					id: uuidv4(),
 					idempresa,
 					identidade: identidadeFornecedor,
@@ -587,11 +644,14 @@ export async function finalizarRascunhoImportacaoNfService({
 					idproduto: novoProduto.id,
 					codigofornecedor: dados.codigoFornecedor,
 					descricaofornecedor: dados.descricaoFornecedor,
+					fatorconversao: dados.fatorConversao,
 					criadoem: finalizadoEm,
 				});
 			}
 		}
 	}
+
+	const exigeLote = await empresaExigeLoteNotaEntrada(idempresa);
 
 	for (const item of itensComDados) {
 		const idproduto = produtosResolvidos.get(item.id);
@@ -603,9 +663,9 @@ export async function finalizarRascunhoImportacaoNfService({
 			rastro.numeroLote?.trim(),
 		);
 
-		if (produto?.controlalote === 1 && !temRastro) {
+		if (exigeLote && produto?.controlalote === 1 && !temRastro) {
 			return httpBadRequest(
-				`Produto "${produto.nome}" controla lote e o XML não informou rastro (nLote).`,
+				`Produto "${produto.nome}" controla lote e o XML não informou rastro (nLote). Informe o número do lote no item da nota (lápis) ou desligue "Exigir lote na nota de entrada" em Configurações → Configurações de nota de entrada.`,
 			);
 		}
 	}
@@ -646,7 +706,7 @@ export async function finalizarRascunhoImportacaoNfService({
 			return {
 				id: item.id,
 				idproduto,
-				...(dados.idlocalestoque ?? item.idlocalestoque
+				...((dados.idlocalestoque ?? item.idlocalestoque)
 					? { idlocalestoque: dados.idlocalestoque ?? item.idlocalestoque }
 					: {}),
 				descricao: dados.descricaoFornecedor,
@@ -816,7 +876,8 @@ export async function finalizarRascunhoImportacaoNfService({
 				itens: itensCustos,
 			});
 		} catch (erro) {
-			const mensagem = erro instanceof Error ? erro.message : "erro desconhecido";
+			const mensagem =
+				erro instanceof Error ? erro.message : "erro desconhecido";
 			console.error(
 				JSON.stringify({
 					evento: "custo_nf_entrada_falhou",
@@ -837,6 +898,7 @@ export async function finalizarRascunhoImportacaoNfService({
 			idlocalestoque,
 			dataMovimento: dataEntrada,
 			sentido: "entrada",
+			permitirSemLote: !exigeLote,
 			itens: itensComDados
 				.filter((item) => produtosResolvidos.has(item.id))
 				.flatMap((item) => {
@@ -850,7 +912,10 @@ export async function finalizarRascunhoImportacaoNfService({
 
 					if (persistidos && persistidos.length > 0) {
 						return persistidos
-							.filter((lote) => Number.parseFloat(lote.quantidade.replace(",", ".")) > 0)
+							.filter(
+								(lote) =>
+									Number.parseFloat(lote.quantidade.replace(",", ".")) > 0,
+							)
 							.map((lote) => ({
 								iditem: item.id,
 								idproduto,
@@ -868,7 +933,9 @@ export async function finalizarRascunhoImportacaoNfService({
 						{
 							iditem: item.id,
 							idproduto,
-							quantidade: parseQuantidadeEstoqueImportacao(dados.quantidadeEstoque),
+							quantidade: parseQuantidadeEstoqueImportacao(
+								dados.quantidadeEstoque,
+							),
 							custoUnitario,
 							...(idlocalestoqueItem
 								? { idlocalestoque: idlocalestoqueItem }
@@ -920,11 +987,15 @@ export async function finalizarRascunhoImportacaoNfService({
 				emissao: dataEntrada,
 				numero: nota.numero ?? nota.numeronotafiscal ?? undefined,
 				serie: nota.serie ?? undefined,
+				...((await empresaUsaLayoutAlternativoEntrada(idempresa))
+					? { modelo: nota.modelo ?? "55" }
+					: {}),
 				chavenfe: nota.chavenfe ?? undefined,
 				razaosocial: nota.razaosocial ?? undefined,
 			});
 		} catch (erro) {
-			const mensagem = erro instanceof Error ? erro.message : "erro desconhecido";
+			const mensagem =
+				erro instanceof Error ? erro.message : "erro desconhecido";
 			console.error(
 				JSON.stringify({
 					evento: "financeiro_nf_entrada_falhou",

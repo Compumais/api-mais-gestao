@@ -18,6 +18,10 @@ vi.mock("@/repositories/assinatura-repositories.js", () => ({
 	atualizarAssinatura: vi.fn(),
 }));
 
+vi.mock("@/repositories/saas-catalog-repositories.js", () => ({
+	buscarPlanoSaasPorCodigo: vi.fn(),
+}));
+
 vi.mock("@/service/asaas/asaas.service.js", () => ({
 	getCustomerByEmail: vi.fn(),
 	createCustomer: vi.fn(),
@@ -37,8 +41,34 @@ function cicloAberto() {
 }
 
 describe("upgradePlanoService", () => {
-	beforeEach(() => {
+	beforeEach(async () => {
 		vi.clearAllMocks();
+		const saasRepo = await import("@/repositories/saas-catalog-repositories.js");
+		vi.mocked(saasRepo.buscarPlanoSaasPorCodigo).mockImplementation(
+			async (codigo: string) => {
+				if (codigo === "BASIC") {
+					return {
+						id: "plano-basic",
+						codigo: "BASIC",
+						ordem: 10,
+						valormensal: "99.00",
+						ativo: true,
+						nome: "Básico",
+					} as never;
+				}
+				if (codigo === "PREMIUM") {
+					return {
+						id: "plano-premium",
+						codigo: "PREMIUM",
+						ordem: 20,
+						valormensal: "199.00",
+						ativo: true,
+						nome: "Premium",
+					} as never;
+				}
+				return null;
+			},
+		);
 	});
 
 	it("deve cobrar diferença (payment) e atualizar plano do usuário", async () => {

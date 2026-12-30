@@ -8,17 +8,24 @@ import {
 } from "@/repositories/produto-historico-repositories.js";
 import { buscarProdutoPorId } from "@/repositories/produtos-repositories.js";
 import { criarAuditoriaService } from "@/service/auditoria/criar-auditoria.js";
-import { validarProdutoNaCalculadoraRtc } from "@/service/fiscal/validar-produto-calculadora-rtc.js";
 import { sincronizarVinculoNaAtualizacao } from "@/service/banco-imagem/gerenciar-banco-imagem.js";
+import { empresaExigePrecoVendaProduto } from "@/service/configuracao-nota-entrada/empresa-exige-preco-venda-produto.js";
+import { precoVendaProdutoInformado } from "@/service/configuracao-nota-entrada/mapear-configuracao-nota-entrada.js";
+import { verificarBloqueioTributarioProduto } from "@/service/ctributaria/validar-bloqueio-tributario.js";
+import { validarProdutoNaCalculadoraRtc } from "@/service/fiscal/validar-produto-calculadora-rtc.js";
 import {
 	aplicarHerancaVariacao,
 	payloadAlteraTributacao,
 	propagarTributacaoDoPai,
 } from "@/service/produto/aplicar-heranca-variacao.js";
+import {
+	payloadAlteraPrecoOuTributacaoIbsCbs,
+	persistirValorTotalIbsCbsProduto,
+} from "@/service/produto/valor-total-ibs-cbs-produto.js";
 import { comCodigoUnidadeGravado } from "@/service/produto/preencher-sigla-unidade.js";
 import { validarUnidadeMedidaParaEmpresa } from "@/service/unidade-medida/validar-unidade-medida-empresa.js";
-import { verificarBloqueioTributarioProduto } from "@/service/ctributaria/validar-bloqueio-tributario.js";
 import { httpBadRequest, httpConflito, httpNaoEncontrado, httpOk, httpProibido } from "@/util/http-util.js";
+import { validarNcmCatalogoVigente } from "@/util/validar-ncm-catalogo.js";
 
 type AtualizarProdutoParametros = {
 	produtoId: string;
@@ -46,6 +53,17 @@ export async function atualizarProdutoService({
 
 	if (!usuarioPertenceEmpresa) {
 		return httpProibido();
+	}
+
+	if (Object.hasOwn(dados, "preco")) {
+		const exigePrecoVenda = await empresaExigePrecoVendaProduto(
+			registroExistente.idempresa,
+		);
+		if (exigePrecoVenda && !precoVendaProdutoInformado(dados.preco)) {
+			return httpBadRequest("Preço é obrigatório", {
+				code: "VALIDATION_ERROR",
+			});
+		}
 	}
 
 	let dadosAtualizacao: Partial<NovoProduto> = { ...dados };
@@ -82,6 +100,19 @@ export async function atualizarProdutoService({
 
 	if (dadosAtualizacao.nome && !dadosAtualizacao.descricao) {
 		dadosAtualizacao.descricao = dadosAtualizacao.nome;
+	}
+
+	if (
+		dadosAtualizacao.ncm !== undefined &&
+		(dadosAtualizacao.ncm ?? "") !== (registroExistente.ncm ?? "")
+	) {
+		const pendenciaNcm = await validarNcmCatalogoVigente(
+			registroExistente.idempresa,
+			dadosAtualizacao.ncm,
+		);
+		if (pendenciaNcm) {
+			return httpBadRequest(pendenciaNcm);
+		}
 	}
 
 	if (
@@ -190,5 +221,11 @@ export async function atualizarProdutoService({
 		await propagarTributacaoDoPai(registroAtualizado, dados);
 	}
 
-	return httpOk<Produto>(registroAtualizado);
+	const registroComTotal = payloadAlteraPrecoOuTributacaoIbsCbs(
+		dadosAtualizacao,
+	)
+		? await persistirValorTotalIbsCbsProduto(registroAtualizado)
+		: registroAtualizado;
+
+	return httpOk<Produto>(registroComTotal);
 }

@@ -48,6 +48,6 @@ Se alterar escrita de empresa, `["perfil"]`, `["meu-plano"]`, `["empresas-usuari
 3. `/empresas/nova` quando o usuário não tem empresa.
 4. Uma rota com feature (`/nota-fiscal-venda`, `/ordens-servico`, `/contabilidade/efd`) e o item correspondente no menu.
 5. `/pdv` e `/gourmet` se mexeu em caixa (`CaixaPdvProvider`).
-6. `/configuracoes?tab=integracoes-contabeis` e `/configuracoes?tab=nfe` se mexeu em aba ou query string de configuração.
+6. `/configuracoes?tab=integracoes-contabeis`, `/configuracoes?tab=nfe` e `/configuracoes?tab=nota-entrada` se mexeu em aba ou query string de configuração.
 
 Detalhe por domínio: [docs/modulos/README.md](docs/modulos/README.md).

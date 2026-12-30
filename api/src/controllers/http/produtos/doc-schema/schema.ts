@@ -131,7 +131,43 @@ const propriedadesImpostosProdutoBody = {
 	},
 	aliquotacbs: {
 		anyOf: [{ type: "string" }, { type: "number" }, { type: "null" }],
-		description: "Alíquota CBS (%)",
+		description: "Alíquota CBS efetiva (%) usada na emissão",
+	},
+	aliquotacbsnominal: {
+		anyOf: [{ type: "string" }, { type: "number" }, { type: "null" }],
+		description: "Alíquota CBS nominal (%) do cadastro da reforma",
+	},
+	aliquotibsuf: {
+		anyOf: [{ type: "string" }, { type: "number" }, { type: "null" }],
+		description: "Alíquota nominal IBS UF (%)",
+	},
+	aliquotibsmun: {
+		anyOf: [{ type: "string" }, { type: "number" }, { type: "null" }],
+		description: "Alíquota nominal IBS Municipal (%)",
+	},
+	percentualreducaoibs: {
+		anyOf: [{ type: "string" }, { type: "number" }, { type: "null" }],
+		description: "Percentual de redução da alíquota IBS",
+	},
+	percentualreducaocbs: {
+		anyOf: [{ type: "string" }, { type: "number" }, { type: "null" }],
+		description: "Percentual de redução da alíquota CBS",
+	},
+	percentualdiferimentoibs: {
+		anyOf: [{ type: "string" }, { type: "number" }, { type: "null" }],
+		description: "Percentual de diferimento IBS",
+	},
+	percentualdiferimentocbs: {
+		anyOf: [{ type: "string" }, { type: "number" }, { type: "null" }],
+		description: "Percentual de diferimento CBS",
+	},
+	percentualcreditopresumidoibs: {
+		anyOf: [{ type: "string" }, { type: "number" }, { type: "null" }],
+		description: "Percentual de crédito presumido IBS",
+	},
+	percentualcreditopresumidocbs: {
+		anyOf: [{ type: "string" }, { type: "number" }, { type: "null" }],
+		description: "Percentual de crédito presumido CBS",
 	},
 };
 
@@ -283,6 +319,7 @@ const propriedadesProdutoResposta = {
 		anyOf: [{ type: "string", format: "uuid" }, { type: "null" }],
 	},
 	preco: { type: "string", nullable: true },
+	valortotalibscbs: { type: "string", nullable: true },
 	custoaquisicao: { type: "string", nullable: true },
 	tipoproduto: { type: "string", nullable: true },
 	tipo: { type: "string", enum: ["P", "S"], nullable: true },
@@ -749,6 +786,7 @@ export const exportarProdutosSchema: FastifySchema = {
 			codigolistalc11603: { type: "string" },
 			codigonbs: { type: "string" },
 			somenteDivergencia: { type: "string", enum: ["true", "false"] },
+			filtrosColuna: { type: "string" },
 			ordenarPor: { type: "string" },
 			ordem: { type: "string", enum: ["asc", "desc"] },
 		},

@@ -508,6 +508,7 @@ export async function emitirOuContingencia(params: {
 		xml?: string;
 		serie?: string;
 		numero?: number;
+		modelo?: "55" | "65";
 	}>;
 }): Promise<ResultadoEmissaoLocal> {
 	const emitirNfce = (await getConfig("emitir_nfce", "1")) === "1";
@@ -528,6 +529,17 @@ export async function emitirOuContingencia(params: {
 		};
 	}
 	if (online.ok) {
+		if (online.modelo === "55") {
+			await atualizarVendaSync(params.idvenda, {
+				nfce_status: "autorizada",
+			});
+			return {
+				modo: "online",
+				idnfce: online.idnotafiscal,
+				chave: online.chave,
+				mensagem: "NF-e 55 autorizada",
+			};
+		}
 		const { persistirNfceOnlineLocal } = await import(
 			"./persistir-nfce-online"
 		);
@@ -575,9 +587,10 @@ export async function emitirOuContingencia(params: {
 	// Rejeição SEFAZ / erro de negócio: não cai em contingência — devolve o motivo.
 	if (!online.indisponivel && online.erro) {
 		await atualizarVendaSync(params.idvenda, { nfce_status: "erro" });
+		const documento = online.modelo === "55" ? "NF-e 55" : "NFC-e";
 		const mensagem = online.cStat
-			? `NFC-e rejeitada (${online.cStat}): ${online.erro}`
-			: `NFC-e rejeitada: ${online.erro}`;
+			? `${documento} rejeitada (${online.cStat}): ${online.erro}`
+			: online.erro;
 		return {
 			modo: "erro",
 			cStat: online.cStat,
@@ -615,6 +628,17 @@ export async function emitirContingencia(
 	const venda = await obterVenda(idvenda);
 	if (!venda) {
 		throw new Error("Venda não encontrada");
+	}
+
+	const { documentoEhCnpj, mensagemBloqueioCnpjOffline } = await import(
+		"./nfe55-pdv"
+	);
+	if (documentoEhCnpj(venda.cnpjcpf)) {
+		await atualizarVendaSync(idvenda, { nfce_status: "erro" });
+		return {
+			modo: "erro",
+			mensagem: mensagemBloqueioCnpjOffline(true),
+		};
 	}
 
 	if (

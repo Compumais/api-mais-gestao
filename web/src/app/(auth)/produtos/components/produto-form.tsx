@@ -28,13 +28,14 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { usePrecoVendaObrigatorio } from "@/hooks/use-configuracao-nota-entrada";
 import { useEmpresa } from "@/hooks/use-empresa";
 import { useFecharAbaFormulario } from "@/hooks/use-fechar-aba-formulario";
 import { useProximoCodigo } from "@/hooks/use-proximo-codigo";
 import { useRascunhoAbaForm } from "@/hooks/use-rascunho-aba-form";
 import {
+	criarProdutoFormSchema,
 	type ProdutoFormData,
-	produtoFormSchema,
 } from "@/schemas/produtos.schema";
 import { entidadesService } from "@/services/entidades.service";
 import { gruposGourmetService } from "@/services/grupos-gourmet.service";
@@ -53,6 +54,7 @@ import { ProdutoAbaGourmet } from "./produto-aba-gourmet";
 import { ProdutoAbaImagens } from "./produto-aba-imagens";
 import { ProdutoAbaImpostos } from "./produto-aba-impostos";
 import { ProdutoAbaVariacoes } from "./produto-aba-variacoes";
+import { formatarValorTotalIbsCbs } from "../valor-total-ibs-cbs-exibicao";
 
 type ProdutoFormProps = {
 	modo?: "criar" | "editar";
@@ -63,6 +65,7 @@ type ProdutoFormProps = {
 	idprodutopai?: string | null;
 	nomeProdutoPai?: string | null;
 	tributacaobloqueada?: boolean;
+	valorTotalIbsCbs?: string | null;
 };
 
 function textoOuNulo(valor: string | null | undefined): string | null {
@@ -92,7 +95,7 @@ function buildProdutoPayload(
 		controlalote: data.controlalote ? 1 : 0,
 		controlavalidade: data.controlavalidade ? 1 : 0,
 		diasValidade: data.diasValidade ?? 0,
-		preco: data.preco,
+		preco: data.preco?.trim() ? data.preco : "",
 		tipo: data.tipo,
 		ippt: data.ippt,
 		origem: data.origem ?? 0,
@@ -185,6 +188,19 @@ function buildProdutoPayload(
 	);
 	payload.aliquotaiibs = textoOuNulo(data.aliquotaiibs);
 	payload.aliquotacbs = textoOuNulo(data.aliquotacbs);
+	payload.aliquotacbsnominal = textoOuNulo(data.aliquotacbs);
+	payload.aliquotibsuf = textoOuNulo(data.aliquotibsuf);
+	payload.aliquotibsmun = textoOuNulo(data.aliquotibsmun);
+	payload.percentualreducaoibs = textoOuNulo(data.percentualreducaoibs);
+	payload.percentualreducaocbs = textoOuNulo(data.percentualreducaocbs);
+	payload.percentualdiferimentoibs = textoOuNulo(data.percentualdiferimentoibs);
+	payload.percentualdiferimentocbs = textoOuNulo(data.percentualdiferimentocbs);
+	payload.percentualcreditopresumidoibs = textoOuNulo(
+		data.percentualcreditopresumidoibs,
+	);
+	payload.percentualcreditopresumidocbs = textoOuNulo(
+		data.percentualcreditopresumidocbs,
+	);
 	payload.aliquotaiss = textoOuNulo(data.aliquotaiss);
 
 	return payload;
@@ -194,6 +210,7 @@ export function ProdutoForm(props: ProdutoFormProps) {
 	const { fecharAposSalvar, fecharAposCancelar } = useFecharAbaFormulario();
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
+	const precoObrigatorio = usePrecoVendaObrigatorio(empresa?.id);
 
 	const modo = props.modo ?? "criar";
 	const isEdicao = modo === "editar";
@@ -212,7 +229,9 @@ export function ProdutoForm(props: ProdutoFormProps) {
 	const nomeProdutoPai = props.nomeProdutoPai ?? produtoPai?.nome;
 
 	const form = useForm<ProdutoFormData>({
-		resolver: zodResolver(produtoFormSchema) as Resolver<ProdutoFormData>,
+		resolver: zodResolver(
+			criarProdutoFormSchema(precoObrigatorio),
+		) as Resolver<ProdutoFormData>,
 		shouldUnregister: false,
 		defaultValues: {
 			codigo: undefined,
@@ -276,6 +295,14 @@ export function ProdutoForm(props: ProdutoFormProps) {
 			aliquotaiss: null,
 			aliquotaiibs: null,
 			aliquotacbs: null,
+			aliquotibsuf: null,
+			aliquotibsmun: null,
+			percentualreducaoibs: null,
+			percentualreducaocbs: null,
+			percentualdiferimentoibs: null,
+			percentualdiferimentocbs: null,
+			percentualcreditopresumidoibs: null,
+			percentualcreditopresumidocbs: null,
 			observacoes: null,
 			enviamobile: false,
 			quantidadepadrao: 0,
@@ -804,7 +831,9 @@ export function ProdutoForm(props: ProdutoFormProps) {
 								)}
 
 								<Field data-invalid={!!errors.preco}>
-									<FieldLabel htmlFor="preco">Preço de venda *</FieldLabel>
+									<FieldLabel htmlFor="preco">
+										Preço de venda{precoObrigatorio ? " *" : ""}
+									</FieldLabel>
 									<MoneyInput
 										id="preco"
 										value={preco}
@@ -814,6 +843,13 @@ export function ProdutoForm(props: ProdutoFormProps) {
 										aria-invalid={!!errors.preco}
 									/>
 									<FieldError errors={errors.preco ? [errors.preco] : []} />
+									<p
+										className="text-sm text-muted-foreground"
+										data-testid="valor-total-ibs-cbs"
+									>
+										Valor total com IBS/CBS:{" "}
+										{formatarValorTotalIbsCbs(props.valorTotalIbsCbs)}
+									</p>
 								</Field>
 
 								<Field data-invalid={!!errors.custoaquisicao}>

@@ -6,6 +6,10 @@ import {
 	podeBuscarProdutos,
 	termoBuscaProduto,
 } from "@/lib/catalogo-produtos";
+import {
+	PDV_PRODUTOS_POR_PAGINA,
+	type PaginaProdutosPdv,
+} from "@/lib/pdv-paginacao-produtos";
 import { pdvInvoke } from "@/lib/pdv-api";
 import type { ProdutoLocal } from "@/lib/pdv-types";
 import { cn, money } from "@/lib/utils";
@@ -20,6 +24,8 @@ type BarcodeInputProps = {
 	/** Exibe os resultados no catálogo da tela, em vez da lista flutuante. */
 	resultadosExternos?: boolean;
 	onBuscaChange?: (estado: EstadoBuscaProdutos) => void;
+	/** Página da grade quando os resultados vão para o catálogo. */
+	paginaCatalogo?: number;
 };
 
 /** Input sempre focado para leitura de leitor de código de barras (Enter dispara a busca). */
@@ -31,9 +37,16 @@ export function BarcodeInput({
 	pausado = false,
 	resultadosExternos = false,
 	onBuscaChange,
+	paginaCatalogo = 1,
 }: BarcodeInputProps) {
 	const [valor, setValor] = useState("");
 	const [resultados, setResultados] = useState<ProdutoLocal[]>([]);
+	const [paginacao, setPaginacao] = useState({
+		page: 1,
+		limit: PDV_PRODUTOS_POR_PAGINA,
+		total: 0,
+		totalPages: 0,
+	});
 	const [indiceAtivo, setIndiceAtivo] = useState(0);
 	const [buscando, setBuscando] = useState(false);
 	const ref = useRef<HTMLInputElement>(null);
@@ -50,8 +63,9 @@ export function BarcodeInput({
 			termo: termoBuscaProduto(valor),
 			produtos: resultados,
 			buscando,
+			paginacao,
 		});
-	}, [valor, resultados, buscando]);
+	}, [valor, resultados, buscando, paginacao]);
 
 	useEffect(() => {
 		if (pausado) return;
@@ -61,12 +75,24 @@ export function BarcodeInput({
 	useEffect(() => {
 		if (!buscaHabilitada) {
 			setResultados([]);
+			setPaginacao({
+				page: 1,
+				limit: PDV_PRODUTOS_POR_PAGINA,
+				total: 0,
+				totalPages: 0,
+			});
 			setBuscando(false);
 			return;
 		}
 		const termo = valor.trim();
 		if (!podeBuscarProdutos(termo)) {
 			setResultados([]);
+			setPaginacao({
+				page: 1,
+				limit: PDV_PRODUTOS_POR_PAGINA,
+				total: 0,
+				totalPages: 0,
+			});
 			setBuscando(false);
 			return;
 		}
@@ -75,16 +101,38 @@ export function BarcodeInput({
 			void (async () => {
 				setBuscando(true);
 				try {
-					const lista = await pdvInvoke<ProdutoLocal[]>(
-						"buscarProdutos",
-						termo,
-					);
-					if (ativo) {
-						setResultados(lista);
-						setIndiceAtivo(0);
+					if (resultadosExternos) {
+						const pagina = await pdvInvoke<PaginaProdutosPdv<ProdutoLocal>>(
+							"buscarProdutosPaginado",
+							termo,
+							paginaCatalogo,
+							PDV_PRODUTOS_POR_PAGINA,
+						);
+						if (ativo) {
+							setResultados(pagina.produtos);
+							setPaginacao(pagina.paginacao);
+							setIndiceAtivo(0);
+						}
+					} else {
+						const lista = await pdvInvoke<ProdutoLocal[]>(
+							"buscarProdutos",
+							termo,
+						);
+						if (ativo) {
+							setResultados(lista);
+							setIndiceAtivo(0);
+						}
 					}
 				} catch {
-					if (ativo) setResultados([]);
+					if (ativo) {
+						setResultados([]);
+						setPaginacao({
+							page: 1,
+							limit: PDV_PRODUTOS_POR_PAGINA,
+							total: 0,
+							totalPages: 0,
+						});
+					}
 				} finally {
 					if (ativo) setBuscando(false);
 				}
@@ -94,7 +142,7 @@ export function BarcodeInput({
 			ativo = false;
 			window.clearTimeout(timer);
 		};
-	}, [valor, buscaHabilitada]);
+	}, [valor, buscaHabilitada, resultadosExternos, paginaCatalogo]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: o botão ativo está num ref atualizado no render
 	useEffect(() => {

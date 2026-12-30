@@ -60,9 +60,7 @@ const criarProdutoBodySchema = z
 				if (!valor || valor === "none") return null;
 				return valor;
 			}),
-		preco: z.union([z.string(), z.number()], {
-			error: "Preço é obrigatório",
-		}),
+		preco: z.union([z.string(), z.number()]).optional().nullable(),
 		tipo: z.enum(["P", "S"]).default("P"),
 		iat: z.enum(["A", "T"]).optional().nullable(),
 		ippt: z.enum(["P", "T"]).optional().nullable(),

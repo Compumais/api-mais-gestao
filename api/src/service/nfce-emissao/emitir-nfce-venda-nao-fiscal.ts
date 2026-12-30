@@ -1,14 +1,19 @@
 import type { HttpResponse } from "@/model/http-model.js";
-import { verificarUsuarioPertenceEmpresa } from "@/repositories/entidade-repositories.js";
+import { buscarConfiguracaoPdvPorEmpresa } from "@/repositories/configuracao-pdv-repositories.js";
+import {
+	buscarEntidadePorId,
+	verificarUsuarioPertenceEmpresa,
+} from "@/repositories/entidade-repositories.js";
 import { buscarNfceConfiguracaoPorEmpresa } from "@/repositories/nfce-configuracao-repositories.js";
 import { buscarNotaFiscalPorId } from "@/repositories/nota-fiscal-repositories.js";
-import { listarItensPorVendaPdv } from "@/repositories/venda-pdv-item-repositories.js";
 import { buscarVendaPdvGourmetPorId } from "@/repositories/venda-pdv-gourmet-repositories.js";
+import { listarItensPorVendaPdv } from "@/repositories/venda-pdv-item-repositories.js";
 import { complementarBaixaFiscalVendaPdv } from "@/service/estoque/complementar-baixa-fiscal-venda-pdv.js";
 import {
 	emitirNfceVendaPdvService,
 	type ResultadoEmissaoNfcePdv,
 } from "@/service/nfce-emissao/emitir-nfce-venda-pdv.js";
+import { emitirNfeVendaPdvService } from "@/service/nfe-emissao/emitir-nfe-venda-pdv.js";
 import { isAmbienteHomologacao } from "@/util/ambiente-sefaz.js";
 import {
 	httpBadRequest,
@@ -17,6 +22,10 @@ import {
 	httpProibido,
 } from "@/util/http-util.js";
 import { NFE_STATUS } from "@/util/nfe-status.js";
+import {
+	documentoEhCnpj,
+	validarCnpj,
+} from "@/util/validar-documento-brasil.js";
 
 export type EmitirNfceVendaNaoFiscalParametros = {
 	idusuario: string;
@@ -89,7 +98,9 @@ async function complementarEstoqueAposAutorizacao(params: {
 	}));
 
 	if (itens.length === 0) {
-		return ["NFC-e autorizada, mas a venda não possui itens para baixa fiscal."];
+		return [
+			"NFC-e autorizada, mas a venda não possui itens para baixa fiscal.",
+		];
 	}
 
 	const complemento = await complementarBaixaFiscalVendaPdv({
@@ -129,8 +140,9 @@ export async function emitirNfceVendaNaoFiscalService({
 		return httpNaoEncontrado("Venda não encontrada");
 	}
 
-	const notaExistente = venda.idnotafiscalnfce
-		? await buscarNotaFiscalPorId(venda.idnotafiscalnfce)
+	const idNotaExistente = venda.idnotafiscalnfe ?? venda.idnotafiscalnfce;
+	const notaExistente = idNotaExistente
+		? await buscarNotaFiscalPorId(idNotaExistente)
 		: null;
 
 	const elegibilidade = avaliarElegibilidadeEmitirNfceVendaNaoFiscal({
@@ -157,6 +169,59 @@ export async function emitirNfceVendaNaoFiscalService({
 		const numero = Number(notaExistente?.numeronotafiscal);
 		if (Number.isFinite(numero) && numero > 0) resultado.numero = numero;
 		return httpOk(resultado);
+	}
+
+	const entidade = venda.identidade
+		? await buscarEntidadePorId(venda.identidade)
+		: null;
+	if (documentoEhCnpj(entidade?.cnpjcpf)) {
+		if (!validarCnpj(entidade?.cnpjcpf)) {
+			return httpBadRequest(
+				"CNPJ inválido. Não é possível emitir NFC-e nem NF-e para este documento.",
+			);
+		}
+		const configPdv = await buscarConfiguracaoPdvPorEmpresa(idempresa);
+		if (configPdv?.emitirnfe55cnpj !== 1) {
+			return httpBadRequest(
+				"Cliente com CNPJ exige NF-e modelo 55. Ative a opção Emitir NF-e 55 para CNPJ nas configurações do PDV ou emita a NF-e pela retaguarda.",
+			);
+		}
+
+		const emissaoNfe = await emitirNfeVendaPdvService({
+			idusuario,
+			idempresa,
+			idvenda,
+		});
+		if (!emissaoNfe.success) {
+			return emissaoNfe as HttpResponse<ResultadoEmitirNfceVendaNaoFiscal>;
+		}
+		const bodyNfe = emissaoNfe.body ?? {
+			emitida: false,
+			modelo: "55" as const,
+		};
+		const resultadoNfe: ResultadoEmitirNfceVendaNaoFiscal = {
+			emitida: bodyNfe.emitida,
+			...(bodyNfe.idnotafiscal ? { idnotafiscal: bodyNfe.idnotafiscal } : {}),
+			...(bodyNfe.chave ? { chave: bodyNfe.chave } : {}),
+			...(bodyNfe.protocolo ? { protocolo: bodyNfe.protocolo } : {}),
+			...(bodyNfe.cStat ? { cStat: bodyNfe.cStat } : {}),
+			...(bodyNfe.xMotivo ? { xMotivo: bodyNfe.xMotivo } : {}),
+			...(bodyNfe.erro ? { erro: bodyNfe.erro } : {}),
+			...(bodyNfe.pendencias ? { pendencias: bodyNfe.pendencias } : {}),
+		};
+		if (bodyNfe.emitida) {
+			const nfceConfig = await buscarNfceConfiguracaoPorEmpresa(idempresa);
+			const avisos = await complementarEstoqueAposAutorizacao({
+				idempresa,
+				idvenda,
+				idusuario,
+				homologacao: isAmbienteHomologacao(nfceConfig?.ambiente),
+			});
+			if (avisos.length > 0) {
+				resultadoNfe.avisosEstoque = avisos;
+			}
+		}
+		return httpOk(resultadoNfe);
 	}
 
 	const emissao = await emitirNfceVendaPdvService({

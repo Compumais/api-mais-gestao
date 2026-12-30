@@ -2,6 +2,7 @@ import { Plus, ShoppingBag } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { LayoutCatalogoProdutos } from "@/lib/catalogo-layout";
 import { resolverSrcImagemProduto } from "@/lib/produto-imagem";
+import { devePedirPeso } from "@/lib/produto-kg";
 import type { ProdutoLocal } from "@/lib/pdv-types";
 import { cn, money } from "@/lib/utils";
 
@@ -111,6 +112,7 @@ export function ProdutoCard({
 			: produto.ean
 				? `EAN ${produto.ean}`
 				: null;
+	const pesavel = devePedirPeso(produto);
 
 	if (variante === "lista") {
 		return (
@@ -165,6 +167,7 @@ export function ProdutoCard({
 					)}
 				>
 					{money(produto.preco)}
+					{pesavel ? "/kg" : ""}
 				</div>
 				<span
 					className={cn(
@@ -247,6 +250,7 @@ export function ProdutoCard({
 							)}
 						>
 							{money(produto.preco)}
+							{pesavel ? "/kg" : ""}
 						</div>
 					</div>
 					<span

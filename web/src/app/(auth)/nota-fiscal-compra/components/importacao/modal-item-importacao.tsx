@@ -28,11 +28,13 @@ import {
 	OPCOES_TIPO_PRODUTO,
 	sugerirTipoprodutoPorCodigoCfop,
 } from "@/constants/tipo-produto";
+import { useExigirLoteNotaEntrada } from "@/hooks/use-configuracao-nota-entrada";
 import {
 	type ItemImportacaoFormData,
 	itemImportacaoSchema,
 } from "@/schemas/nota-fiscal.schema";
 import { hierarquiasService } from "@/services/hierarquias.service";
+import { produtosService } from "@/services/produtos.service";
 import {
 	type DadosImportacaoItem,
 	type NotaFiscalItemImportacao,
@@ -53,6 +55,8 @@ type ModalItemImportacaoProps = {
 	aberto: boolean;
 
 	onAbertoChange: (aberto: boolean) => void;
+
+	sugestoesHabilitadas?: boolean;
 };
 
 function calcularConversao(
@@ -144,6 +148,10 @@ function montarDefaultValues(
 		aliquotacbs: trib.aliquotacbs ?? item.aliquotacbs ?? "",
 
 		valorcbs: trib.valorcbs ?? item.valorcbs ?? "",
+		numeroLote: dados.rastrosXml?.[0]?.numeroLote ?? "",
+		quantidadeLote: dados.rastrosXml?.[0]?.quantidadeLote ?? "",
+		dataFabricacao: dados.rastrosXml?.[0]?.dataFabricacao ?? "",
+		dataValidade: dados.rastrosXml?.[0]?.dataValidade ?? "",
 	};
 }
 
@@ -157,10 +165,13 @@ export function ModalItemImportacao({
 	aberto,
 
 	onAbertoChange,
+
+	sugestoesHabilitadas = true,
 }: ModalItemImportacaoProps) {
 	const queryClient = useQueryClient();
 	const [dialogGrupoAberto, setDialogGrupoAberto] = useState(false);
 	const dados = item.dadosimportacao;
+	const exigirLote = useExigirLoteNotaEntrada(idempresa);
 
 	const form = useForm<ItemImportacaoFormData>({
 		resolver: zodResolver(
@@ -192,6 +203,20 @@ export function ModalItemImportacao({
 		queryFn: () => hierarquiasService.listarTodos({ idempresa }),
 		enabled: aberto && !!idempresa,
 	});
+
+	const idprodutoVinculado = dados?.idproduto;
+	const { data: produtoVinculado } = useQuery({
+		queryKey: ["produto", idprodutoVinculado],
+		queryFn: () => produtosService.buscar(idprodutoVinculado!),
+		enabled: aberto && !!idprodutoVinculado,
+	});
+	const xmlTemLote = (dados?.rastrosXml ?? []).some((rastro) =>
+		Boolean(rastro.numeroLote?.trim()),
+	);
+	const mostrarCamposLote =
+		produtoVinculado?.controlalote === 1 ||
+		xmlTemLote ||
+		Boolean(dados?.rastrosXml?.[0]?.numeroLote);
 
 	useEffect(() => {
 		if (dados && aberto) {
@@ -228,6 +253,18 @@ export function ModalItemImportacao({
 			if (statusVinculo === "novo" && !formData.idunidademedida) {
 				return Promise.reject(
 					new Error("Informe a unidade de medida do produto"),
+				);
+			}
+
+			if (
+				exigirLote &&
+				produtoVinculado?.controlalote === 1 &&
+				!formData.numeroLote?.trim()
+			) {
+				return Promise.reject(
+					new Error(
+						"Informe o número do lote. O XML não trouxe o rastro (nLote).",
+					),
 				);
 			}
 
@@ -299,6 +336,23 @@ export function ModalItemImportacao({
 				},
 			};
 
+			const numeroLote = formData.numeroLote?.trim();
+			if (numeroLote) {
+				payload.rastrosXml = [
+					{
+						numeroLote,
+						quantidadeLote:
+							formData.quantidadeLote?.trim() ||
+							formData.quantidadeEstoque ||
+							dados.quantidadeEstoque,
+						dataFabricacao: formData.dataFabricacao?.trim() || undefined,
+						dataValidade: formData.dataValidade?.trim() || undefined,
+					},
+				];
+			} else if (mostrarCamposLote) {
+				payload.rastrosXml = [];
+			}
+
 			return notaFiscalService.atualizarItemRascunhoImportacao(
 				idRascunho,
 
@@ -341,15 +395,19 @@ export function ModalItemImportacao({
 								</p>
 							) : null}
 							{dados.motivoVinculoTexto ? (
-								<p className="text-muted-foreground">{dados.motivoVinculoTexto}</p>
+								<p className="text-muted-foreground">
+									{dados.motivoVinculoTexto}
+								</p>
 							) : null}
 						</div>
-					) : dados.produtoSugerido ? (
+					) : sugestoesHabilitadas && dados.produtoSugerido ? (
 						<div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
 							<p className="font-medium">Sugestão ainda não confirmada</p>
 							<p>{dados.produtoSugerido.nome}</p>
 							{dados.motivoVinculoTexto ? (
-								<p className="text-muted-foreground">{dados.motivoVinculoTexto}</p>
+								<p className="text-muted-foreground">
+									{dados.motivoVinculoTexto}
+								</p>
 							) : null}
 						</div>
 					) : null}
@@ -424,7 +482,7 @@ export function ModalItemImportacao({
 								<FieldGroup>
 									<Field>
 										<FieldLabel htmlFor="fatorConversao">
-											Fator de conversão
+											Unidade de conversão / fator
 										</FieldLabel>
 										<Input
 											id="fatorConversao"
@@ -439,7 +497,7 @@ export function ModalItemImportacao({
 									<div className="grid grid-cols-2 gap-3">
 										<Field>
 											<FieldLabel htmlFor="quantidadeEstoque">
-												Qtd. estoque (calculada)
+												Quantidade (entrada estoque)
 											</FieldLabel>
 											<Input
 												id="quantidadeEstoque"
@@ -537,7 +595,9 @@ export function ModalItemImportacao({
 										label="Local de estoque"
 										value={watch("idlocalestoque")}
 										onChange={(idlocal) => {
-											setValue("idlocalestoque", idlocal, { shouldDirty: true });
+											setValue("idlocalestoque", idlocal, {
+												shouldDirty: true,
+											});
 										}}
 									/>
 									<Field>
@@ -565,6 +625,63 @@ export function ModalItemImportacao({
 											</SelectContent>
 										</Select>
 									</Field>
+									{mostrarCamposLote ? (
+										<div className="space-y-3 rounded-md border p-3">
+											<p className="text-sm font-medium">Lote / rastro</p>
+											<p className="text-xs text-muted-foreground">
+												{xmlTemLote
+													? "Rastro informado no XML. Pode ajustar o número, a quantidade e as datas se precisar."
+													: "O XML não informou nLote. Informe o lote para confirmar a nota quando o produto controla lote."}
+											</p>
+											<Field data-invalid={!!errors.numeroLote}>
+												<FieldLabel htmlFor="numeroLote">
+													Número do lote
+													{exigirLote &&
+													produtoVinculado?.controlalote === 1
+														? " *"
+														: ""}
+												</FieldLabel>
+												<Input
+													id="numeroLote"
+													maxLength={20}
+													placeholder="Número do lote"
+													{...register("numeroLote")}
+												/>
+											</Field>
+											<div className="grid grid-cols-2 gap-3">
+												<Field>
+													<FieldLabel htmlFor="quantidadeLote">
+														Quantidade do lote
+													</FieldLabel>
+													<Input
+														id="quantidadeLote"
+														placeholder={dados.quantidadeEstoque}
+														{...register("quantidadeLote")}
+													/>
+												</Field>
+												<Field>
+													<FieldLabel htmlFor="dataValidade">
+														Validade
+													</FieldLabel>
+													<Input
+														id="dataValidade"
+														type="date"
+														{...register("dataValidade")}
+													/>
+												</Field>
+											</div>
+											<Field>
+												<FieldLabel htmlFor="dataFabricacao">
+													Fabricação
+												</FieldLabel>
+												<Input
+													id="dataFabricacao"
+													type="date"
+													{...register("dataFabricacao")}
+												/>
+											</Field>
+										</div>
+									) : null}
 									<CampoCfopImportacao
 										id="idcfop-item"
 										label="CFOP de entrada"

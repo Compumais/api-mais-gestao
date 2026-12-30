@@ -1,4 +1,4 @@
-import { ChevronLeft, MessageCircle, ShoppingCart, X } from "lucide-react";
+import { ChevronLeft, MessageCircle, Pencil, ShoppingCart, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
 	useLocation,
@@ -40,6 +40,13 @@ import {
 	type StatusContext,
 	tituloContaAtendimento,
 } from "@/lib/pdv-types";
+import {
+	PDV_PRODUTOS_POR_PAGINA,
+	type PaginaProdutosPdv,
+	type PaginacaoProdutosPdv,
+	paginaAposBuscaOuFiltro,
+	paginaProdutosPdvValida,
+} from "@/lib/pdv-paginacao-produtos";
 import { produtoEhPizza } from "@/lib/pizza-meio-a-meio";
 import { devePedirPeso, formatarQuantidade } from "@/lib/produto-kg";
 import { money } from "@/lib/utils";
@@ -67,6 +74,7 @@ import { DialogRejeicaoNfce } from "@/ui/components/dialog-rejeicao-nfce";
 import { DialogSenhaGerencial } from "@/ui/components/dialog-senha-gerencial";
 import { FunctionBar } from "@/ui/components/function-bar";
 import { GrupoGourmetCard } from "@/ui/components/grupo-gourmet-card";
+import { PdvPaginacaoProdutos } from "@/ui/components/pdv-paginacao-produtos";
 import { ProdutoCard } from "@/ui/components/produto-card";
 import { SeletorLayoutCatalogo } from "@/ui/components/seletor-layout-catalogo";
 import { SideNav } from "@/ui/components/side-nav";
@@ -180,6 +188,14 @@ export function MesaContaPage() {
 	const [pronto, setPronto] = useState(false);
 	const [pizzaPrimeiro, setPizzaPrimeiro] = useState<ProdutoLocal | null>(null);
 	const [produtoPeso, setProdutoPeso] = useState<ProdutoLocal | null>(null);
+	const [chavePesoEdicao, setChavePesoEdicao] = useState<string | null>(null);
+	const [paginaCatalogo, setPaginaCatalogo] = useState(1);
+	const [paginacaoGrupo, setPaginacaoGrupo] = useState<PaginacaoProdutosPdv>({
+		page: 1,
+		limit: PDV_PRODUTOS_POR_PAGINA,
+		total: 0,
+		totalPages: 0,
+	});
 	const [mesas, setMesas] = useState<MesaResumo[]>([]);
 	const [senhaAberta, setSenhaAberta] = useState(false);
 	const [ajusteTipo, setAjusteTipo] = useState<"desconto" | "acrescimo">(
@@ -226,7 +242,10 @@ export function MesaContaPage() {
 	useEscapeFechaModal(Boolean(pizzaPrimeiro), () => setPizzaPrimeiro(null));
 	useEscapeFechaModal(dividirAberto, () => setDividirAberto(false));
 	useEscapeFechaModal(pagarItensAberto, () => setPagarItensAberto(false));
-	useEscapeFechaModal(Boolean(produtoPeso), () => setProdutoPeso(null));
+	useEscapeFechaModal(Boolean(produtoPeso), () => {
+		setProdutoPeso(null);
+		setChavePesoEdicao(null);
+	});
 	useEscapeFechaModal(Boolean(obsFilaChave), () => setObsFilaChave(null));
 	useEscapeFechaModal(obsPedidoAberto, () => setObsPedidoAberto(false));
 	useEscapeFechaModal(Boolean(itemCancelar), () => setItemCancelar(null));
@@ -247,6 +266,20 @@ export function MesaContaPage() {
 			setTaxaPercentualCfg(parseNumeroConfig(cfg.taxa_servico_percentual, 10));
 		});
 	}, []);
+
+	useEffect(() => {
+		setPaginaCatalogo(paginaAposBuscaOuFiltro());
+	}, [buscaProdutos.termo]);
+
+	useEffect(() => {
+		const modo = obterModoCatalogoProdutos(
+			buscaProdutos.termo,
+			Boolean(grupoAtivo),
+		);
+		if (!grupoAtivo || modo !== "produtos") return;
+		void carregarProdutosGrupo(grupoAtivo, paginaCatalogo);
+		// biome-ignore lint/correctness/useExhaustiveDependencies: recarrega só quando grupo/página mudam
+	}, [grupoAtivo, paginaCatalogo, buscaProdutos.termo]);
 
 	async function alterarLayoutCatalogo(layout: LayoutCatalogoProdutos) {
 		setLayoutCatalogo(layout);
@@ -380,22 +413,36 @@ export function MesaContaPage() {
 		navigate(-1);
 	}
 
-	async function abrirGrupo(grupo: GrupoLocal) {
-		setGrupoAtivo(grupo);
-		setProdutos([]);
+	async function carregarProdutosGrupo(grupo: GrupoLocal, pagina: number) {
 		setCarregandoProdutos(true);
 		try {
-			setProdutos(
-				await pdvInvoke<ProdutoLocal[]>(
-					"listarProdutosPorGrupoGourmet",
-					grupo.id,
-				),
+			const resultado = await pdvInvoke<PaginaProdutosPdv<ProdutoLocal>>(
+				"listarProdutosPorGrupoGourmetPaginado",
+				grupo.id,
+				pagina,
+				PDV_PRODUTOS_POR_PAGINA,
 			);
+			const paginaValida = paginaProdutosPdvValida(
+				pagina,
+				resultado.paginacao.totalPages,
+			);
+			if (paginaValida !== pagina) {
+				setPaginaCatalogo(paginaValida);
+				return;
+			}
+			setProdutos(resultado.produtos);
+			setPaginacaoGrupo(resultado.paginacao);
 		} catch (err) {
 			setMsg(err instanceof Error ? err.message : "Erro ao carregar produtos");
 		} finally {
 			setCarregandoProdutos(false);
 		}
+	}
+
+	function abrirGrupo(grupo: GrupoLocal) {
+		setGrupoAtivo(grupo);
+		setProdutos([]);
+		setPaginaCatalogo(paginaAposBuscaOuFiltro());
 	}
 
 	function enfileirarProduto(produto: {
@@ -405,6 +452,7 @@ export function MesaContaPage() {
 		espizza?: number | null;
 		unidademedida?: string | null;
 		idunidademedida?: string | null;
+		pesavel?: number | null;
 	}) {
 		setMsg("");
 		if (produtoEhPizza(produto)) {
@@ -412,6 +460,7 @@ export function MesaContaPage() {
 			return;
 		}
 		if (devePedirPeso(produto)) {
+			setChavePesoEdicao(null);
 			setProdutoPeso(produto as ProdutoLocal);
 			return;
 		}
@@ -450,8 +499,26 @@ export function MesaContaPage() {
 
 	function confirmarPeso(quantidade: number) {
 		const produto = produtoPeso;
+		const chaveEdicao = chavePesoEdicao;
 		setProdutoPeso(null);
-		if (!produto || quantidade <= 0) return;
+		setChavePesoEdicao(null);
+		if (quantidade <= 0) return;
+		if (chaveEdicao) {
+			setFila((prev) =>
+				prev.map((item) =>
+					item.chave === chaveEdicao
+						? {
+								...item,
+								quantidade,
+								precototal:
+									Math.round(quantidade * item.precounitario * 100) / 100,
+							}
+						: item,
+				),
+			);
+			return;
+		}
+		if (!produto) return;
 		setFila((prev) => [
 			...prev,
 			{
@@ -460,10 +527,23 @@ export function MesaContaPage() {
 				descricao: produto.descricao,
 				quantidade,
 				precounitario: produto.preco,
-				precototal: quantidade * produto.preco,
+				precototal: Math.round(quantidade * produto.preco * 100) / 100,
 				pesado: true,
 			},
 		]);
+	}
+
+	function editarPeso(item: ItemFila) {
+		setChavePesoEdicao(item.chave);
+		setProdutoPeso({
+			id: item.idproduto,
+			descricao: item.descricao,
+			preco: item.precounitario,
+			unidademedida: "KG",
+			idunidademedida: null,
+			ean: null,
+			idgrupo: null,
+		});
 	}
 
 	function confirmarMeioAMeio(item: ItemPizzaMeioAMeio) {
@@ -1153,6 +1233,7 @@ export function MesaContaPage() {
 						onProduto={(produto) => enfileirarProduto(produto)}
 						resultadosExternos
 						onBuscaChange={setBuscaProdutos}
+						paginaCatalogo={paginaCatalogo}
 						pausado={leitorPausado}
 					/>
 				}
@@ -1227,6 +1308,22 @@ export function MesaContaPage() {
 										</p>
 									) : null}
 								</div>
+								<PdvPaginacaoProdutos
+									paginacao={buscaProdutos.paginacao}
+									onAnterior={() =>
+										setPaginaCatalogo((atual) => Math.max(1, atual - 1))
+									}
+									onProxima={() =>
+										setPaginaCatalogo((atual) =>
+											buscaProdutos.paginacao.totalPages > 0
+												? Math.min(
+														buscaProdutos.paginacao.totalPages,
+														atual + 1,
+													)
+												: atual,
+										)
+									}
+								/>
 							</div>
 						) : modoCatalogo === "grupos" ? (
 							<div className="flex flex-1 flex-col gap-3 overflow-auto">
@@ -1253,27 +1350,42 @@ export function MesaContaPage() {
 								</div>
 							</div>
 						) : (
-							<div className={classeContainerCatalogo(layoutCatalogo, "mesa")}>
-								{carregandoProdutos ? (
-									<p className="col-span-full text-sm text-muted-foreground">
-										Carregando produtos…
-									</p>
-								) : (
-									produtos.map((p) => (
-										<ProdutoCard
-											key={p.id}
-											produto={p}
-											variante={layoutCatalogo}
-											disabled={loading}
-											onClick={() => enfileirarProduto(p)}
-										/>
-									))
-								)}
-								{!carregandoProdutos && produtos.length === 0 && (
-									<p className="col-span-full text-sm text-muted-foreground">
-										Sem produtos neste grupo.
-									</p>
-								)}
+							<div className="flex min-h-0 flex-1 flex-col gap-2">
+								<div className={classeContainerCatalogo(layoutCatalogo, "mesa")}>
+									{carregandoProdutos ? (
+										<p className="col-span-full text-sm text-muted-foreground">
+											Carregando produtos…
+										</p>
+									) : (
+										produtos.map((p) => (
+											<ProdutoCard
+												key={p.id}
+												produto={p}
+												variante={layoutCatalogo}
+												disabled={loading}
+												onClick={() => enfileirarProduto(p)}
+											/>
+										))
+									)}
+									{!carregandoProdutos && produtos.length === 0 && (
+										<p className="col-span-full text-sm text-muted-foreground">
+											Sem produtos neste grupo.
+										</p>
+									)}
+								</div>
+								<PdvPaginacaoProdutos
+									paginacao={paginacaoGrupo}
+									onAnterior={() =>
+										setPaginaCatalogo((atual) => Math.max(1, atual - 1))
+									}
+									onProxima={() =>
+										setPaginaCatalogo((atual) =>
+											paginacaoGrupo.totalPages > 0
+												? Math.min(paginacaoGrupo.totalPages, atual + 1)
+												: atual,
+										)
+									}
+								/>
 							</div>
 						)}
 					</div>
@@ -1355,7 +1467,35 @@ export function MesaContaPage() {
 											{item.observacao}
 										</p>
 									) : null}
+									<p className="mt-1 text-xs text-muted-foreground">
+										{money(item.precounitario)}
+										{item.pesado ? "/kg" : " un."}
+									</p>
 									<div className="mt-1 flex items-center justify-between gap-2">
+										{item.pesado ? (
+											<div className="flex items-center gap-1">
+												<span className="min-w-10 text-center tabular-nums">
+													{formatarQuantidade(item.quantidade)} kg
+												</span>
+												<Button
+													size="sm"
+													variant="outline"
+													disabled={loading}
+													onClick={() => editarPeso(item)}
+												>
+													<Pencil className="size-3.5" />
+													<span className="sr-only">Editar peso</span>
+												</Button>
+												<Button
+													size="sm"
+													variant="outline"
+													disabled={loading}
+													onClick={() => alterarQtdFila(item.chave, -1)}
+												>
+													-
+												</Button>
+											</div>
+										) : (
 										<div className="flex items-center gap-1">
 											<Button
 												size="sm"
@@ -1367,17 +1507,17 @@ export function MesaContaPage() {
 											</Button>
 											<span className="min-w-10 text-center tabular-nums">
 												{formatarQuantidade(item.quantidade)}
-												{item.pesado ? " kg" : ""}
 											</span>
 											<Button
 												size="sm"
 												variant="outline"
-												disabled={loading || item.pesado}
+												disabled={loading}
 												onClick={() => alterarQtdFila(item.chave, 1)}
 											>
 												+
 											</Button>
 										</div>
+										)}
 										<span className="font-semibold text-primary">
 											{money(item.precototal)}
 										</span>
@@ -2262,7 +2402,15 @@ export function MesaContaPage() {
 			{produtoPeso && (
 				<DialogQuantidadePeso
 					produto={produtoPeso}
-					onCancelar={() => setProdutoPeso(null)}
+					pesoInicial={
+						chavePesoEdicao
+							? fila.find((item) => item.chave === chavePesoEdicao)?.quantidade
+							: undefined
+					}
+					onCancelar={() => {
+						setProdutoPeso(null);
+						setChavePesoEdicao(null);
+					}}
 					onConfirmar={confirmarPeso}
 				/>
 			)}

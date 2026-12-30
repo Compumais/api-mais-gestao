@@ -20,6 +20,7 @@ export const produtofornecedor = pgTable(
 		idproduto: text().notNull(),
 		codigofornecedor: varchar({ length: 60 }).notNull(),
 		descricaofornecedor: varchar({ length: 120 }),
+		fatorconversao: varchar({ length: 20 }),
 		criadoem: timestamp({ precision: 3, mode: "string" }).notNull(),
 	},
 	(table) => [

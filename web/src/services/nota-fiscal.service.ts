@@ -13,8 +13,26 @@ export interface NotaFiscal {
 	entradasaida: string | null;
 	razaosocial: string | null;
 	cnpjemissor: string | null;
+	inscricaoestadual?: string | null;
+	endereco?: string | null;
+	numeroendereco?: string | null;
+	bairro?: string | null;
+	cep?: string | null;
+	cidade?: string | null;
+	estado?: string | null;
 	valortotalnota: string | null;
 	totalproduto: string | null;
+	totalservicos?: string | null;
+	frete?: string | null;
+	seguro?: string | null;
+	outrasdespesas?: string | null;
+	descontoproduto?: string | null;
+	pesobruto?: string | null;
+	pesoliquido?: string | null;
+	icmsfundopobreza?: string | null;
+	icmsfundopobrezast?: string | null;
+	nometransportadora?: string | null;
+	cnpjcpftransportadora?: string | null;
 	status: number | null;
 	tipoorigem: number | null;
 	datainclusao: string | null;
@@ -44,6 +62,28 @@ export interface NotaFiscal {
 		valoribsXml?: string;
 		valorcbsXml?: string;
 		idgrupoPadrao?: string;
+		duplicatas?: Array<{
+			numero?: string;
+			vencimento?: string;
+			valor?: string;
+		}>;
+		infCplXml?: string;
+		observacaoInterna?: string;
+		incluirFornecedorAutomatico?: boolean;
+		incluirTransportadoraAutomatico?: boolean;
+		codigoFornecedorNaReferencia?: boolean;
+		desconsiderarEan?: boolean;
+		desconsiderarDescricao?: boolean;
+		controlarLote?: boolean;
+		ufemitente?: string;
+		transportadoraXml?: {
+			nome?: string;
+			cnpj?: string;
+			ie?: string;
+			endereco?: string;
+			municipio?: string;
+			uf?: string;
+		};
 	} | null;
 }
 
@@ -269,6 +309,9 @@ export interface TributacaoImportacaoItem {
 	icmsst?: string;
 	fcpst?: string;
 	percentualdifericms?: string;
+	mvaicmsst?: string;
+	cstipi?: string;
+	valorfcp?: string;
 	cstibs?: string;
 	classtributariaibs?: string;
 	baseibscbs?: string;
@@ -323,6 +366,17 @@ export interface DadosImportacaoItem {
 	idcfop?: string;
 	ncmXml?: string;
 	idncm?: string;
+	cestXml?: string;
+	unidadeTributavelXml?: string;
+	quantidadeTributavelXml?: string;
+	precounitarioTributavelXml?: string;
+	rastrosXml?: Array<{
+		numeroLote?: string;
+		quantidadeLote?: string;
+		dataFabricacao?: string;
+		dataValidade?: string;
+		codigoAgregacao?: string;
+	}>;
 	tributacao: TributacaoImportacaoItem;
 	rateio?: RateioCustoImportacaoItem;
 }
@@ -346,10 +400,20 @@ export interface CriarRascunhoImportacaoResponse {
 	fornecedor: FornecedorSugeridoImportacao;
 }
 
+export interface NotaEntradaConfirmadaResumo {
+	id: string;
+	status: number | null;
+	url: string;
+	numero: string | null;
+	serie: string | null;
+	mensagem: string;
+}
+
 export interface BuscarRascunhoImportacaoResponse {
 	nota: NotaFiscal;
 	itens: NotaFiscalItemImportacao[];
 	fornecedor: FornecedorSugeridoImportacao;
+	notaExistenteConfirmada?: NotaEntradaConfirmadaResumo | null;
 }
 
 export interface ItemIgnoradoCadastroEmMassa {
@@ -579,9 +643,21 @@ export const notaFiscalService = {
 			idcondicaopagto?: string | null;
 			idtipodocumento?: string | null;
 			observacao?: string | null;
+			observacaoInterna?: string | null;
 			entradasaida?: string | null;
 			aplicarCfopItens?: boolean;
 			aplicarLocalEstoqueItens?: boolean;
+			duplicatas?: Array<{
+				numero?: string;
+				vencimento?: string;
+				valor?: string;
+			}>;
+			incluirFornecedorAutomatico?: boolean;
+			incluirTransportadoraAutomatico?: boolean;
+			codigoFornecedorNaReferencia?: boolean;
+			desconsiderarEan?: boolean;
+			desconsiderarDescricao?: boolean;
+			controlarLote?: boolean;
 		},
 	): Promise<NotaFiscal> {
 		const { data } = await api.patch<NotaFiscal>(

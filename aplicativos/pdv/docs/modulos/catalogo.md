@@ -35,7 +35,7 @@ Atalho alterado no caixa entra na outbox como `atalhos_pdv`.
 
 ## Dados locais que não podem ser apagados no schema
 
-`produto_cache`: `id`, `descricao`, `preco`, `ean`, `codigo`, `idgrupo`, `idgrupogourmet`, `espizza`, `inativo`, campos fiscais (`ncm`, `cest`, `cfop`, `cst`, `csosn`, `origem`, alíquotas PIS/COFINS/ICMS). Sem NCM/CFOP a contingência não monta o item.
+`produto_cache`: `id`, `descricao`, `preco`, `ean`, `codigo`, `idgrupo`, `idgrupogourmet`, `espizza`, `pesavel`, `unidademedida`, `idunidademedida`, `inativo`, campos fiscais (`ncm`, `cest`, `cfop`, `cst`, `csosn`, `origem`, alíquotas PIS/COFINS/ICMS). Sem NCM/CFOP a contingência não monta o item. A grade do balcão e da mesa pagina a consulta local (24 itens) e não renderiza o grupo ou a busca inteiros de uma vez.
 
 `atalho`: `ordem` + `idproduto`. `salvarAtalhos` apaga e reinsere a grade; isso é operação de UI, não de schema.
 

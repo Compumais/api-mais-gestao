@@ -39,6 +39,8 @@ export const vendapdvgourmet = pgTable(
 		valortotal: numeric123(),
 		deveemitirnfce: boolean().default(false).notNull(),
 		idnotafiscalnfce: text(),
+		idnotafiscalnfe: text(),
+		modelodocumentofiscal: varchar({ length: 2 }),
 		identidade: text(),
 		idcondicaopagto: text(),
 		cancelada: boolean().default(false).notNull(),

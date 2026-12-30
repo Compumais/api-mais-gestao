@@ -1,8 +1,8 @@
 {
-    "version":  "0.1.54",
-    "artifact":  "PDV-Mais-Gestao-Setup-0.1.54.exe",
-    "url":  "/pdv/updates/PDV-Mais-Gestao-Setup-0.1.54.exe",
-    "releasedAt":  "2026-11-12T12:54:51.8631002Z",
-    "sha256":  "5910448cc4573e544714d0a114215cc335d52edda6764f290c9154f8afc2992f",
-    "size":  89363701
+    "version":  "0.1.55",
+    "artifact":  "PDV-Mais-Gestao-Setup-0.1.55.exe",
+    "url":  "/pdv/updates/PDV-Mais-Gestao-Setup-0.1.55.exe",
+    "releasedAt":  "2026-12-29T12:31:32.9752349Z",
+    "sha256":  "4f34936c3d159f562966556a8bfb4349856e118292d1afadb891e2ccaea07d04",
+    "size":  89361419
 }

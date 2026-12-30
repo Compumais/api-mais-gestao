@@ -1,13 +1,24 @@
 import type { HttpResponse } from "@/model/http-model.js";
-import { verificarUsuarioPertenceEmpresa } from "@/repositories/entidade-repositories.js";
+import { buscarConfiguracaoPdvPorEmpresa } from "@/repositories/configuracao-pdv-repositories.js";
+import {
+	buscarEntidadePorId,
+	verificarUsuarioPertenceEmpresa,
+} from "@/repositories/entidade-repositories.js";
 import { listarMovimentosEstoquePorIdOriginal } from "@/repositories/movimento-estoque-repositories.js";
 import { buscarNfceConfiguracaoPorEmpresa } from "@/repositories/nfce-configuracao-repositories.js";
-import { atualizarVendaPdvGourmet } from "@/repositories/venda-pdv-gourmet-repositories.js";
+import {
+	atualizarVendaPdvGourmet,
+	buscarVendaPdvGourmetPorId,
+} from "@/repositories/venda-pdv-gourmet-repositories.js";
+import { empresaPermiteVendaSemEstoque } from "@/service/configuracao-pdv/venda-sem-estoque.js";
 import {
 	emitirNfceVendaPdvService,
 	type ResultadoEmissaoNfcePdv,
 } from "@/service/nfce-emissao/emitir-nfce-venda-pdv.js";
-import { empresaPermiteVendaSemEstoque } from "@/service/configuracao-pdv/venda-sem-estoque.js";
+import {
+	emitirNfeVendaPdvService,
+	type ResultadoEmissaoNfePdv,
+} from "@/service/nfe-emissao/emitir-nfe-venda-pdv.js";
 import { garantirProducaoNaVendaService } from "@/service/producao/garantir-producao-na-venda.js";
 import { isAmbienteHomologacao } from "@/util/ambiente-sefaz.js";
 import { avaliarEmissaoNfcePorPagamento } from "@/util/avaliar-emissao-nfce-pagamento.js";
@@ -18,6 +29,10 @@ import {
 	TIPO_ESTOQUE,
 	tipoEstoqueAfetouOperacional,
 } from "@/util/tipo-estoque.js";
+import {
+	documentoEhCnpj,
+	validarCnpj,
+} from "@/util/validar-documento-brasil.js";
 import { complementarBaixaFiscalVendaPdv } from "./complementar-baixa-fiscal-venda-pdv.js";
 import { registrarMovimentoEstoque } from "./registrar-movimento-estoque.js";
 
@@ -57,7 +72,16 @@ export type ResultadoBaixaEstoqueVenda = {
 	meiosUtilizados: string[];
 	avisos: string[];
 	emissaoNfce?: ResultadoEmissaoNfcePdv;
+	emissaoNfe?: ResultadoEmissaoNfePdv;
+	modelo?: "55" | "65";
+	idnotafiscal?: string;
+	chave?: string;
+	erro?: string;
+	pendencias?: Array<{ codigo: string; mensagem: string }>;
 };
+
+const MENSAGEM_CNPJ_FLAG_DESLIGADA =
+	"Cliente com CNPJ exige NF-e modelo 55. Ative a opção Emitir NF-e 55 para CNPJ nas configurações do PDV ou emita a NF-e pela retaguarda antes de concluir. Também é possível remover o cliente ou trocar o documento se a venda for para consumidor.";
 
 export async function baixaEstoqueVendaService({
 	idempresa,
@@ -180,7 +204,88 @@ export async function baixaEstoqueVendaService({
 	}
 
 	let emissaoNfce: ResultadoEmissaoNfcePdv | undefined;
+	let emissaoNfe: ResultadoEmissaoNfePdv | undefined;
+	let modelo: "55" | "65" | undefined;
+	let idnotafiscal: string | undefined;
+	let chave: string | undefined;
+	let erroFiscal: string | undefined;
+	let pendenciasFiscais:
+		| Array<{ codigo: string; mensagem: string }>
+		| undefined;
+
 	if (deveEmitir) {
+		const venda = await buscarVendaPdvGourmetPorId(idvenda);
+		const entidade = venda?.identidade
+			? await buscarEntidadePorId(venda.identidade)
+			: null;
+		const documentoCliente = entidade?.cnpjcpf ?? "";
+
+		if (documentoEhCnpj(documentoCliente)) {
+			if (!validarCnpj(documentoCliente)) {
+				erroFiscal =
+					"CNPJ inválido. Não é possível emitir NFC-e nem NF-e para este documento.";
+				avisos.push(erroFiscal);
+			} else {
+				const configPdv = await buscarConfiguracaoPdvPorEmpresa(idempresa);
+				if (configPdv?.emitirnfe55cnpj !== 1) {
+					erroFiscal = MENSAGEM_CNPJ_FLAG_DESLIGADA;
+					avisos.push(erroFiscal);
+				} else {
+					console.info(`[pdv] Emitindo NF-e 55 para venda ${idvenda}`);
+					const emissao = await emitirNfeVendaPdvService({
+						idempresa,
+						idusuario,
+						idvenda,
+					});
+					if (emissao.success && emissao.body) {
+						emissaoNfe = emissao.body;
+						modelo = "55";
+						idnotafiscal = emissao.body.idnotafiscal;
+						chave = emissao.body.chave;
+						erroFiscal = emissao.body.erro;
+						pendenciasFiscais = emissao.body.pendencias;
+						if (emissao.body.emitida && !homologacao) {
+							const complemento = await complementarBaixaFiscalVendaPdv({
+								idempresa,
+								idvenda,
+								itens,
+								idusuario,
+								vendaSemEstoque,
+							});
+							movimentosRegistrados += complemento.movimentosRegistrados;
+							avisos.push(...complemento.avisos);
+						} else if (emissao.body.emitida && homologacao) {
+							avisos.push(
+								"NF-e autorizada em homologação: baixa fiscal não aplicada.",
+							);
+						} else {
+							avisos.push(
+								emissao.body.erro ??
+									emissao.body.xMotivo ??
+									"Falha na emissão da NF-e 55",
+							);
+						}
+					} else {
+						erroFiscal = "Falha ao comunicar com o serviço de emissão NF-e";
+						avisos.push(erroFiscal);
+					}
+				}
+			}
+
+			return httpOk({
+				movimentosRegistrados,
+				deveEmitirNfce: deveEmitir,
+				meiosUtilizados: avaliacao.meiosUtilizados,
+				avisos,
+				...(emissaoNfe ? { emissaoNfe } : {}),
+				...(modelo ? { modelo } : {}),
+				...(idnotafiscal ? { idnotafiscal } : {}),
+				...(chave ? { chave } : {}),
+				...(erroFiscal ? { erro: erroFiscal } : {}),
+				...(pendenciasFiscais ? { pendencias: pendenciasFiscais } : {}),
+			});
+		}
+
 		console.info(
 			`[pdv] Emitindo NFC-e para venda ${idvenda} (meios: ${avaliacao.meiosUtilizados.join(", ")})`,
 		);
@@ -193,6 +298,11 @@ export async function baixaEstoqueVendaService({
 
 		if (emissao.success && emissao.body) {
 			emissaoNfce = emissao.body;
+			modelo = "65";
+			idnotafiscal = emissao.body.idnotafiscal;
+			chave = emissao.body.chave;
+			erroFiscal = emissao.body.erro;
+			pendenciasFiscais = emissao.body.pendencias;
 			if (emissao.body.emitida && !homologacao) {
 				const complemento = await complementarBaixaFiscalVendaPdv({
 					idempresa,
@@ -226,5 +336,10 @@ export async function baixaEstoqueVendaService({
 		meiosUtilizados: avaliacao.meiosUtilizados,
 		avisos,
 		...(emissaoNfce ? { emissaoNfce } : {}),
+		...(modelo ? { modelo } : {}),
+		...(idnotafiscal ? { idnotafiscal } : {}),
+		...(chave ? { chave } : {}),
+		...(erroFiscal ? { erro: erroFiscal } : {}),
+		...(pendenciasFiscais ? { pendencias: pendenciasFiscais } : {}),
 	});
 }
