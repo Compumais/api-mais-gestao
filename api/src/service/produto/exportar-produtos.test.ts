@@ -157,6 +157,19 @@ describe("exportarProdutosService", () => {
 			aliquotapisconfinssaidapreco: "9.25",
 			aliquotapisconfinsentradapreco: "9.25",
 			aliquotaiss: "0.00",
+			cstibs: "000",
+			classtributariaibs: "000001",
+			aliquotacbs: "0.3600",
+			aliquotacbsnominal: "0.9000",
+			aliquotibsuf: "0.1000",
+			aliquotibsmun: "0.0000",
+			aliquotaiibs: "0.0400",
+			percentualreducaoibs: "60.0000",
+			percentualreducaocbs: "60.0000",
+			percentualdiferimentoibs: "10.0000",
+			percentualdiferimentocbs: "5.0000",
+			percentualcreditopresumidoibs: "2.0000",
+			percentualcreditopresumidocbs: "3.0000",
 		} as ProdutoParaExportacao;
 
 		vi.mocked(
@@ -210,6 +223,19 @@ describe("exportarProdutosService", () => {
 				aliquotapisconfinssaidapreco: "9.25",
 				aliquotapisconfinsentradapreco: "9.25",
 				aliquotaiss: "0.00",
+			},
+			cstibs: "000",
+			classtributariaibs: "000001",
+			reforma: {
+				aliquotacbs: "0.9000",
+				percentualreducaocbs: "60.0000",
+				aliquotibsuf: "0.1000",
+				aliquotibsmun: "0.0000",
+				percentualreducaoibs: "60.0000",
+				percentualdiferimentocbs: "5.0000",
+				percentualdiferimentoibs: "10.0000",
+				percentualcreditopresumidocbs: "3.0000",
+				percentualcreditopresumidoibs: "2.0000",
 			},
 		};
 

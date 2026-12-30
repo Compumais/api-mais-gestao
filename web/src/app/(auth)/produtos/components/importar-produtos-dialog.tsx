@@ -227,7 +227,8 @@ export function ImportarProdutosDialog({
 									<p className="text-sm text-muted-foreground text-center">
 										Selecione um arquivo .{formato} com as colunas Nome, Grupo,
 										Unidade, Preço e NCM. Status (ativo ou inativo), MVA,
-										alíquotas e tributação (CFOP, CST/CSOSN, IPI, PIS/COFINS)
+										alíquotas, tributação (CFOP, CST/CSOSN, IPI, PIS/COFINS) e
+										reforma tributária (CST IBS/CBS, classificação e alíquotas)
 										são opcionais.
 									</p>
 									<Button onClick={() => inputArquivoRef.current?.click()}>

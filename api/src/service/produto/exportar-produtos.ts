@@ -13,7 +13,9 @@ import { httpOk, httpProibido } from "@/util/http-util.js";
 import {
 	CABECALHO_TEMPLATE_PRODUTOS,
 	COLUNAS_ALIQUOTA_PRODUTO,
+	COLUNAS_ALIQUOTA_REFORMA_PRODUTO,
 	COLUNAS_BASE_TEMPLATE_PRODUTOS,
+	COLUNAS_CODIGO_REFORMA_PRODUTO,
 	COLUNAS_FISCAIS_PRODUTO,
 } from "@/util/produtos-importacao.js";
 import { resolverCodigoCestProduto } from "@/util/resolver-cest-produto.js";
@@ -142,6 +144,26 @@ function valorFiscal(
 	return normalizarValor(mapeamento[campo]);
 }
 
+function valorCodigoReforma(
+	produto: ProdutoParaExportacao,
+	campo: (typeof COLUNAS_CODIGO_REFORMA_PRODUTO)[number]["campo"],
+): string | number {
+	return normalizarValor(produto[campo]);
+}
+
+function valorAliquotaReforma(
+	produto: ProdutoParaExportacao,
+	campo: (typeof COLUNAS_ALIQUOTA_REFORMA_PRODUTO)[number]["campo"],
+): string {
+	if (campo === "aliquotacbs") {
+		return decimalImportacao(produto.aliquotacbsnominal ?? produto.aliquotacbs);
+	}
+	if (campo === "aliquotibsuf") {
+		return decimalImportacao(produto.aliquotibsuf ?? produto.aliquotaiibs);
+	}
+	return decimalImportacao(produto[campo]);
+}
+
 function montarLinhas(
 	produtos: ProdutoParaExportacao[],
 ): Array<Array<string | number>> {
@@ -154,6 +176,12 @@ function montarLinhas(
 		),
 		...COLUNAS_ALIQUOTA_PRODUTO.map((coluna) =>
 			decimalImportacao(produto[coluna.campo]),
+		),
+		...COLUNAS_CODIGO_REFORMA_PRODUTO.map((coluna) =>
+			valorCodigoReforma(produto, coluna.campo),
+		),
+		...COLUNAS_ALIQUOTA_REFORMA_PRODUTO.map((coluna) =>
+			valorAliquotaReforma(produto, coluna.campo),
 		),
 	]);
 }

@@ -2,6 +2,7 @@ import { Buffer } from "node:buffer";
 import { parse } from "csv-parse/sync";
 import ExcelJS from "exceljs";
 import { parseNumeroDecimal } from "@/util/campos-impostos-produto.js";
+import { validarCstEClassificacaoIbsCbs } from "@/util/catalogo-ibs-cbs.js";
 import type { FormatoArquivoImportacao } from "@/util/plano-contas-importacao.js";
 
 export type { FormatoArquivoImportacao };
@@ -227,10 +228,150 @@ export const COLUNAS_FISCAIS_PRODUTO = [
 export type CampoFiscalProduto =
 	(typeof COLUNAS_FISCAIS_PRODUTO)[number]["campo"];
 
+export const COLUNAS_CODIGO_REFORMA_PRODUTO = [
+	{
+		campo: "cstibs",
+		cabecalho: "CST IBS/CBS",
+		aliases: ["cst ibs cbs", "cstibs", "cst ibs", "cst cbs"],
+		exemplo: "000",
+	},
+	{
+		campo: "classtributariaibs",
+		cabecalho: "Classificação tributária",
+		aliases: [
+			"classificacao tributaria",
+			"classificacao tributaria ibs",
+			"classificacao tributaria ibs cbs",
+			"classificacao tributaria cclasstrib",
+			"classtributariaibs",
+			"cclasstrib",
+			"c class trib",
+			"cclasstrib ibs",
+		],
+		exemplo: "000001",
+	},
+] as const;
+
+export const COLUNAS_ALIQUOTA_REFORMA_PRODUTO = [
+	{
+		campo: "aliquotacbs",
+		cabecalho: "Alíquota CBS (%)",
+		aliases: ["aliquota cbs", "aliquota cbs %", "cbs", "aliquotacbs"],
+		max: 999.99,
+		exemplo: "0,90",
+	},
+	{
+		campo: "percentualreducaocbs",
+		cabecalho: "% redução alíquota CBS",
+		aliases: [
+			"reducao aliquota cbs",
+			"percentual reducao cbs",
+			"reducao cbs",
+			"percentualreducaocbs",
+		],
+		max: 100,
+		exemplo: "0",
+	},
+	{
+		campo: "aliquotibsuf",
+		cabecalho: "Alíquota IBS UF (%)",
+		aliases: [
+			"aliquota ibs uf",
+			"aliquota ibs uf %",
+			"aliquota ibs",
+			"ibs uf",
+			"ibs",
+			"aliquotibsuf",
+		],
+		max: 999.99,
+		exemplo: "0,10",
+	},
+	{
+		campo: "aliquotibsmun",
+		cabecalho: "Alíquota IBS Municipal (%)",
+		aliases: [
+			"aliquota ibs municipal",
+			"aliquota ibs municipal %",
+			"ibs municipal",
+			"aliquotibsmun",
+		],
+		max: 999.99,
+		exemplo: "0",
+	},
+	{
+		campo: "percentualreducaoibs",
+		cabecalho: "% redução alíquota IBS",
+		aliases: [
+			"reducao aliquota ibs",
+			"percentual reducao ibs",
+			"reducao ibs",
+			"percentualreducaoibs",
+		],
+		max: 100,
+		exemplo: "0",
+	},
+	{
+		campo: "percentualdiferimentocbs",
+		cabecalho: "% diferimento CBS",
+		aliases: [
+			"diferimento cbs",
+			"percentual diferimento cbs",
+			"percentualdiferimentocbs",
+		],
+		max: 100,
+		exemplo: "0",
+	},
+	{
+		campo: "percentualdiferimentoibs",
+		cabecalho: "% diferimento IBS",
+		aliases: [
+			"diferimento ibs",
+			"percentual diferimento ibs",
+			"percentualdiferimentoibs",
+		],
+		max: 100,
+		exemplo: "0",
+	},
+	{
+		campo: "percentualcreditopresumidocbs",
+		cabecalho: "% crédito presumido CBS",
+		aliases: [
+			"credito presumido cbs",
+			"percentual credito presumido cbs",
+			"percentualcreditopresumidocbs",
+		],
+		max: 100,
+		exemplo: "0",
+	},
+	{
+		campo: "percentualcreditopresumidoibs",
+		cabecalho: "% crédito presumido IBS",
+		aliases: [
+			"credito presumido ibs",
+			"percentual credito presumido ibs",
+			"percentualcreditopresumidoibs",
+		],
+		max: 100,
+		exemplo: "0",
+	},
+] as const;
+
+export const COLUNAS_REFORMA_TRIBUTARIA_PRODUTO = [
+	...COLUNAS_CODIGO_REFORMA_PRODUTO,
+	...COLUNAS_ALIQUOTA_REFORMA_PRODUTO,
+] as const;
+
+export type CampoCodigoReformaProduto =
+	(typeof COLUNAS_CODIGO_REFORMA_PRODUTO)[number]["campo"];
+
+export type CampoAliquotaReformaProduto =
+	(typeof COLUNAS_ALIQUOTA_REFORMA_PRODUTO)[number]["campo"];
+
 export const CABECALHO_TEMPLATE_PRODUTOS = [
 	...COLUNAS_BASE_TEMPLATE_PRODUTOS.map((coluna) => coluna.cabecalho),
 	...COLUNAS_FISCAIS_PRODUTO.map((coluna) => coluna.cabecalho),
 	...COLUNAS_ALIQUOTA_PRODUTO.map((coluna) => coluna.cabecalho),
+	...COLUNAS_REFORMA_TRIBUTARIA_PRODUTO.map((coluna) => coluna.cabecalho),
 ];
 
 type ColunaComCabecalho = {
@@ -257,6 +398,7 @@ const COLUNAS_BASE = [
 	"ippt",
 	...COLUNAS_FISCAIS_PRODUTO.map((coluna) => coluna.campo),
 	...COLUNAS_ALIQUOTA_PRODUTO.map((coluna) => coluna.campo),
+	...COLUNAS_REFORMA_TRIBUTARIA_PRODUTO.map((coluna) => coluna.campo),
 ] as const;
 
 type ColunaImportacao = (typeof COLUNAS_BASE)[number];
@@ -271,6 +413,11 @@ const COLUNAS_OBRIGATORIAS = [
 
 export type AliquotasProdutoImportacao = Record<
 	CampoAliquotaProduto,
+	string | null
+>;
+
+export type AliquotasReformaProdutoImportacao = Record<
+	CampoAliquotaReformaProduto,
 	string | null
 >;
 
@@ -307,6 +454,10 @@ export type LinhaImportacaoProduto = {
 	cstpis: string | null;
 	cstcofins: string | null;
 	aliquotas: AliquotasProdutoImportacao;
+	cstibs: string | null;
+	classtributariaibs: string | null;
+	reforma: AliquotasReformaProdutoImportacao;
+	reducaoReformaInformada: boolean;
 	erros: string[];
 };
 
@@ -332,6 +483,20 @@ function aliquotasVazias(): AliquotasProdutoImportacao {
 		aliquotapisconfinssaidapreco: null,
 		aliquotapisconfinsentradapreco: null,
 		aliquotaiss: null,
+	};
+}
+
+function aliquotasReformaVazias(): AliquotasReformaProdutoImportacao {
+	return {
+		aliquotacbs: null,
+		percentualreducaocbs: null,
+		aliquotibsuf: null,
+		aliquotibsmun: null,
+		percentualreducaoibs: null,
+		percentualdiferimentocbs: null,
+		percentualdiferimentoibs: null,
+		percentualcreditopresumidocbs: null,
+		percentualcreditopresumidoibs: null,
 	};
 }
 
@@ -395,6 +560,12 @@ function mapearColuna(cabecalho: string): ColunaImportacao | null {
 	}
 
 	for (const coluna of COLUNAS_ALIQUOTA_PRODUTO) {
+		if (colunaCorresponde(coluna, normalizado)) {
+			return coluna.campo;
+		}
+	}
+
+	for (const coluna of COLUNAS_REFORMA_TRIBUTARIA_PRODUTO) {
 		if (colunaCorresponde(coluna, normalizado)) {
 			return coluna.campo;
 		}
@@ -491,6 +662,17 @@ function formatarPercentual(valor: string): string | null {
 	return numero.toFixed(2);
 }
 
+function formatarPercentualReforma(valor: string, max: number): string | null {
+	const numero = parseNumeroDecimal(valor);
+	if (numero === null) {
+		return "__invalido__";
+	}
+	if (numero < 0 || numero > max) {
+		return "__invalido__";
+	}
+	return numero.toFixed(4);
+}
+
 function celula(
 	linha: string[],
 	indicePorColuna: Map<ColunaImportacao, number>,
@@ -548,6 +730,7 @@ function validarLinha(
 	valores: string[],
 	indicePorColuna: Map<ColunaImportacao, number>,
 	numeroLinha: number,
+	reducaoReformaInformada: boolean,
 ): LinhaImportacaoProduto {
 	const erros: string[] = [];
 	const nome = celula(valores, indicePorColuna, "nome");
@@ -688,6 +871,38 @@ function validarLinha(
 		aliquotas[coluna.campo] = percentual;
 	}
 
+	const reforma = aliquotasReformaVazias();
+	for (const coluna of COLUNAS_ALIQUOTA_REFORMA_PRODUTO) {
+		const texto = celula(valores, indicePorColuna, coluna.campo);
+		if (!texto) {
+			continue;
+		}
+		const percentual = formatarPercentualReforma(texto, coluna.max);
+		if (percentual === "__invalido__") {
+			erros.push(`${coluna.cabecalho} inválida`);
+			continue;
+		}
+		reforma[coluna.campo] = percentual;
+	}
+
+	const cstIbsTexto = celula(valores, indicePorColuna, "cstibs");
+	const classTribTexto = celula(valores, indicePorColuna, "classtributariaibs");
+	let cstibs: string | null = null;
+	let classtributariaibs: string | null = null;
+	if (cstIbsTexto || classTribTexto) {
+		const validacaoIbs = validarCstEClassificacaoIbsCbs(
+			cstIbsTexto,
+			classTribTexto,
+			"todos",
+		);
+		if (!validacaoIbs.ok) {
+			erros.push(validacaoIbs.message);
+		} else {
+			cstibs = validacaoIbs.cst;
+			classtributariaibs = validacaoIbs.codigo;
+		}
+	}
+
 	return {
 		linha: numeroLinha,
 		codigo,
@@ -756,6 +971,10 @@ function validarLinha(
 			2,
 		),
 		aliquotas,
+		cstibs,
+		classtributariaibs,
+		reforma,
+		reducaoReformaInformada,
 		erros,
 	};
 }
@@ -858,9 +1077,20 @@ export async function validarArquivoImportacaoProdutos(
 		);
 	}
 
+	const reducaoReformaInformada =
+		indicePorColuna.has("percentualreducaoibs") ||
+		indicePorColuna.has("percentualreducaocbs");
+
 	const produtos = linhasComConteudo
 		.slice(1)
-		.map((linha, indice) => validarLinha(linha, indicePorColuna, indice + 2));
+		.map((linha, indice) =>
+			validarLinha(
+				linha,
+				indicePorColuna,
+				indice + 2,
+				reducaoReformaInformada,
+			),
+		);
 
 	if (produtos.length === 0 && errosGerais.length === 0) {
 		errosGerais.push("O arquivo não possui produtos.");

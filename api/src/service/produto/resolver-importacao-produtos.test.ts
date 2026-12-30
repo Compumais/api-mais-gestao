@@ -7,6 +7,7 @@ import * as produtosRepo from "@/repositories/produtos-repositories.js";
 import * as unidadeRepo from "@/repositories/unidade-medida-repositories.js";
 import type { ResultadoValidacaoImportacaoProdutos } from "@/util/produtos-importacao.js";
 import {
+	aplicarAliquotasEfetivasReformaImportacao,
 	montarDadosProdutoImportacao,
 	resolverProdutosImportacao,
 } from "./resolver-importacao-produtos.js";
@@ -41,6 +42,20 @@ function linhaFiscalVazia() {
 		cstcofinsentrada: null as string | null,
 		cstpis: null as string | null,
 		cstcofins: null as string | null,
+		cstibs: null as string | null,
+		classtributariaibs: null as string | null,
+		reducaoReformaInformada: false,
+		reforma: {
+			aliquotacbs: null as string | null,
+			percentualreducaocbs: null as string | null,
+			aliquotibsuf: null as string | null,
+			aliquotibsmun: null as string | null,
+			percentualreducaoibs: null as string | null,
+			percentualdiferimentocbs: null as string | null,
+			percentualdiferimentoibs: null as string | null,
+			percentualcreditopresumidocbs: null as string | null,
+			percentualcreditopresumidoibs: null as string | null,
+		},
 	};
 }
 
@@ -370,5 +385,156 @@ describe("montarDadosProdutoImportacao", () => {
 		});
 
 		expect(dados.inativo).toBe(1);
+	});
+
+	it("persiste CST, classificação e alíquotas da reforma quando preenchidos", () => {
+		const dados = montarDadosProdutoImportacao("emp-1", {
+			...validacaoBase().produtos[0],
+			acao: "criar",
+			idExistente: null,
+			codigoFinal: 10,
+			idgrupo: "grupo-1",
+			idunidademedida: "un-1",
+			unidademedida: "UN",
+			idncm: null,
+			idcest: null,
+			idcfopentrada: null,
+			idcfopsaida: null,
+			idcfopsaidanfce: null,
+			cstibs: "000",
+			classtributariaibs: "000001",
+			reducaoReformaInformada: true,
+			reforma: {
+				aliquotacbs: "0.9000",
+				percentualreducaocbs: "60.0000",
+				aliquotibsuf: "0.1000",
+				aliquotibsmun: "0.0000",
+				percentualreducaoibs: "60.0000",
+				percentualdiferimentocbs: "5.0000",
+				percentualdiferimentoibs: "10.0000",
+				percentualcreditopresumidocbs: "3.0000",
+				percentualcreditopresumidoibs: "2.0000",
+			},
+			erros: [],
+		});
+
+		expect(dados.cstibs).toBe("000");
+		expect(dados.classtributariaibs).toBe("000001");
+		expect(dados.aliquotacbs).toBe("0.9000");
+		expect(dados.aliquotacbsnominal).toBe("0.9000");
+		expect(dados.aliquotibsuf).toBe("0.1000");
+		expect(dados.aliquotibsmun).toBe("0.0000");
+		expect(dados.percentualreducaocbs).toBe("60.0000");
+		expect(dados.percentualreducaoibs).toBe("60.0000");
+		expect(dados.percentualdiferimentocbs).toBe("5.0000");
+		expect(dados.percentualdiferimentoibs).toBe("10.0000");
+		expect(dados.percentualcreditopresumidocbs).toBe("3.0000");
+		expect(dados.percentualcreditopresumidoibs).toBe("2.0000");
+	});
+
+	it("omite campos da reforma quando a coluna vem vazia", () => {
+		const dados = montarDadosProdutoImportacao("emp-1", {
+			...validacaoBase().produtos[0],
+			acao: "atualizar",
+			idExistente: "prod-1",
+			codigoFinal: 10,
+			idgrupo: "grupo-1",
+			idunidademedida: "un-1",
+			unidademedida: "UN",
+			idncm: null,
+			idcest: null,
+			idcfopentrada: null,
+			idcfopsaida: null,
+			idcfopsaidanfce: null,
+			erros: [],
+		});
+
+		expect(dados.cstibs).toBeUndefined();
+		expect(dados.classtributariaibs).toBeUndefined();
+		expect(dados.aliquotacbs).toBeUndefined();
+		expect(dados.aliquotacbsnominal).toBeUndefined();
+		expect(dados.aliquotibsuf).toBeUndefined();
+		expect(dados.aliquotibsmun).toBeUndefined();
+	});
+
+	it("converte alíquota efetiva da planilha sem redução para a nominal do cadastro", () => {
+		const dados = montarDadosProdutoImportacao("emp-1", {
+			...validacaoBase().produtos[0],
+			acao: "criar",
+			idExistente: null,
+			codigoFinal: 10,
+			idgrupo: "grupo-1",
+			idunidademedida: "un-1",
+			unidademedida: "UN",
+			idncm: null,
+			idcest: null,
+			idcfopentrada: null,
+			idcfopsaida: null,
+			idcfopsaidanfce: null,
+			cstibs: "200",
+			classtributariaibs: "200047",
+			reducaoReformaInformada: false,
+			reforma: {
+				aliquotacbs: "6.2400",
+				percentualreducaocbs: null,
+				aliquotibsuf: "0.0600",
+				aliquotibsmun: null,
+				percentualreducaoibs: null,
+				percentualdiferimentocbs: null,
+				percentualdiferimentoibs: null,
+				percentualcreditopresumidocbs: null,
+				percentualcreditopresumidoibs: null,
+			},
+			erros: [],
+		});
+
+		expect(dados.cstibs).toBe("200");
+		expect(dados.classtributariaibs).toBe("200047");
+		expect(dados.percentualreducaocbs).toBe("40.0000");
+		expect(dados.percentualreducaoibs).toBe("40.0000");
+		expect(dados.aliquotacbsnominal).toBe("10.4000");
+		expect(dados.aliquotacbs).toBe("10.4000");
+		expect(dados.aliquotibsuf).toBe("0.1000");
+
+		const efetivas = aplicarAliquotasEfetivasReformaImportacao(dados);
+		expect(efetivas.aliquotacbs).toBe("6.2400");
+		expect(efetivas.aliquotaiibs).toBe("0.0600");
+	});
+});
+
+describe("aplicarAliquotasEfetivasReformaImportacao", () => {
+	it("grava alíquotas efetivas da emissão a partir das nominais da planilha", () => {
+		const dados = aplicarAliquotasEfetivasReformaImportacao({
+			aliquotacbs: "0.9000",
+			aliquotacbsnominal: "0.9000",
+			aliquotibsuf: "0.1000",
+			aliquotibsmun: "0.0000",
+			percentualreducaoibs: "60.0000",
+			percentualreducaocbs: "60.0000",
+		});
+
+		expect(dados.aliquotacbsnominal).toBe("0.9000");
+		expect(dados.aliquotacbs).toBe("0.3600");
+		expect(dados.aliquotaiibs).toBe("0.0400");
+	});
+
+	it("no update, completa alíquotas omitidas com o cadastro atual", () => {
+		const dados = aplicarAliquotasEfetivasReformaImportacao(
+			{
+				percentualreducaocbs: "60.0000",
+			},
+			{
+				aliquotacbs: "0.9000",
+				aliquotacbsnominal: "0.9000",
+				aliquotibsuf: "0.1000",
+				aliquotibsmun: "0.0000",
+				percentualreducaoibs: "60.0000",
+				percentualreducaocbs: "0.0000",
+			},
+		);
+
+		expect(dados.aliquotacbs).toBe("0.3600");
+		expect(dados.aliquotaiibs).toBe("0.0400");
+		expect(dados.aliquotacbsnominal).toBeUndefined();
 	});
 });

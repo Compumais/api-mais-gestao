@@ -5,14 +5,14 @@ import { persistirImportacaoProdutosComHistorico } from "@/repositories/produto-
 import { buscarProdutosPorIds } from "@/repositories/produtos-repositories.js";
 import { criarAuditoriaService } from "@/service/auditoria/criar-auditoria.js";
 import { verificarBloqueioTributarioProduto } from "@/service/ctributaria/validar-bloqueio-tributario.js";
-import { httpConflito } from "@/util/http-util.js";
 import {
+	aplicarAliquotasEfetivasReformaImportacao,
 	montarDadosProdutoImportacao,
 	resolverProdutosImportacao,
 } from "@/service/produto/resolver-importacao-produtos.js";
 import { sincronizarSaldoEstoqueProduto } from "@/service/produto/sincronizar-saldo-estoque-produto.js";
 import { persistirValorTotalIbsCbsProdutos } from "@/service/produto/valor-total-ibs-cbs-produto.js";
-import { httpOk, httpProibido } from "@/util/http-util.js";
+import { httpConflito, httpOk, httpProibido } from "@/util/http-util.js";
 import {
 	type FormatoArquivoImportacao,
 	validarArquivoImportacaoProdutos,
@@ -95,7 +95,11 @@ export async function importarProdutosService({
 
 	const criar = resolvidos
 		.filter((produto) => produto.acao === "criar")
-		.map((produto) => montarDadosProdutoImportacao(idempresa, produto));
+		.map((produto) =>
+			aplicarAliquotasEfetivasReformaImportacao(
+				montarDadosProdutoImportacao(idempresa, produto),
+			),
+		);
 
 	const atualizar = resolvidos
 		.filter((produto) => produto.acao === "atualizar" && produto.idExistente)
@@ -121,6 +125,10 @@ export async function importarProdutosService({
 		for (const item of atualizar) {
 			const existente = mapaExistentes.get(item.id);
 			if (!existente) continue;
+			item.dados = aplicarAliquotasEfetivasReformaImportacao(
+				item.dados,
+				existente,
+			);
 			const bloqueados = verificarBloqueioTributarioProduto(
 				existente,
 				item.dados,

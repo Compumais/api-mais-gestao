@@ -8,7 +8,9 @@ import {
 	CABECALHO_TEMPLATE_PRODUTOS,
 	COLUNAS_ALIQUOTA_PRODUTO,
 	COLUNAS_BASE_TEMPLATE_PRODUTOS,
+	COLUNAS_CODIGO_REFORMA_PRODUTO,
 	COLUNAS_FISCAIS_PRODUTO,
+	COLUNAS_REFORMA_TRIBUTARIA_PRODUTO,
 } from "@/util/produtos-importacao.js";
 
 type GerarTemplateProdutosResposta = {
@@ -45,8 +47,17 @@ const LINHA_EXEMPLO_ALIQUOTAS = COLUNAS_ALIQUOTA_PRODUTO.map((coluna) => {
 	return "";
 });
 
+const LINHA_EXEMPLO_REFORMA = COLUNAS_REFORMA_TRIBUTARIA_PRODUTO.map(
+	(coluna) => coluna.exemplo,
+);
+
 const LINHAS_EXEMPLO = [
-	[...LINHA_EXEMPLO_BASE, ...LINHA_EXEMPLO_FISCAL, ...LINHA_EXEMPLO_ALIQUOTAS],
+	[
+		...LINHA_EXEMPLO_BASE,
+		...LINHA_EXEMPLO_FISCAL,
+		...LINHA_EXEMPLO_ALIQUOTAS,
+		...LINHA_EXEMPLO_REFORMA,
+	],
 ];
 
 async function gerarXlsx(): Promise<Buffer> {
@@ -74,6 +85,19 @@ async function gerarXlsx(): Promise<Buffer> {
 	for (
 		let indice = primeiraColunaFiscal;
 		indice <= ultimaColunaFiscal;
+		indice++
+	) {
+		planilha.getColumn(indice).numFmt = "@";
+	}
+
+	const primeiraColunaReforma =
+		COLUNAS_BASE_TEMPLATE_PRODUTOS.length +
+		COLUNAS_FISCAIS_PRODUTO.length +
+		COLUNAS_ALIQUOTA_PRODUTO.length +
+		1;
+	for (
+		let indice = primeiraColunaReforma;
+		indice < primeiraColunaReforma + COLUNAS_CODIGO_REFORMA_PRODUTO.length;
 		indice++
 	) {
 		planilha.getColumn(indice).numFmt = "@";

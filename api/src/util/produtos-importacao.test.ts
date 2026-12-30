@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { gerarTemplateProdutosService } from "@/service/produto/gerar-template-produtos.js";
 import {
 	COLUNAS_FISCAIS_PRODUTO,
+	COLUNAS_REFORMA_TRIBUTARIA_PRODUTO,
 	validarArquivoImportacaoProdutos,
 } from "./produtos-importacao.js";
 
@@ -177,6 +178,119 @@ describe("validarArquivoImportacaoProdutos", () => {
 		expect(resultado.produtos[2]?.inativo).toBe(0);
 	});
 
+	it("lê colunas da reforma tributária com aliases e percentual de 4 casas", async () => {
+		const csv = [
+			[
+				"Nome",
+				"Grupo",
+				"Unidade",
+				"Preço",
+				"NCM",
+				"CST IBS",
+				"cClassTrib",
+				"Alíquota CBS",
+				"% redução alíquota CBS",
+				"Alíquota IBS UF",
+				"Alíquota IBS Municipal",
+				"% redução alíquota IBS",
+				"% diferimento CBS",
+				"% diferimento IBS",
+				"% crédito presumido CBS",
+				"% crédito presumido IBS",
+			].join(";"),
+			[
+				"Refrigerante 2L",
+				"BEBIDAS",
+				"UN",
+				"9,90",
+				"22021000",
+				"000",
+				"000001",
+				"0,90",
+				"60",
+				"0,10",
+				"0",
+				"60",
+				"5",
+				"10",
+				"3",
+				"2",
+			].join(";"),
+		].join("\n");
+
+		const resultado = await validarArquivoImportacaoProdutos("csv", csv);
+
+		expect(resultado.errosGerais).toEqual([]);
+		expect(resultado.totalErros).toBe(0);
+		expect(resultado.produtos[0]).toMatchObject({
+			cstibs: "000",
+			classtributariaibs: "000001",
+		});
+		expect(resultado.produtos[0]?.reforma).toMatchObject({
+			aliquotacbs: "0.9000",
+			percentualreducaocbs: "60.0000",
+			aliquotibsuf: "0.1000",
+			aliquotibsmun: "0.0000",
+			percentualreducaoibs: "60.0000",
+			percentualdiferimentocbs: "5.0000",
+			percentualdiferimentoibs: "10.0000",
+			percentualcreditopresumidocbs: "3.0000",
+			percentualcreditopresumidoibs: "2.0000",
+		});
+	});
+
+	it("lê o layout da planilha com classificação cClassTrib e alíquota IBS", async () => {
+		const csv = [
+			"Nome;Grupo;Unidade;Preço;NCM;CST IBS/CBS;Classificação tributária (cClassTrib);Alíquota IBS;Alíquota CBS",
+			"Ovos;INSUMOS;UN;0,01;04072100;200;200047;0,0600;6,2400",
+		].join("\n");
+
+		const resultado = await validarArquivoImportacaoProdutos("csv", csv);
+
+		expect(resultado.errosGerais).toEqual([]);
+		expect(resultado.totalErros).toBe(0);
+		expect(resultado.produtos[0]).toMatchObject({
+			cstibs: "200",
+			classtributariaibs: "200047",
+			reducaoReformaInformada: false,
+		});
+		expect(resultado.produtos[0]?.reforma).toMatchObject({
+			aliquotibsuf: "0.0600",
+			aliquotacbs: "6.2400",
+			percentualreducaoibs: null,
+			percentualreducaocbs: null,
+		});
+	});
+
+	it("mantém a importação antiga quando a planilha não traz colunas da reforma", async () => {
+		const csv = [
+			"Nome;Grupo;Unidade;Preço;NCM",
+			"Produto A;GERAL;UN;10,00;22021000",
+		].join("\n");
+
+		const resultado = await validarArquivoImportacaoProdutos("csv", csv);
+
+		expect(resultado.errosGerais).toEqual([]);
+		expect(resultado.totalErros).toBe(0);
+		expect(resultado.produtos[0]?.cstibs).toBeNull();
+		expect(resultado.produtos[0]?.classtributariaibs).toBeNull();
+		expect(resultado.produtos[0]?.reforma.aliquotacbs).toBeNull();
+	});
+
+	it("rejeita CST IBS/CBS sem classificação tributária", async () => {
+		const csv = [
+			"Nome;Grupo;Unidade;Preço;NCM;CST IBS/CBS",
+			"Produto A;GERAL;UN;10,00;22021000;000",
+		].join("\n");
+
+		const resultado = await validarArquivoImportacaoProdutos("csv", csv);
+
+		expect(resultado.produtos[0]?.erros.join(" ")).toContain(
+			"classificação tributária",
+		);
+		expect(resultado.totalErros).toBeGreaterThan(0);
+	});
+
 	it("rejeita status diferente de ativo ou inativo", async () => {
 		const csv = [
 			"Nome;Grupo;Unidade;Preço;NCM;Status",
@@ -204,6 +318,9 @@ describe("template de importação de produtos", () => {
 		for (const coluna of COLUNAS_FISCAIS_PRODUTO) {
 			expect(csv).toContain(coluna.cabecalho);
 		}
+		for (const coluna of COLUNAS_REFORMA_TRIBUTARIA_PRODUTO) {
+			expect(csv).toContain(coluna.cabecalho);
+		}
 
 		const validacao = await validarArquivoImportacaoProdutos("csv", csv);
 
@@ -227,6 +344,14 @@ describe("template de importação de produtos", () => {
 			cstcofins: "01",
 			mva: "40.00",
 			inativo: 0,
+			cstibs: "000",
+			classtributariaibs: "000001",
+			reducaoReformaInformada: true,
+		});
+		expect(validacao.produtos[0]?.reforma).toMatchObject({
+			aliquotacbs: "0.9000",
+			aliquotibsuf: "0.1000",
+			aliquotibsmun: "0.0000",
 		});
 	});
 });

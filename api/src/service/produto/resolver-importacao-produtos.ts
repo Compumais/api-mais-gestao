@@ -6,10 +6,17 @@ import { listarHierarquiasPorEmpresa } from "@/repositories/hierarquia-repositor
 import { buscarNcmPorCodigo } from "@/repositories/ncm-repositories.js";
 import { listarIdentificadoresProdutos } from "@/repositories/produtos-repositories.js";
 import { listarUnidadesMedidaPorEmpresa } from "@/repositories/unidade-medida-repositories.js";
+import {
+	aplicarAliquotasEfetivasReforma,
+	type CamposImpostosProduto,
+	parseNumeroDecimal,
+} from "@/util/campos-impostos-produto.js";
+import { buscarClassificacaoIbsCbs } from "@/util/catalogo-ibs-cbs.js";
 import { garantirCestsGlobais } from "@/util/cest-globais.js";
 import { garantirNcmsGlobais } from "@/util/ncm-globais.js";
 import {
 	COLUNAS_ALIQUOTA_PRODUTO,
+	COLUNAS_ALIQUOTA_REFORMA_PRODUTO,
 	type LinhaImportacaoProduto,
 	normalizarTextoCabecalho,
 	type ResultadoValidacaoImportacaoProdutos,
@@ -159,9 +166,7 @@ export async function resolverProdutosImportacao(parametros: {
 
 		const ncm = linha.ncm ? await buscarNcm(linha.ncm) : undefined;
 		if (linha.ncm && !ncm) {
-			erros.push(
-				`NCM "${linha.ncm}" não encontrado na tabela oficial vigente`,
-			);
+			erros.push(`NCM "${linha.ncm}" não encontrado na tabela oficial vigente`);
 		}
 		let cestRegistro:
 			| Awaited<ReturnType<typeof buscarCestPorCodigo>>
@@ -239,6 +244,111 @@ export async function resolverProdutosImportacao(parametros: {
 	return resolvidos;
 }
 
+const CHAVES_REFORMA_IMPORTACAO = [
+	"aliquotacbs",
+	"aliquotacbsnominal",
+	"aliquotibsuf",
+	"aliquotibsmun",
+	"percentualreducaoibs",
+	"percentualreducaocbs",
+	"percentualdiferimentoibs",
+	"percentualdiferimentocbs",
+	"percentualcreditopresumidoibs",
+	"percentualcreditopresumidocbs",
+] as const;
+
+function aliquotaNominalDeEfetiva(efetiva: string, reducao: number): string {
+	const numero = parseNumeroDecimal(efetiva) ?? 0;
+	const fator = 1 - Math.min(Math.max(reducao, 0), 100) / 100;
+	if (fator <= 0) {
+		return "0.0000";
+	}
+	return (Math.round((numero / fator) * 10_000) / 10_000).toFixed(4);
+}
+
+function textoCampoReforma(
+	valor: string | number | null | undefined,
+): string | undefined {
+	if (valor == null) {
+		return undefined;
+	}
+	const texto = String(valor).trim();
+	return texto ? texto : undefined;
+}
+
+function payloadTemAliquotaReforma(dados: Partial<NovoProduto>): boolean {
+	return CHAVES_REFORMA_IMPORTACAO.some((chave) => dados[chave] !== undefined);
+}
+
+/**
+ * Coluna vazia da reforma não entra no payload, no mesmo padrão das demais
+ * colunas fiscais da importação: atualização não apaga valor já cadastrado.
+ * Quando alguma alíquota nominal vem preenchida, recalcula as efetivas da
+ * emissão (`aliquotacbs`/`aliquotaiibs`) com o cadastro atual no update.
+ */
+export function aplicarAliquotasEfetivasReformaImportacao<
+	T extends Partial<NovoProduto>,
+>(
+	dados: T,
+	existente?: {
+		aliquotacbs?: string | null;
+		aliquotacbsnominal?: string | null;
+		aliquotibsuf?: string | null;
+		aliquotibsmun?: string | null;
+		percentualreducaoibs?: string | null;
+		percentualreducaocbs?: string | null;
+	} | null,
+): T {
+	if (!payloadTemAliquotaReforma(dados)) {
+		return dados;
+	}
+
+	const campos: CamposImpostosProduto = {
+		aliquotacbsnominal:
+			textoCampoReforma(dados.aliquotacbsnominal) ??
+			textoCampoReforma(dados.aliquotacbs) ??
+			textoCampoReforma(existente?.aliquotacbsnominal) ??
+			textoCampoReforma(existente?.aliquotacbs) ??
+			null,
+		aliquotibsuf:
+			textoCampoReforma(dados.aliquotibsuf) ??
+			textoCampoReforma(existente?.aliquotibsuf) ??
+			null,
+		aliquotibsmun:
+			textoCampoReforma(dados.aliquotibsmun) ??
+			textoCampoReforma(existente?.aliquotibsmun) ??
+			null,
+		percentualreducaoibs:
+			textoCampoReforma(dados.percentualreducaoibs) ??
+			textoCampoReforma(existente?.percentualreducaoibs) ??
+			null,
+		percentualreducaocbs:
+			textoCampoReforma(dados.percentualreducaocbs) ??
+			textoCampoReforma(existente?.percentualreducaocbs) ??
+			null,
+	};
+
+	const efetivas = aplicarAliquotasEfetivasReforma(campos);
+	const nominaisInformadas =
+		textoCampoReforma(campos.aliquotacbsnominal) != null ||
+		textoCampoReforma(campos.aliquotibsuf) != null ||
+		textoCampoReforma(campos.aliquotibsmun) != null;
+
+	if (!nominaisInformadas) {
+		return dados;
+	}
+
+	return {
+		...dados,
+		...(dados.aliquotacbs !== undefined ||
+		dados.aliquotacbsnominal !== undefined
+			? { aliquotacbsnominal: efetivas.aliquotacbsnominal ?? null }
+			: {}),
+		aliquotacbs: efetivas.aliquotacbs ?? null,
+		aliquotaiibs: efetivas.aliquotaiibs ?? null,
+	};
+}
+
 export function montarDadosProdutoImportacao(
 	idempresa: string,
 	produto: ProdutoImportacaoResolvido,
@@ -250,6 +360,64 @@ export function montarDadosProdutoImportacao(
 		const valor = aliquotas[coluna.campo];
 		if (valor) {
 			camposAliquota[coluna.campo] = valor;
+		}
+	}
+
+	const camposReforma: Partial<NovoProduto> = {};
+	if (produto.cstibs) {
+		camposReforma.cstibs = produto.cstibs;
+	}
+	if (produto.classtributariaibs) {
+		camposReforma.classtributariaibs = produto.classtributariaibs;
+	}
+
+	const reforma = { ...produto.reforma };
+	const classificacao = produto.classtributariaibs
+		? buscarClassificacaoIbsCbs(produto.classtributariaibs)
+		: null;
+	const reducaoInformada =
+		produto.reducaoReformaInformada ||
+		reforma.percentualreducaoibs != null ||
+		reforma.percentualreducaocbs != null;
+
+	if (classificacao) {
+		if (reforma.percentualreducaoibs == null) {
+			reforma.percentualreducaoibs =
+				classificacao.percentualreducaoibs.toFixed(4);
+		}
+		if (reforma.percentualreducaocbs == null) {
+			reforma.percentualreducaocbs =
+				classificacao.percentualreducaocbs.toFixed(4);
+		}
+		if (!reducaoInformada) {
+			if (reforma.aliquotacbs) {
+				reforma.aliquotacbs = aliquotaNominalDeEfetiva(
+					reforma.aliquotacbs,
+					Number(reforma.percentualreducaocbs),
+				);
+			}
+			if (reforma.aliquotibsuf) {
+				reforma.aliquotibsuf = aliquotaNominalDeEfetiva(
+					reforma.aliquotibsuf,
+					Number(reforma.percentualreducaoibs),
+				);
+			}
+			if (reforma.aliquotibsmun) {
+				reforma.aliquotibsmun = aliquotaNominalDeEfetiva(
+					reforma.aliquotibsmun,
+					Number(reforma.percentualreducaoibs),
+				);
+			}
+		}
+	}
+
+	for (const coluna of COLUNAS_ALIQUOTA_REFORMA_PRODUTO) {
+		const valor = reforma[coluna.campo];
+		if (valor) {
+			camposReforma[coluna.campo] = valor;
+			if (coluna.campo === "aliquotacbs") {
+				camposReforma.aliquotacbsnominal = valor;
+			}
 		}
 	}
 
@@ -308,5 +476,6 @@ export function montarDadosProdutoImportacao(
 				? { quantidadepadrao: 0 }
 				: {}),
 		...camposAliquota,
+		...camposReforma,
 	};
 }
