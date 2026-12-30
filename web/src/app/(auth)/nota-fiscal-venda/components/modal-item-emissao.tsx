@@ -32,8 +32,19 @@ import type { ItemNfe } from "@/schemas/nfe-emissao.schema";
 import { cestService } from "@/services/cest.service";
 import { produtosService } from "@/services/produtos.service";
 import { taxaUfService } from "@/services/taxauf.service";
-import { OPCOES_CSOSN, OPCOES_CST_ICMS, OPCOES_CST_PIS_COFINS } from "@/util/cst-produto-util";
-import { cstSemIcmsProprio, round2 } from "@/util/calcular-totais-fiscais-emissao-nfe";
+import {
+	cstSemIcmsProprio,
+	round2,
+} from "@/util/calcular-totais-fiscais-emissao-nfe";
+import {
+	OPCOES_CSOSN,
+	OPCOES_CST_ICMS,
+	OPCOES_CST_PIS_COFINS,
+} from "@/util/cst-produto-util";
+import {
+	formatarTextoEstoqueItemEmissao,
+	quantidadeEstoqueParaExibicao,
+} from "@/util/estoque-item-emissao-nfe";
 import {
 	codigoCfopPorId,
 	empresaUsaCsosn,
@@ -109,6 +120,7 @@ interface ModalItemEmissaoProps {
 	cfopsReferencia?: Array<{ id: string; codigo: string }>;
 	ufEmpresa?: string | null;
 	devolucaoCompra?: boolean;
+	idlocalestoque?: string;
 }
 
 const ITEM_NOVO: ItemNfe = {
@@ -168,6 +180,7 @@ export function ModalItemEmissao({
 	cfopsReferencia = [],
 	ufEmpresa,
 	devolucaoCompra = false,
+	idlocalestoque,
 }: ModalItemEmissaoProps) {
 	const searchRef = useRef<HTMLInputElement>(null);
 	const [busca, setBusca] = useState("");
@@ -196,6 +209,23 @@ export function ModalItemEmissao({
 	});
 
 	const produtos = produtosData?.data ?? [];
+
+	const { data: produtoEstoque } = useQuery({
+		queryKey: [
+			"produto-estoque-emissao",
+			idempresa,
+			item.idproduto,
+			idlocalestoque ?? null,
+		],
+		queryFn: () => produtosService.buscar(item.idproduto ?? ""),
+		enabled: open && !!idempresa && !!item.idproduto,
+		staleTime: 0,
+	});
+
+	const estoqueExibido =
+		item.idproduto && produtoEstoque?.id === item.idproduto
+			? quantidadeEstoqueParaExibicao(produtoEstoque)
+			: null;
 
 	const usaCsosn = empresaUsaCsosn(crt);
 
@@ -550,6 +580,14 @@ export function ModalItemEmissao({
 								htmlFor="item-quantidade"
 							>
 								Quantidade
+								{estoqueExibido != null ? (
+									<span
+										className="ml-1 font-normal"
+										data-testid="estoque-item-emissao"
+									>
+										{formatarTextoEstoqueItemEmissao(estoqueExibido)}
+									</span>
+								) : null}
 							</label>
 							<Input
 								id="item-quantidade"

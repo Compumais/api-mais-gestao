@@ -4055,6 +4055,7 @@ export default function NovaEmissaoNfePage() {
 					}))}
 				ufEmpresa={empresaFiscal?.uf ?? null}
 				devolucaoCompra={tipoDevolucaoAtivo === "compra"}
+				idlocalestoque={idlocalestoqueWatch || undefined}
 				itemParaEditar={
 					itemEditando !== null ? itensValue[itemEditando.index] : null
 				}
