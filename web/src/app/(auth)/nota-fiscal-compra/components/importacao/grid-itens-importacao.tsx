@@ -105,6 +105,7 @@ import {
 	GRID_IMPORTACAO_COL_VALOR,
 	GRID_IMPORTACAO_FUNDO_CABECALHO,
 	GRID_IMPORTACAO_SCROLL,
+	GRID_IMPORTACAO_SCROLL_CONFERENCIA,
 	GRID_IMPORTACAO_TABELA,
 } from "./grid-itens-importacao-layout";
 import { LegendaStatusConferencia } from "./legenda-status-conferencia";
@@ -566,7 +567,10 @@ export function GridItensImportacao({
 			)}
 			<TooltipProvider>
 				<div
-					className={GRID_IMPORTACAO_SCROLL}
+					className={cn(
+						GRID_IMPORTACAO_SCROLL,
+						gradeEnxuta && GRID_IMPORTACAO_SCROLL_CONFERENCIA,
+					)}
 					data-testid="grid-itens-importacao-scroll"
 				>
 					<Table className={GRID_IMPORTACAO_TABELA}>

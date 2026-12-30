@@ -1,6 +1,12 @@
 export const GRID_IMPORTACAO_SCROLL =
 	"max-h-[min(70vh,720px)] overflow-auto rounded-md border [&_[data-slot=table-container]]:overflow-visible";
 
+/** Contém o stacking das colunas sticky e deixa espaço para rolar linhas acima dos totais. */
+export const GRID_IMPORTACAO_SCROLL_CONFERENCIA = "isolate z-0 pb-56";
+
+export const GRID_IMPORTACAO_Z_COLUNA_FIXA = 30;
+export const GRID_IMPORTACAO_Z_CANTO_CABECALHO = 50;
+
 export const GRID_IMPORTACAO_TABELA =
 	"min-w-max border-separate border-spacing-0";
 

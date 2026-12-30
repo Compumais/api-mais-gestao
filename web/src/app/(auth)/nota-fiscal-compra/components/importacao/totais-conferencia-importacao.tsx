@@ -1,6 +1,17 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import type { NotaFiscal } from "@/services/nota-fiscal.service";
+
+/** Acima da grade isolada e abaixo de dialog/select (z-50). */
+export const TOTAIS_CONFERENCIA_ANCORADOS =
+	"sticky bottom-0 z-[45] rounded-lg border bg-card p-4 shadow-md";
+
+export const TOTAIS_CONFERENCIA_FLUXO =
+	"rounded-lg border bg-card p-4 shadow-sm";
+
+/** Espaço para rolar a última linha da grade acima do painel sticky. */
+export const LAYOUT_ENTRADA_COM_TOTAIS_ANCORADOS = "pb-56";
 
 const formatCurrency = (value: string | number | null | undefined) => {
 	if (value === null || value === undefined || value === "") return "R$ 0,00";
@@ -43,10 +54,18 @@ function TotaisTexto({
 	);
 }
 
-export function TotaisConferenciaImportacao({ nota }: { nota: NotaFiscal }) {
+export function TotaisConferenciaImportacao({
+	nota,
+	ancorado = true,
+}: {
+	nota: NotaFiscal;
+	ancorado?: boolean;
+}) {
 	return (
 		<section
-			className="sticky bottom-0 z-20 rounded-lg border bg-card p-4 shadow-sm"
+			className={cn(
+				ancorado ? TOTAIS_CONFERENCIA_ANCORADOS : TOTAIS_CONFERENCIA_FLUXO,
+			)}
 			data-testid="totais-conferencia-importacao"
 		>
 			<h2 className="mb-3 text-sm font-semibold">Totais da nota</h2>

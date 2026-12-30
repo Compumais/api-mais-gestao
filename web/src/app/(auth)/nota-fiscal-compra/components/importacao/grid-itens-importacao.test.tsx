@@ -17,9 +17,13 @@ import {
 	GRID_IMPORTACAO_COL_NCM,
 	GRID_IMPORTACAO_FUNDO_CABECALHO,
 	GRID_IMPORTACAO_SCROLL,
+	GRID_IMPORTACAO_SCROLL_CONFERENCIA,
 	GRID_IMPORTACAO_TABELA,
+	GRID_IMPORTACAO_Z_CANTO_CABECALHO,
+	GRID_IMPORTACAO_Z_COLUNA_FIXA,
 	offsetsStickyConferemComLarguras,
 } from "./grid-itens-importacao-layout";
+import { TOTAIS_CONFERENCIA_ANCORADOS } from "./totais-conferencia-importacao";
 
 function zIndexDaClasse(className: string): number {
 	const match = className.match(/(?:^|\s)z-(\d+)(?:\s|$)/);
@@ -310,6 +314,39 @@ describe("layout da grade de revisão da NF de compra", () => {
 			"[&_[data-slot=table-container]]:overflow-visible",
 		);
 		expect(GRID_IMPORTACAO_TABELA).toContain("min-w-max");
+		expect(GRID_IMPORTACAO_SCROLL).not.toContain("isolate");
+		expect(GRID_IMPORTACAO_SCROLL).not.toContain("pb-56");
+		expect(GRID_IMPORTACAO_SCROLL_CONFERENCIA).toContain("isolate");
+		expect(GRID_IMPORTACAO_SCROLL_CONFERENCIA).toContain("pb-56");
+	});
+
+	it("isola a grade da conferência e deixa o painel de totais acima das colunas sticky", () => {
+		const client = new QueryClient({
+			defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+		});
+		render(
+			<QueryClientProvider client={client}>
+				<GridItensImportacao
+					idempresa="empresa-1"
+					idRascunho="rascunho-1"
+					itens={[itemFixture()]}
+					modoConferencia
+				/>
+			</QueryClientProvider>,
+		);
+
+		const scroll = screen.getByTestId("grid-itens-importacao-scroll");
+		expect(scroll.className).toContain("isolate");
+		expect(scroll.className).toContain("z-0");
+		expect(scroll.className).toContain("pb-56");
+		expect(TOTAIS_CONFERENCIA_ANCORADOS).toContain("sticky");
+		expect(TOTAIS_CONFERENCIA_ANCORADOS).toContain("bottom-0");
+		expect(TOTAIS_CONFERENCIA_ANCORADOS).toContain("z-[45]");
+		expect(TOTAIS_CONFERENCIA_ANCORADOS).toContain("bg-card");
+		expect(45).toBeGreaterThan(0);
+		expect(GRID_IMPORTACAO_Z_CANTO_CABECALHO).toBeGreaterThan(
+			GRID_IMPORTACAO_Z_COLUNA_FIXA,
+		);
 	});
 
 	it("mantém cabeçalho sticky no topo, fundo sólido e hierarquia de z-index", () => {
@@ -372,6 +409,8 @@ describe("layout da grade de revisão da NF de compra", () => {
 
 		const scroll = screen.getByTestId("grid-itens-importacao-scroll");
 		expect(scroll.className).toContain("overflow-auto");
+		expect(scroll.className).not.toContain("isolate");
+		expect(scroll.className).not.toContain("pb-56");
 
 		const tabela = scroll.querySelector("[data-slot=table]");
 		expect(tabela?.className).toContain("min-w-max");

@@ -16,7 +16,10 @@ import { CabecalhoNfImportacao } from "./cabecalho-nf-importacao";
 import { DadosAdicionaisImportacao } from "./dados-adicionais-importacao";
 import { FaturamentoParcelasImportacao } from "./faturamento-parcelas-importacao";
 import { GridItensImportacao } from "./grid-itens-importacao";
-import { TotaisConferenciaImportacao } from "./totais-conferencia-importacao";
+import {
+	LAYOUT_ENTRADA_COM_TOTAIS_ANCORADOS,
+	TotaisConferenciaImportacao,
+} from "./totais-conferencia-importacao";
 
 type NotaCompraAlternativaLayoutProps = {
 	idempresa: string;
@@ -50,7 +53,7 @@ export function NotaCompraAlternativaLayout({
 	const nota = dados?.nota;
 
 	return (
-		<div className="flex flex-col gap-4">
+		<div className={`flex flex-col gap-4 ${LAYOUT_ENTRADA_COM_TOTAIS_ANCORADOS}`}>
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div>
 					<h1 className="text-2xl font-bold">Nota fiscal de compra</h1>
@@ -188,7 +191,7 @@ export function NotaCompraAlternativaLayout({
 					<AccordionTrigger>Cálculo dos impostos</AccordionTrigger>
 					<AccordionContent>
 						{dados ? (
-							<TotaisConferenciaImportacao nota={dados.nota} />
+							<TotaisConferenciaImportacao nota={dados.nota} ancorado={false} />
 						) : (
 							<p className="text-sm text-muted-foreground">
 								Os totais fiscais vêm do XML importado.

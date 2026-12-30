@@ -28,7 +28,10 @@ import { CabecalhoConferenciaEmitente } from "./cabecalho-conferencia-emitente";
 import { CampoGrupoPadraoImportacao } from "./campo-grupo-padrao-importacao";
 import { DadosAdicionaisImportacao } from "./dados-adicionais-importacao";
 import { GridItensImportacao } from "./grid-itens-importacao";
-import { TotaisConferenciaImportacao } from "./totais-conferencia-importacao";
+import {
+	LAYOUT_ENTRADA_COM_TOTAIS_ANCORADOS,
+	TotaisConferenciaImportacao,
+} from "./totais-conferencia-importacao";
 
 type ConferenciaImportacaoLayoutProps = {
 	idempresa: string;
@@ -119,7 +122,7 @@ export function ConferenciaImportacaoLayout({
 	const flags = dados.nota.dadosimportacao;
 
 	return (
-		<div className="flex flex-col gap-4">
+		<div className={`flex flex-col gap-4 ${LAYOUT_ENTRADA_COM_TOTAIS_ANCORADOS}`}>
 			{dados.notaExistenteConfirmada ? (
 				<AvisoNotaEntradaJaExistente
 					notaExistente={dados.notaExistenteConfirmada}
