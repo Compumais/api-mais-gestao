@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike } from "drizzle-orm";
+import { and, count, desc, eq, ilike, sql } from "drizzle-orm";
 import type { NovoSaldoEstoque } from "@/model/saldo-estoque-model";
 import { saldoestoque } from "@/repositories/schema.js";
 import { db } from "./connection";
@@ -47,6 +47,41 @@ export async function atualizarSaldoEstoque(
 		.returning();
 
 	return registro;
+}
+
+export async function aplicarDeltaSaldoEstoqueAtomico(
+	id: number,
+	params: {
+		deltaOperacional?: number;
+		deltaFiscal?: number;
+		ultimaalteracao: string;
+		currenttimemillis: number;
+	},
+) {
+	const deltaOp = params.deltaOperacional ?? 0;
+	const deltaFis = params.deltaFiscal ?? 0;
+	if (deltaOp === 0 && deltaFis === 0) return null;
+
+	const [registro] = await db
+		.update(saldoestoque)
+		.set({
+			...(deltaOp !== 0
+				? {
+						quantidade: sql`ROUND((COALESCE(${saldoestoque.quantidade}::numeric, 0) + ${deltaOp}::numeric), 6)::text`,
+					}
+				: {}),
+			...(deltaFis !== 0
+				? {
+						quantidadefiscal: sql`ROUND((COALESCE(${saldoestoque.quantidadefiscal}::numeric, 0) + ${deltaFis}::numeric), 6)::text`,
+					}
+				: {}),
+			ultimaalteracao: params.ultimaalteracao,
+			currenttimemillis: params.currenttimemillis,
+		})
+		.where(eq(saldoestoque.id, id))
+		.returning();
+
+	return registro ?? null;
 }
 
 export async function excluirSaldoEstoque(id: number) {

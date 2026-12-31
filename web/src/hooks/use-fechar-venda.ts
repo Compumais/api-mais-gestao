@@ -373,6 +373,9 @@ export function useFecharVenda() {
 			queryClient.invalidateQueries({
 				queryKey: ["nfce", variables.idempresa],
 			});
+			queryClient.invalidateQueries({ queryKey: ["produtos"] });
+			queryClient.invalidateQueries({ queryKey: ["saldo-estoque"] });
+			queryClient.invalidateQueries({ queryKey: ["movimento-estoque"] });
 			if (
 				resultado.baixa?.modelo === "55" &&
 				resultado.baixa.emissaoNfe?.emitida

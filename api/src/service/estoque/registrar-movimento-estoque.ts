@@ -6,7 +6,7 @@ import {
 import { criarMovimentoEstoque } from "@/repositories/movimento-estoque-repositories.js";
 import { buscarProdutoPorId } from "@/repositories/produtos-repositories.js";
 import {
-	atualizarSaldoEstoque,
+	aplicarDeltaSaldoEstoqueAtomico,
 	buscarSaldoEstoquePorCodigoProduto,
 	criarSaldoEstoque,
 } from "@/repositories/saldo-estoque-repositories.js";
@@ -40,7 +40,7 @@ export type RegistrarMovimentoEstoqueParametros = {
 };
 
 function parseQuantidade(valor: string): number {
-	const qtd = Number.parseFloat(valor);
+	const qtd = Number.parseFloat(String(valor).replace(",", "."));
 	return Number.isNaN(qtd) ? 0 : qtd;
 }
 
@@ -89,31 +89,19 @@ async function aplicarDeltaSaldo(
 	const saldo = await resolverOuCriarSaldo(idempresa, idproduto, dataIso);
 	if (!saldo) return;
 
-	const atualOperacional = parseQuantidade(saldo.quantidade ?? "0");
-	const atualFiscal = parseQuantidade(saldo.quantidadefiscal ?? "0");
+	const aplicaOperacional =
+		tipoestoque === TIPO_ESTOQUE.OPERACIONAL ||
+		tipoestoque === TIPO_ESTOQUE.AMBOS;
+	const aplicaFiscal =
+		tipoestoque === TIPO_ESTOQUE.FISCAL ||
+		tipoestoque === TIPO_ESTOQUE.AMBOS;
 
-	const dadosAtualizacao: {
-		quantidade?: string;
-		quantidadefiscal?: string;
-		ultimaalteracao: string;
-		currenttimemillis: number;
-	} = {
+	await aplicarDeltaSaldoEstoqueAtomico(saldo.id, {
+		...(aplicaOperacional ? { deltaOperacional: delta } : {}),
+		...(aplicaFiscal ? { deltaFiscal: delta } : {}),
 		ultimaalteracao: dataIso,
 		currenttimemillis: Date.now(),
-	};
-
-	if (
-		tipoestoque === TIPO_ESTOQUE.OPERACIONAL ||
-		tipoestoque === TIPO_ESTOQUE.AMBOS
-	) {
-		dadosAtualizacao.quantidade = formatarQuantidade(atualOperacional + delta);
-	}
-
-	if (tipoestoque === TIPO_ESTOQUE.FISCAL || tipoestoque === TIPO_ESTOQUE.AMBOS) {
-		dadosAtualizacao.quantidadefiscal = formatarQuantidade(atualFiscal + delta);
-	}
-
-	await atualizarSaldoEstoque(saldo.id, dadosAtualizacao);
+	});
 }
 
 async function aplicarDeltaSaldoDoLote(params: {

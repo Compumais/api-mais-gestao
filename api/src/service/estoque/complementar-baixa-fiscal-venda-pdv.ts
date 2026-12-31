@@ -6,6 +6,7 @@ import {
 	TIPO_ESTOQUE,
 	tipoEstoqueAfetouFiscal,
 } from "@/util/tipo-estoque.js";
+import { agruparItensBaixaPorProduto } from "./agrupar-itens-baixa-venda.js";
 import type { ItemBaixaEstoqueVenda } from "./baixa-estoque-venda.js";
 import { registrarMovimentoEstoque } from "./registrar-movimento-estoque.js";
 
@@ -38,18 +39,16 @@ export async function complementarBaixaFiscalVendaPdv(params: {
 			.map((movimento) => movimento.iditemoriginal as string),
 	);
 
-	for (const item of params.itens) {
-		const qty = Number.parseFloat(item.quantidade);
-		if (Number.isNaN(qty) || qty <= 0) continue;
+	const itensAgrupados = agruparItensBaixaPorProduto(params.itens);
+	for (const item of itensAgrupados) {
+		const qty = item.quantidade;
+		if (qty <= 0) continue;
 		if (itensComFiscal.has(item.idproduto)) {
 			movimentosRegistrados++;
 			continue;
 		}
 
-		const precoUnit = Number.parseFloat(item.precounitario);
-		const valorTotal = (
-			qty * (Number.isNaN(precoUnit) ? 0 : precoUnit)
-		).toFixed(2);
+		const valorTotal = item.valorTotal.toFixed(2);
 
 		try {
 			if (params.idusuario) {

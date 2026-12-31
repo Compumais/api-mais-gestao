@@ -26,9 +26,9 @@ describe("registrarMovimentoEstoque com lote", () => {
 			quantidade: "10",
 			quantidadefiscal: "10",
 		} as never);
-		vi.mocked(saldoRepository.atualizarSaldoEstoque).mockResolvedValue(
-			{} as never,
-		);
+		vi.mocked(
+			saldoRepository.aplicarDeltaSaldoEstoqueAtomico,
+		).mockResolvedValue({} as never);
 		vi.mocked(movimentoRepository.criarMovimentoEstoque).mockResolvedValue({
 			id: 1,
 		} as never);
@@ -75,11 +75,13 @@ describe("registrarMovimentoEstoque com lote", () => {
 			-3,
 			false,
 		);
-		expect(saldoRepository.atualizarSaldoEstoque).toHaveBeenCalledWith(
+		expect(
+			saldoRepository.aplicarDeltaSaldoEstoqueAtomico,
+		).toHaveBeenCalledWith(
 			1,
 			expect.objectContaining({
-				quantidade: "7.000000",
-				quantidadefiscal: "7.000000",
+				deltaOperacional: -3,
+				deltaFiscal: -3,
 			}),
 		);
 	});
@@ -109,10 +111,12 @@ describe("registrarMovimentoEstoque com lote", () => {
 			permitirSemLote: true,
 		});
 
-		expect(saldoRepository.atualizarSaldoEstoque).toHaveBeenCalledWith(
+		expect(
+			saldoRepository.aplicarDeltaSaldoEstoqueAtomico,
+		).toHaveBeenCalledWith(
 			1,
 			expect.objectContaining({
-				quantidade: "-3.000000",
+				deltaOperacional: -5,
 			}),
 		);
 	});
