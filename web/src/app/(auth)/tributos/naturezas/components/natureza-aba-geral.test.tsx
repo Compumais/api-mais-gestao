@@ -120,4 +120,38 @@ describe("NaturezaAbaGeral tributação padrão", () => {
 			screen.getAllByText("01 - Operação tributável (alíquota básica)").length,
 		).toBeGreaterThan(0);
 	});
+
+	it("permite selecionar o tipo de produto", async () => {
+		const usuario = userEvent.setup();
+		let lerValores: () => CfopFormData = () => cfopFormDefaultValues;
+
+		function Harness() {
+			const form = useForm<CfopFormData>({
+				defaultValues: cfopFormDefaultValues,
+			});
+			lerValores = form.getValues;
+			return (
+				<NaturezaAbaGeral
+					control={form.control}
+					errors={form.formState.errors}
+					register={form.register}
+					planosContas={[]}
+					tiposDocumento={[]}
+					naturezas={[]}
+				/>
+			);
+		}
+
+		render(<Harness />);
+		const selectTipoProduto = screen
+			.getAllByRole("combobox")
+			.find((elemento) => elemento.id.endsWith("-tipoproduto"));
+		expect(selectTipoProduto).toBeTruthy();
+
+		await usuario.click(selectTipoProduto as HTMLElement);
+		await usuario.click(
+			await screen.findByRole("option", { name: "00 — Material para revenda" }),
+		);
+		expect(lerValores().tipoproduto).toBe("00");
+	});
 });

@@ -1,5 +1,9 @@
 import type { TipoConsignacaoCfop } from "@/constants/cfop-natureza";
 import { CAMPOS_EXTRAS_NATUREZA_CFOP } from "@/constants/cfop-natureza-campos";
+import {
+	type CodigoTipoProdutoSped,
+	TIPOS_PRODUTO_SPED_MAP,
+} from "@/constants/tipo-produto";
 import type { CfopFormData } from "@/schemas/cfop.schema";
 import {
 	formatarCstProduto,
@@ -86,6 +90,16 @@ function asLiteralOrNull<T extends number>(
 		: null;
 }
 
+function normalizarTipoProdutoCfop(
+	valor: string | null | undefined,
+): CodigoTipoProdutoSped | null {
+	const codigo = valor?.trim();
+	if (!codigo) return null;
+	return codigo in TIPOS_PRODUTO_SPED_MAP
+		? (codigo as CodigoTipoProdutoSped)
+		: null;
+}
+
 export function mapearTipoConsignacaoParaCampos(tipo: TipoConsignacaoCfop): {
 	consignacao: 0 | 1;
 	consignacaoentrada: 0 | 1;
@@ -105,7 +119,7 @@ export function valoresIniciaisNaturezaForm(
 	return {
 		codigo: registro?.codigo ?? "",
 		descricao: registro?.descricao ?? "",
-		tipoproduto: registro?.tipoproduto ?? null,
+		tipoproduto: normalizarTipoProdutoCfop(registro?.tipoproduto),
 		ativo: registro?.inativa !== 1,
 		consideravenda: flagParaBoolean(registro?.consideravenda),
 		considerarservico: flagParaBoolean(registro?.considerarservico),

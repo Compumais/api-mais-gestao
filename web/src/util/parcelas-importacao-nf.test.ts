@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	calcularTotalNotaParaFaturamento,
 	diferencaParcelasNota,
 	parcelasConferemComTotal,
 	somarParcelasImportacao,
@@ -21,5 +22,19 @@ describe("parcelas da importação", () => {
 		expect(diferencaParcelasNota(parcelas, "150.01")).toBe(-0.01);
 		expect(parcelasConferemComTotal(parcelas, "150.01")).toBe(false);
 		expect(parcelasConferemComTotal(parcelas, "150.00")).toBe(true);
+	});
+
+	it("desconsidera itens com CFOP de bonificação no total para faturamento", () => {
+		const itens = [
+			{ cfop: "1403", total: "2456.40" },
+			{ cfop: "1910", total: "126.00" },
+			{ cfop: "1910", total: "47.25" },
+			{ cfop: "1403", total: "987.00" },
+		];
+		const parcelas = [{ valor: "3443.40" }];
+
+		expect(calcularTotalNotaParaFaturamento("3616.65", itens)).toBe(3443.4);
+		expect(diferencaParcelasNota(parcelas, "3616.65", itens)).toBe(0);
+		expect(parcelasConferemComTotal(parcelas, "3616.65", itens)).toBe(true);
 	});
 });

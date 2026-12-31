@@ -16,13 +16,16 @@ import {
 import { useEmpresa } from "@/hooks/use-empresa";
 import {
 	type NotaFiscal,
+	type NotaFiscalItemImportacao,
 	notaFiscalService,
 } from "@/services/nota-fiscal.service";
 import { tipoDocumentoFinanceiroService } from "@/services/tipo-documento-financeiro.service";
 import {
+	calcularTotalNotaParaFaturamento,
 	diferencaParcelasNota,
 	type ParcelaImportacaoNf,
 	parcelasConferemComTotal,
+	somarItensBonificacaoImportacao,
 	somarParcelasImportacao,
 } from "@/util/parcelas-importacao-nf";
 import {
@@ -34,12 +37,14 @@ type FaturamentoParcelasImportacaoProps = {
 	idempresa: string;
 	idRascunho: string;
 	nota: NotaFiscal;
+	itens?: NotaFiscalItemImportacao[];
 };
 
 export function FaturamentoParcelasImportacao({
 	idempresa,
 	idRascunho,
 	nota,
+	itens,
 }: FaturamentoParcelasImportacaoProps) {
 	const queryClient = useQueryClient();
 	const { localStorageEmpresa: empresa } = useEmpresa();
@@ -95,8 +100,17 @@ export function FaturamentoParcelasImportacao({
 	});
 
 	const soma = somarParcelasImportacao(parcelas);
-	const diferenca = diferencaParcelasNota(parcelas, nota.valortotalnota);
-	const confere = parcelasConferemComTotal(parcelas, nota.valortotalnota);
+	const totalBonificacao = somarItensBonificacaoImportacao(itens);
+	const totalNotaFaturamento = calcularTotalNotaParaFaturamento(
+		nota.valortotalnota,
+		itens,
+	);
+	const diferenca = diferencaParcelasNota(parcelas, nota.valortotalnota, itens);
+	const confere = parcelasConferemComTotal(
+		parcelas,
+		nota.valortotalnota,
+		itens,
+	);
 	const quantidade = parcelas.length;
 	const formaParcelas =
 		quantidade > 1
@@ -227,10 +241,13 @@ export function FaturamentoParcelasImportacao({
 				{soma.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
 				{" · "}
 				Total da nota:{" "}
-				{Number.parseFloat(nota.valortotalnota ?? "0").toLocaleString("pt-BR", {
+				{totalNotaFaturamento.toLocaleString("pt-BR", {
 					style: "currency",
 					currency: "BRL",
 				})}
+				{totalBonificacao > 0
+					? ` (descontados ${totalBonificacao.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} de bonificação)`
+					: ""}
 				{confere
 					? " · conferido"
 					: ` · diferença de ${diferenca.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`}

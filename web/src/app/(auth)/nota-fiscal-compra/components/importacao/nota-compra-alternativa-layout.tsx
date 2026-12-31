@@ -234,6 +234,7 @@ export function NotaCompraAlternativaLayout({
 								idempresa={idempresa}
 								idRascunho={idRascunho}
 								nota={dados.nota}
+								itens={dados.itens}
 							/>
 						) : (
 							<p className="text-sm text-muted-foreground">

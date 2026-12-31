@@ -23,6 +23,7 @@ import {
 	TIPO_VALOR_PRECO_CFOP,
 } from "@/constants/cfop-natureza";
 import { CAMPOS_TRIBUTACAO_PADRAO_NATUREZA } from "@/constants/cfop-natureza-campos";
+import { OPCOES_TIPO_PRODUTO } from "@/constants/tipo-produto";
 import type { CfopFormData } from "@/schemas/cfop.schema";
 import type { Cfop } from "@/services/cfop.service";
 import type { PlanoContas } from "@/services/plano-contas.service";
@@ -263,6 +264,21 @@ export function NaturezaAbaGeral({
 									}
 								/>
 							</Field>
+						)}
+					/>
+
+					<Controller
+						name="tipoproduto"
+						control={control}
+						render={({ field }) => (
+							<SelectOpcionalId
+								id={campoId("tipoproduto")}
+								label="Tipo de produto"
+								value={field.value}
+								onChange={field.onChange}
+								opcoes={OPCOES_TIPO_PRODUTO}
+								error={errors.tipoproduto}
+							/>
 						)}
 					/>
 

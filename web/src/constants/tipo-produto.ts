@@ -8,6 +8,7 @@ export const TIPOS_PRODUTO_SPED = [
 	{ codigo: "05", label: "Subproduto" },
 	{ codigo: "06", label: "Produto intermediário" },
 	{ codigo: "07", label: "Material de uso e consumo" },
+	{ codigo: "08", label: "Ativo imobilizado" },
 	{ codigo: "09", label: "Serviço" },
 	{ codigo: "10", label: "Outros insumos" },
 	{ codigo: "99", label: "Outras" },

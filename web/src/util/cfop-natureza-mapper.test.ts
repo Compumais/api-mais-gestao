@@ -230,4 +230,30 @@ describe("cfop-natureza-mapper", () => {
 			}),
 		).toThrow();
 	});
+
+	it("normaliza tipoproduto vazio ou inválido ao carregar natureza para edição", () => {
+		const vazio = valoresIniciaisNaturezaForm({
+			codigo: "5102",
+			descricao: "Venda",
+			tipoproduto: "",
+		});
+		expect(vazio.tipoproduto).toBeNull();
+		expect(cfopFormSchema.parse(vazio).tipoproduto).toBeNull();
+
+		const legadoInvalido = valoresIniciaisNaturezaForm({
+			codigo: "5102",
+			descricao: "Venda",
+			tipoproduto: "P",
+		});
+		expect(legadoInvalido.tipoproduto).toBeNull();
+		expect(cfopFormSchema.parse(legadoInvalido).tipoproduto).toBeNull();
+
+		const ativoImobilizado = valoresIniciaisNaturezaForm({
+			codigo: "1551",
+			descricao: "Compra ativo imobilizado",
+			tipoproduto: "08",
+		});
+		expect(ativoImobilizado.tipoproduto).toBe("08");
+		expect(cfopFormSchema.parse(ativoImobilizado).tipoproduto).toBe("08");
+	});
 });

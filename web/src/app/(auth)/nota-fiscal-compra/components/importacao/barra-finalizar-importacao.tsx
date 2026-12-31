@@ -200,10 +200,10 @@ export function BarraFinalizarImportacao({
 			formData.gerarFinanceiro &&
 			duplicatas &&
 			duplicatas.length > 0 &&
-			!parcelasConferemComTotal(duplicatas, dados.nota.valortotalnota)
+			!parcelasConferemComTotal(duplicatas, dados.nota.valortotalnota, dados.itens)
 		) {
 			toast.error("A soma das parcelas difere do total da nota", {
-				description: `Diferença de ${diferencaParcelasNota(duplicatas, dados.nota.valortotalnota).toFixed(2)}`,
+				description: `Diferença de ${diferencaParcelasNota(duplicatas, dados.nota.valortotalnota, dados.itens).toFixed(2)}`,
 			});
 			return;
 		}
