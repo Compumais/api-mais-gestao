@@ -67,12 +67,12 @@ export async function aplicarDeltaSaldoEstoqueAtomico(
 		.set({
 			...(deltaOp !== 0
 				? {
-						quantidade: sql`ROUND((COALESCE(${saldoestoque.quantidade}::numeric, 0) + ${deltaOp}::numeric), 6)::text`,
+						quantidade: sql`ROUND((COALESCE(${saldoestoque.quantidade}, 0) + ${deltaOp}::numeric), 6)`,
 					}
 				: {}),
 			...(deltaFis !== 0
 				? {
-						quantidadefiscal: sql`ROUND((COALESCE(${saldoestoque.quantidadefiscal}::numeric, 0) + ${deltaFis}::numeric), 6)::text`,
+						quantidadefiscal: sql`ROUND((COALESCE(${saldoestoque.quantidadefiscal}, 0) + ${deltaFis}::numeric), 6)`,
 					}
 				: {}),
 			ultimaalteracao: params.ultimaalteracao,
