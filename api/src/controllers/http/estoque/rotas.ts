@@ -3,6 +3,7 @@ import { verifyJwt } from "../../middleware/verify-jwt.js";
 import {
 	ajustarEstoqueEmMassa,
 	baixaEstoqueVenda,
+	balizarSaldoEstoque,
 	listarMovimentosEstoqueGestao,
 	listarSaldosEstoqueGestao,
 } from "./estoque.js";
@@ -15,6 +16,7 @@ export async function estoqueRotas(app: FastifyInstance) {
 	app.get("/estoque/movimentos", listarMovimentosEstoqueGestao);
 	app.post("/estoque/baixa-venda", baixaEstoqueVenda);
 	app.post("/estoque/ajustes", ajustarEstoqueEmMassa);
+	app.post("/estoque/balizar-saldo", balizarSaldoEstoque);
 	app.get("/lotes", listarLotes);
 	app.post("/lotes", criarLote);
 	app.post("/lotes/sugerir-fefo", sugerirLotesFefo);

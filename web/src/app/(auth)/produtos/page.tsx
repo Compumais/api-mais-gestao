@@ -11,6 +11,7 @@ import {
 	IconPackage,
 	IconPencil,
 	IconPlus,
+	IconScale,
 	IconSearch,
 	IconSettings,
 	IconTrash,
@@ -27,6 +28,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AjusteEstoqueDialog } from "@/app/(auth)/produtos/components/ajuste-estoque-dialog";
+import { BalizarSaldoDialog } from "@/app/(auth)/produtos/components/balizar-saldo-dialog";
 import { AlterarProdutosEmMassaDialog } from "@/app/(auth)/produtos/components/alterar-produtos-em-massa-dialog";
 import { GraficosProdutoModal } from "@/app/(auth)/produtos/components/graficos-produto-modal";
 import { HistoricoProdutoModal } from "@/app/(auth)/produtos/components/historico-produto-modal";
@@ -176,6 +178,7 @@ export default function ProdutosPage() {
 	);
 	const [produtoGraficos, setProdutoGraficos] = useState<Produto | null>(null);
 	const [ajusteAberto, setAjusteAberto] = useState(false);
+	const [balizarSaldoAberto, setBalizarSaldoAberto] = useState(false);
 	const [filtrosColuna, setFiltrosColuna] =
 		useState<FiltrosColunaProdutosState>({});
 	const [ordenarPor, setOrdenarPor] = useState<string | null>(null);
@@ -698,6 +701,16 @@ export default function ProdutosPage() {
 										: ""}
 								</DropdownMenuItem>
 								<DropdownMenuItem
+									onClick={() => setBalizarSaldoAberto(true)}
+									disabled={!localStorageEmpresa}
+								>
+									<IconScale className="size-4" aria-hidden="true" />
+									Balizar saldo
+									{idsSelecionados.length > 0
+										? ` (${idsSelecionados.length})`
+										: ""}
+								</DropdownMenuItem>
+								<DropdownMenuItem
 									onClick={() => setDialogAlteracaoAberto(true)}
 									disabled={
 										!localStorageEmpresa || idsSelecionados.length === 0
@@ -951,6 +964,22 @@ export default function ProdutosPage() {
 							});
 							void queryClient.invalidateQueries({
 								queryKey: ["estoque-lotes"],
+							});
+						}}
+					/>
+					<BalizarSaldoDialog
+						aberto={balizarSaldoAberto}
+						onAbertoChange={setBalizarSaldoAberto}
+						idempresa={localStorageEmpresa.id}
+						idsProdutosSelecionados={idsSelecionados}
+						onSucesso={() => {
+							setRowSelection({});
+							void queryClient.invalidateQueries({ queryKey: ["produtos"] });
+							void queryClient.invalidateQueries({
+								queryKey: ["saldo-estoque"],
+							});
+							void queryClient.invalidateQueries({
+								queryKey: ["estoque-movimentos"],
 							});
 						}}
 					/>

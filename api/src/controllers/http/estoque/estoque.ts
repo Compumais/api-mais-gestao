@@ -3,6 +3,7 @@ import z from "zod";
 import { ORDENAR_ESTOQUE_SALDOS_CAMPOS } from "@/repositories/estoque-gestao-repositories.js";
 import { ajustarEstoqueEmMassaService } from "@/service/estoque/ajustar-estoque-em-massa.js";
 import { baixaEstoqueVendaService } from "@/service/estoque/baixa-estoque-venda.js";
+import { balizarSaldoEstoqueService } from "@/service/estoque/balizar-saldo-estoque.js";
 import {
 	listarMovimentosEstoqueGestaoService,
 	listarSaldosEstoqueGestaoService,
@@ -81,6 +82,12 @@ const bodyAjusteSchema = z.object({
 		)
 		.min(1)
 		.max(500),
+});
+
+const bodyBalizarSaldoSchema = z.object({
+	idempresa: z.string().uuid(),
+	idsProdutos: z.array(z.string().uuid()).optional(),
+	aplicar: z.boolean().optional(),
 });
 
 export async function listarSaldosEstoqueGestao(
@@ -231,6 +238,41 @@ export async function ajustarEstoqueEmMassa(
 					? { nomeproduto: item.nomeproduto }
 					: {}),
 			})),
+		});
+
+		if (!resultado.success) {
+			return reply.status(resultado.status).send(resultado);
+		}
+
+		return reply.status(resultado.status).send(resultado.body);
+	} catch (error) {
+		console.error(error);
+		if (error instanceof z.ZodError) {
+			return reply.status(400).send({
+				error: "Erro de validação",
+				code: "VALIDATION_ERROR",
+				details: error.issues,
+			});
+		}
+		return reply.status(httpErroInterno().status).send(httpErroInterno());
+	}
+}
+
+export async function balizarSaldoEstoque(
+	request: FastifyRequest,
+	reply: FastifyReply,
+) {
+	try {
+		if (!request.user) {
+			return reply.status(httpNaoAutorizado().status).send(httpNaoAutorizado());
+		}
+
+		const body = bodyBalizarSaldoSchema.parse(request.body);
+		const resultado = await balizarSaldoEstoqueService({
+			idusuario: request.user.id,
+			idempresa: body.idempresa,
+			idsProdutos: body.idsProdutos,
+			aplicar: body.aplicar,
 		});
 
 		if (!resultado.success) {

@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CarrinhoVendaRapida } from "@/components/pdv/carrinho-venda-rapida";
 import { DialogQuantidadePesoPdv } from "@/components/pdv/dialog-quantidade-peso-pdv";
@@ -57,6 +57,7 @@ export default function PdvPage() {
 	const [pagina, setPagina] = useState(1);
 	const [produtoPeso, setProdutoPeso] = useState<Produto | null>(null);
 	const [indicePesoEdicao, setIndicePesoEdicao] = useState<number | null>(null);
+	const vendaPendenteIdRef = useRef<string | null>(null);
 
 	const { saldoPorCodigo } = useSaldosEstoque(empresa?.id);
 	const vendaSemEstoque = useVendaSemEstoque(empresa?.id);
@@ -285,8 +286,15 @@ export default function PdvPage() {
 			itens: carrinho,
 			subtotal,
 			pagamento,
+			...(vendaPendenteIdRef.current
+				? { idVendaExistente: vendaPendenteIdRef.current }
+				: {}),
+			onVendaCriada: (vendaId) => {
+				vendaPendenteIdRef.current = vendaId;
+			},
 		});
 
+		vendaPendenteIdRef.current = null;
 		return {
 			vendaId: resultado.venda.id,
 			nfce: buildCupomNfceInfo(resultado.baixa.emissaoNfce, ambienteNfce),
@@ -294,9 +302,23 @@ export default function PdvPage() {
 	};
 
 	const handleVendaConcluida = () => {
+		vendaPendenteIdRef.current = null;
 		setCarrinho([]);
 		setBusca("");
 		setPagina(1);
+	};
+
+	const handlePagamentoDialogOpenChange = (aberto: boolean) => {
+		setPagamentoDialogAberto(aberto);
+		if (!aberto && vendaPendenteIdRef.current) {
+			vendaPendenteIdRef.current = null;
+			setCarrinho([]);
+			setBusca("");
+			setPagina(1);
+			toast.info(
+				"Venda registrada sem NFC-e autorizada. Reemita o cupom em Vendas PDV.",
+			);
+		}
 	};
 
 	const itemEdicaoPeso =
@@ -383,7 +405,7 @@ export default function PdvPage() {
 
 			<PagamentoPdvDialog
 				open={pagamentoDialogAberto}
-				onOpenChange={setPagamentoDialogAberto}
+				onOpenChange={handlePagamentoDialogOpenChange}
 				subtotal={subtotal}
 				itens={carrinho.map((item) => ({
 					codigo: item.codigo,

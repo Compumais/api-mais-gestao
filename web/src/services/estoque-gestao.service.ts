@@ -86,6 +86,41 @@ export interface ResultadoAjusteEstoqueEmMassa {
 	}>;
 }
 
+export interface PendenciaNfceBalizamento {
+	idnotafiscal: string;
+	numero: string | null;
+	serie: string | null;
+	idproduto: string;
+	nomeproduto: string | null;
+	quantidadeNfce: number;
+	quantidadeBaixadaFiscal: number;
+	quantidadeFaltante: number;
+}
+
+export interface DivergenciaSaldoBalizamento {
+	idproduto: string;
+	codigo: number | null;
+	nome: string | null;
+	saldoAtualOperacional: number;
+	saldoHistoricoOperacional: number;
+	saldoAtualFiscal: number;
+	saldoHistoricoFiscal: number;
+	ajustado: boolean;
+}
+
+export interface ResultadoBalizarSaldoEstoque {
+	aplicado: boolean;
+	nfcesVerificadas: number;
+	nfcesComPendenciaFiscal: number;
+	movimentosFiscaisComplementados: number;
+	produtosVerificados: number;
+	produtosComDivergencia: number;
+	produtosAjustados: number;
+	pendenciasNfce: PendenciaNfceBalizamento[];
+	divergenciasSaldo: DivergenciaSaldoBalizamento[];
+	avisos: string[];
+}
+
 export const estoqueGestaoService = {
 	async listarSaldos(params: {
 		idempresa: string;
@@ -162,6 +197,18 @@ export const estoqueGestaoService = {
 	}): Promise<ResultadoAjusteEstoqueEmMassa> {
 		const { data } = await api.post<ResultadoAjusteEstoqueEmMassa>(
 			"/estoque/ajustes",
+			dados,
+		);
+		return data;
+	},
+
+	async balizarSaldo(dados: {
+		idempresa: string;
+		idsProdutos?: string[];
+		aplicar?: boolean;
+	}): Promise<ResultadoBalizarSaldoEstoque> {
+		const { data } = await api.post<ResultadoBalizarSaldoEstoque>(
+			"/estoque/balizar-saldo",
 			dados,
 		);
 		return data;
