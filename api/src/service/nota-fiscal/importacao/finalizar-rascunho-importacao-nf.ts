@@ -42,6 +42,7 @@ import {
 } from "@/service/nota-fiscal/montar-dados-produto-nf-importacao.js";
 import { registrarMovimentosEstoqueNf } from "@/service/nota-fiscal/registrar-movimentos-estoque-nf.js";
 import { validarEanProdutoNf } from "@/service/nota-fiscal/validar-ean-produto-nf.js";
+import { naturezaDesabilitaFinanceiro } from "@/util/cfop-integracao-financeira.js";
 import {
 	vincularOuCriarFornecedorNf,
 	vincularOuCriarTransportadoraNf,
@@ -377,8 +378,12 @@ export async function finalizarRascunhoImportacaoNfService({
 	const temDuplicatasXml = duplicatasXml.some(
 		(dup) => dup.valor && parseFloat(dup.valor) > 0,
 	);
+	const desabilitadoPorNatureza = gerarFinanceiro
+		? await naturezaDesabilitaFinanceiro(nota.idcfop)
+		: false;
+	const deveGerarFinanceiro = gerarFinanceiro && !desabilitadoPorNatureza;
 
-	if (gerarFinanceiro && !nota.idcondicaopagto && !temDuplicatasXml) {
+	if (deveGerarFinanceiro && !nota.idcondicaopagto && !temDuplicatasXml) {
 		return httpBadRequest(
 			"Informe a condição de pagamento ou importe duplicatas do XML para gerar contas a pagar",
 		);
@@ -969,8 +974,14 @@ export async function finalizarRascunhoImportacaoNfService({
 		avisos.push(`Falha ao registrar movimentos de estoque: ${mensagem}`);
 	}
 
+	if (desabilitadoPorNatureza) {
+		avisos.push(
+			"Movimentação financeira desabilitada pela natureza de operação (Sem integração).",
+		);
+	}
+
 	if (
-		gerarFinanceiro &&
+		deveGerarFinanceiro &&
 		(nota.valortotalnota || temDuplicatasXml) &&
 		(nota.idcondicaopagto || temDuplicatasXml)
 	) {

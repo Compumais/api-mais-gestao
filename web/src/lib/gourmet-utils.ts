@@ -410,6 +410,12 @@ export interface CupomItemLinha {
 	pago?: boolean;
 }
 
+export interface CupomIbsCbsInfo {
+	base: number;
+	valorIbs: number;
+	valorCbs: number;
+}
+
 export interface CupomNfceInfo {
 	idnotafiscal: string;
 	chave: string;
@@ -417,6 +423,7 @@ export interface CupomNfceInfo {
 	ambiente?: number;
 	qrCode?: string;
 	urlChave?: string;
+	ibsCbs?: CupomIbsCbsInfo;
 }
 
 export interface CupomNaoFiscalData {
@@ -450,6 +457,7 @@ export function buildCupomNfceInfo(
 		protocolo?: string;
 		qrCode?: string;
 		urlChave?: string;
+		ibsCbs?: CupomIbsCbsInfo;
 	} | undefined,
 	ambiente?: number | null,
 ): CupomNfceInfo | undefined {
@@ -464,6 +472,7 @@ export function buildCupomNfceInfo(
 		ambiente: ambiente ?? undefined,
 		qrCode: emissao.qrCode,
 		urlChave: emissao.urlChave,
+		...(emissao.ibsCbs ? { ibsCbs: emissao.ibsCbs } : {}),
 	};
 }
 

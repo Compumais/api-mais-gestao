@@ -32,6 +32,52 @@ export const INTEGRACAO_FINANCEIRO_CFOP = [
 	{ value: 2, label: "Contas a pagar" },
 ] as const;
 
+const CFOPS_TRANSFERENCIA = new Set([
+	"1151",
+	"1152",
+	"1153",
+	"1154",
+	"1408",
+	"1409",
+	"2151",
+	"2152",
+	"2153",
+	"2154",
+	"2408",
+	"2409",
+	"5151",
+	"5152",
+	"5153",
+	"5155",
+	"5156",
+	"5408",
+	"5409",
+	"6151",
+	"6152",
+	"6153",
+	"6155",
+	"6156",
+	"6408",
+	"6409",
+]);
+
+export function ehCfopTransferencia(codigo: string | null | undefined): boolean {
+	if (!codigo) return false;
+	return CFOPS_TRANSFERENCIA.has(codigo.replace(/\D/g, ""));
+}
+
+export function naturezaSugereSemFinanceiro(
+	cfop?: {
+		integracao?: number | null;
+		codigo?: string | null;
+	} | null,
+): boolean {
+	if (!cfop) return false;
+	if (cfop.integracao === 0) return true;
+	if (cfop.integracao == null && ehCfopTransferencia(cfop.codigo)) return true;
+	return false;
+}
+
 export const TIPO_CONSIGNACAO_CFOP = [
 	{ value: "nenhuma", label: "Não se aplica" },
 	{ value: "entrada", label: "Entrada" },

@@ -69,7 +69,11 @@ import {
 	hojeBrasiliaIsoDate,
 } from "@/util/data-hora-brasilia.js";
 import { resolverDataHoraAutorizacao } from "@/util/extrair-dh-recbto-xml.js";
-import { extrairQrCodeNfceXml } from "@/util/extrair-qr-code-nfce-xml.js";
+import {
+	extrairQrCodeNfceXml,
+	extrairTotaisIbsCbsNfceXml,
+	type TotaisIbsCbsCupomNfce,
+} from "@/util/extrair-qr-code-nfce-xml.js";
 import {
 	httpBadRequest,
 	httpNaoEncontrado,
@@ -113,6 +117,7 @@ export type ResultadoEmissaoNfcePdv = {
 	serie?: string;
 	numero?: number;
 	xml?: string;
+	ibsCbs?: TotaisIbsCbsCupomNfce;
 	pendencias?: Array<{ codigo: string; mensagem: string }>;
 	erro?: string;
 	situacao?:
@@ -1113,7 +1118,11 @@ async function emitirNfceVendaPdvInterno({
 	const xmlCliente = emitida
 		? (xmlQr ?? respostaGateway.xmlEnviado)
 		: (respostaGateway.xmlEnviado ?? xmlQr);
-	if (xmlCliente) resultado.xml = xmlCliente;
+	if (xmlCliente) {
+		resultado.xml = xmlCliente;
+		const ibsCbs = extrairTotaisIbsCbsNfceXml(xmlCliente);
+		if (ibsCbs) resultado.ibsCbs = ibsCbs;
+	}
 
 	return httpOk(resultado);
 }

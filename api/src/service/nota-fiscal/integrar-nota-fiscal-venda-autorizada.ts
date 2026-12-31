@@ -20,6 +20,7 @@ import {
 	FIN_NFE_DEVOLUCAO,
 	resolverTipoDevolucaoEmissao,
 } from "@/util/cfop-devolucao-emissao-nfe.js";
+import { naturezaDesabilitaFinanceiro } from "@/util/cfop-integracao-financeira.js";
 import { extrairDadosEmissaoNfeSalvos } from "@/util/dados-emissao-nfe-nota.js";
 import { explodirItensMovimentoPorLote } from "@/util/explodir-itens-movimento-lote-nf.js";
 import { httpBadRequest, httpOk } from "@/util/http-util.js";
@@ -66,9 +67,12 @@ export async function integrarNotaFiscalVendaAutorizadaService({
 
 	const emissaoSalva = extrairDadosEmissaoNfeSalvos(nota.dadosimportacao);
 	const homologacao = !permiteIntegracaoOperacionalNota(nota.tipoambientenfe);
-	const gerarFinanceiro = homologacao
-		? false
-		: (gerarFinanceiroParam ?? emissaoSalva?.gerarFinanceiro ?? true);
+	const desabilitadoPorNatureza =
+		!homologacao && (await naturezaDesabilitaFinanceiro(nota.idcfop));
+	const gerarFinanceiro =
+		homologacao || desabilitadoPorNatureza
+			? false
+			: (gerarFinanceiroParam ?? emissaoSalva?.gerarFinanceiro ?? true);
 	const gerarEstoque = homologacao
 		? false
 		: (gerarEstoqueParam ?? emissaoSalva?.gerarEstoque ?? true);
@@ -77,6 +81,10 @@ export async function integrarNotaFiscalVendaAutorizadaService({
 	if (homologacao) {
 		avisos.push(
 			"Ambiente de homologação: estoque, financeiro e dashboard não foram movimentados.",
+		);
+	} else if (desabilitadoPorNatureza) {
+		avisos.push(
+			"Movimentação financeira desabilitada pela natureza de operação (Sem integração).",
 		);
 	}
 	let parcelasGeradas = 0;

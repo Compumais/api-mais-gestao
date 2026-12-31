@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { naturezaSugereSemFinanceiro } from "@/constants/cfop-natureza";
 import {
 	Controller,
 	type DefaultValues,
@@ -799,6 +800,12 @@ export default function NovaEmissaoNfePage() {
 	const cfopSelecionadoDestino = (
 		isDevolucaoVenda ? cfopsEntrada : cfopsSaida
 	)?.find((cfop) => cfop.codigo === cfopSaida);
+
+	useEffect(() => {
+		if (cfopSelecionadoDestino?.integracao === 0 && gerarFinanceiroWatch) {
+			form.setValue("gerarFinanceiro", false);
+		}
+	}, [cfopSelecionadoDestino?.integracao, form, gerarFinanceiroWatch]);
 	const destinatarioMesmaUf =
 		!!empresaFiscal?.uf &&
 		!!entidadeSelecionada?.idestado &&
@@ -1681,6 +1688,9 @@ export default function NovaEmissaoNfePage() {
 		form.setValue("natOp", (cfop?.descricao ?? codigo).slice(0, 60), {
 			shouldValidate: true,
 		});
+		if (!tipoDevolucao && naturezaSugereSemFinanceiro(cfop)) {
+			form.setValue("gerarFinanceiro", false);
+		}
 		if (tipoDevolucao) {
 			form.setValue("documentoReferenciado", {
 				...form.getValues("documentoReferenciado"),

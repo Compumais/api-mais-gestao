@@ -64,6 +64,15 @@ export function useDashboardVendasPorDiaSemana() {
 	});
 }
 
+export function useDashboardVendasPorMeioPagamento() {
+	const { empresaId, params, enabled } = usePeriodoQueryParams();
+	return useQuery({
+		queryKey: ["dashboard", "vendas-por-meio-pagamento", empresaId, params],
+		queryFn: () => dashboardService.buscarVendasPorMeioPagamento(params),
+		enabled,
+	});
+}
+
 export function useDashboardTopProdutosAvancado(ordenacao: RankingOrdenacao) {
 	const { empresaId, params, enabled } = usePeriodoQueryParams();
 	return useQuery({

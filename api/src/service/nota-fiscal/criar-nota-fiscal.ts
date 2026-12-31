@@ -17,6 +17,7 @@ import {
 	type DadosProdutoNF,
 	vincularOuCriarProdutoService,
 } from "@/service/nota-fiscal/vincular-ou-criar-produto.js";
+import { naturezaDesabilitaFinanceiro } from "@/util/cfop-integracao-financeira.js";
 import {
 	httpBadRequest,
 	httpCriacao,
@@ -357,8 +358,13 @@ export async function criarNotaFiscalService({
 		}
 	}
 
+	const desabilitadoPorNatureza = gerarFinanceiro
+		? await naturezaDesabilitaFinanceiro(dadosSanitizados.idcfop)
+		: false;
+
 	if (
 		gerarFinanceiro &&
+		!desabilitadoPorNatureza &&
 		dadosSanitizados.idcondicaopagto &&
 		dadosSanitizados.valortotalnota
 	) {

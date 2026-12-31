@@ -119,6 +119,11 @@ export interface DadosCupomNfceApi {
 		ambiente?: number;
 		qrCode?: string;
 		urlChave?: string;
+		ibsCbs?: {
+			base: number;
+			valorIbs: number;
+			valorCbs: number;
+		};
 	};
 }
 

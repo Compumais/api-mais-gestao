@@ -1,8 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -28,6 +28,11 @@ import {
 	type FinalizarRascunhoFormData,
 	finalizarRascunhoSchema,
 } from "@/schemas/nota-fiscal.schema";
+import {
+	ehCfopTransferencia,
+	naturezaSugereSemFinanceiro,
+} from "@/constants/cfop-natureza";
+import { cfopService } from "@/services/cfop.service";
 import {
 	type BuscarRascunhoImportacaoResponse,
 	notaFiscalService,
@@ -117,6 +122,48 @@ export function BarraFinalizarImportacao({
 	const idplanocontas = watch("idplanocontas");
 	const idcondicaopagto = watch("idcondicaopagto");
 	const idtipodocumento = watch("idtipodocumento");
+
+	const { data: cfopsEntrada = [] } = useQuery({
+		queryKey: ["cfops", idempresa, "E", "importacao"],
+		queryFn: () =>
+			cfopService.listarTodos({
+				idempresa,
+				tipomovimento: "E",
+			}),
+		enabled: !!idempresa,
+	});
+
+	const cfopNota = useMemo(
+		() => cfopsEntrada.find((c) => c.id === dados.nota.idcfop),
+		[cfopsEntrada, dados.nota.idcfop],
+	);
+
+	const ehNotaTransferencia = useMemo(() => {
+		if (
+			ehCfopTransferencia(
+				cfopNota?.codigo ?? dados.nota.dadosimportacao?.cfopOperacaoXml,
+			)
+		) {
+			return true;
+		}
+		return (
+			dados.itens.length > 0 &&
+			dados.itens.every((item) =>
+				ehCfopTransferencia(item.cfop || item.dadosimportacao?.cfopXml),
+			)
+		);
+	}, [cfopNota?.codigo, dados.itens, dados.nota.dadosimportacao?.cfopOperacaoXml]);
+
+	const semIntegracaoNatureza = cfopNota?.integracao === 0;
+	const sugerirSemFinanceiro =
+		naturezaSugereSemFinanceiro(cfopNota) ||
+		(cfopNota?.integracao == null && ehNotaTransferencia);
+
+	useEffect(() => {
+		if (sugerirSemFinanceiro) {
+			setValue("gerarFinanceiro", false);
+		}
+	}, [setValue, sugerirSemFinanceiro]);
 
 	const { mutate: salvarCabecalho } = useMutation({
 		mutationFn: () =>
@@ -375,17 +422,25 @@ export function BarraFinalizarImportacao({
 							Registrar custos dos produtos
 						</Label>
 					</div>
-					<div className="flex items-center gap-2">
-						<Checkbox
-							id="gerarFinanceiro-rascunho"
-							checked={gerarFinanceiro}
-							onCheckedChange={(checked) =>
-								setValue("gerarFinanceiro", checked === true)
-							}
-						/>
-						<Label htmlFor="gerarFinanceiro-rascunho">
-							Gerar contas a pagar automaticamente
-						</Label>
+					<div className="flex flex-col gap-1">
+						<div className="flex items-center gap-2">
+							<Checkbox
+								id="gerarFinanceiro-rascunho"
+								checked={gerarFinanceiro}
+								disabled={semIntegracaoNatureza}
+								onCheckedChange={(checked) =>
+									setValue("gerarFinanceiro", checked === true)
+								}
+							/>
+							<Label htmlFor="gerarFinanceiro-rascunho">
+								Gerar contas a pagar automaticamente
+							</Label>
+						</div>
+						{semIntegracaoNatureza ? (
+							<span className="text-xs text-muted-foreground">
+								Natureza configurada como Sem integração financeira.
+							</span>
+						) : null}
 					</div>
 				</div>
 

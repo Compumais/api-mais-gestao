@@ -12,7 +12,11 @@ import {
 	agoraBrasiliaNaiveIso,
 	timestampFiscalBrasiliaParaUtcIso,
 } from "@/util/data-hora-brasilia.js";
-import { extrairQrCodeNfceXml } from "@/util/extrair-qr-code-nfce-xml.js";
+import {
+	extrairQrCodeNfceXml,
+	extrairTotaisIbsCbsNfceXml,
+	type TotaisIbsCbsCupomNfce,
+} from "@/util/extrair-qr-code-nfce-xml.js";
 import {
 	httpBadRequest,
 	httpNaoEncontrado,
@@ -63,6 +67,7 @@ export type DadosCupomNfceResposta = {
 		xml?: string;
 		serie?: string;
 		numero?: number;
+		ibsCbs?: TotaisIbsCbsCupomNfce;
 	};
 };
 
@@ -171,6 +176,7 @@ export async function buscarDadosCupomNfceService({
 
 	const xml = await obterXmlAutorizadoNotaFiscal(idnotafiscal);
 	const { qrCode, urlChave } = extrairQrCodeNfceXml(xml);
+	const ibsCbs = extrairTotaisIbsCbsNfceXml(xml);
 
 	const dataHora =
 		timestampFiscalBrasiliaParaUtcIso(nota.datahoraemissao) ??
@@ -205,6 +211,7 @@ export async function buscarDadosCupomNfceService({
 			Number(nota.numeronotafiscal) > 0
 				? { numero: Number(nota.numeronotafiscal) }
 				: {}),
+			...(ibsCbs ? { ibsCbs } : {}),
 		},
 	});
 }

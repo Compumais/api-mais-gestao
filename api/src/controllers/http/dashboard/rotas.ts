@@ -32,6 +32,7 @@ import { buscarVendasAvancadas } from "./buscar-vendas-avancadas.js";
 import { buscarVendasHistorico } from "./buscar-vendas-historico.js";
 import { buscarVendasPorDiaSemana } from "./buscar-vendas-por-dia-semana.js";
 import { buscarVendasPorHora } from "./buscar-vendas-por-hora.js";
+import { buscarVendasPorMeioPagamento } from "./buscar-vendas-por-meio-pagamento.js";
 import {
 	atualizarMetaDashboard,
 	buscarMetasAcompanhamento,
@@ -122,6 +123,10 @@ export async function dashboardRotas(app: FastifyInstance) {
 
 	app.get("/dashboard/vendas-por-dia-semana", {
 		handler: buscarVendasPorDiaSemana,
+	});
+
+	app.get("/dashboard/vendas-por-meio-pagamento", {
+		handler: buscarVendasPorMeioPagamento,
 	});
 
 	app.get("/dashboard/top-produtos-avancado", {

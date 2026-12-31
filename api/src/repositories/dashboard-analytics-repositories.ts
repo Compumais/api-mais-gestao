@@ -101,6 +101,14 @@ export type VendaPorDiaSemanaItem = {
 	quantidade: number;
 };
 
+export type VendaPorMeioPagamentoItem = {
+	meio: string;
+	label: string;
+	total: number;
+	quantidade: number;
+	participacaoPct: number;
+};
+
 export type RankingOrdenacao = "faturamento" | "quantidade" | "lucro" | "margem";
 
 export type TopProdutoAvancado = {
@@ -1185,6 +1193,78 @@ export async function buscarVendasPorDiaSemana({
 		total: 0,
 		quantidade: 0,
 	});
+}
+
+export async function buscarVendasPorMeioPagamento({
+	idempresa,
+	dataInicioStr,
+	dataFimStr,
+}: ParametrosPeriodo): Promise<VendaPorMeioPagamentoItem[]> {
+	const result = await db.execute(sql`
+		WITH vendas_base AS (
+			SELECT
+				GREATEST(COALESCE(valordinheiro::numeric, 0) - COALESCE(valortroco::numeric, 0), 0) AS dinheiro,
+				COALESCE(valorpix::numeric, 0) AS pix,
+				COALESCE(valorcartaocredito::numeric, 0) AS credito,
+				COALESCE(valorcartaodebito::numeric, 0) AS debito,
+				CASE
+					WHEN COALESCE(valorcartaocredito::numeric, 0) = 0 AND COALESCE(valorcartaodebito::numeric, 0) = 0
+					THEN COALESCE(valorcartao::numeric, 0)
+					ELSE 0
+				END AS cartao_legado,
+				COALESCE(valorprepago::numeric, 0) AS prepago,
+				COALESCE(valortotal::numeric, 0) AS total_venda
+			FROM vendapdvgourmet
+			WHERE idempresa = ${idempresa}
+				AND cancelada = false
+				AND (datacriacao AT TIME ZONE 'UTC') >= (${dataInicioStr}::timestamp AT TIME ZONE 'America/Sao_Paulo')
+				AND (datacriacao AT TIME ZONE 'UTC') < ((${dataFimStr}::date + interval '1 day') AT TIME ZONE 'America/Sao_Paulo')
+		),
+		meios AS (
+			SELECT 'dinheiro' AS meio, 'Dinheiro' AS label, SUM(dinheiro) AS total, COUNT(*) FILTER (WHERE dinheiro > 0)::int AS quantidade FROM vendas_base
+			UNION ALL
+			SELECT 'pix', 'PIX', SUM(pix), COUNT(*) FILTER (WHERE pix > 0)::int FROM vendas_base
+			UNION ALL
+			SELECT 'cartao_credito', 'Cartão crédito', SUM(credito), COUNT(*) FILTER (WHERE credito > 0)::int FROM vendas_base
+			UNION ALL
+			SELECT 'cartao_debito', 'Cartão débito', SUM(debito), COUNT(*) FILTER (WHERE debito > 0)::int FROM vendas_base
+			UNION ALL
+			SELECT 'cartao', 'Cartão', SUM(cartao_legado), COUNT(*) FILTER (WHERE cartao_legado > 0)::int FROM vendas_base
+			UNION ALL
+			SELECT 'prepago', 'Pré-pago', SUM(prepago), COUNT(*) FILTER (WHERE prepago > 0)::int FROM vendas_base
+			UNION ALL
+			SELECT
+				'outros',
+				'A prazo / Outros',
+				SUM(GREATEST(total_venda - (dinheiro + pix + credito + debito + cartao_legado + prepago), 0)),
+				COUNT(*) FILTER (WHERE GREATEST(total_venda - (dinheiro + pix + credito + debito + cartao_legado + prepago), 0) > 0.009)::int
+			FROM vendas_base
+		)
+		SELECT meio, label, COALESCE(total, 0) AS total, COALESCE(quantidade, 0) AS quantidade
+		FROM meios
+		WHERE COALESCE(total, 0) > 0 OR COALESCE(quantidade, 0) > 0
+		ORDER BY total DESC, label ASC
+	`);
+
+	const linhas = rowsOf<{
+		meio: string;
+		label: string;
+		total: string | number;
+		quantidade: number;
+	}>(result).map((row) => ({
+		meio: row.meio,
+		label: row.label,
+		total: toNumber(row.total),
+		quantidade: Number(row.quantidade),
+	}));
+
+	const somaTotal = linhas.reduce((acc, item) => acc + item.total, 0);
+
+	return linhas.map((item) => ({
+		...item,
+		participacaoPct:
+			somaTotal > 0 ? Math.round((item.total / somaTotal) * 10000) / 100 : 0,
+	}));
 }
 
 export async function buscarTopProdutosAvancado({

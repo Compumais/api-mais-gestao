@@ -136,6 +136,14 @@ export type VendaPorDiaSemanaItem = {
 	quantidade: number;
 };
 
+export type VendaPorMeioPagamentoItem = {
+	meio: string;
+	label: string;
+	total: number;
+	quantidade: number;
+	participacaoPct: number;
+};
+
 export type RankingOrdenacao =
 	| "faturamento"
 	| "quantidade"
@@ -520,6 +528,14 @@ export const dashboardService = {
 	async buscarVendasPorDiaSemana(params?: BuscarPeriodoParams) {
 		const { data } = await api.get<VendaPorDiaSemanaItem[]>(
 			"/dashboard/vendas-por-dia-semana",
+			{ params },
+		);
+		return data;
+	},
+
+	async buscarVendasPorMeioPagamento(params?: BuscarPeriodoParams) {
+		const { data } = await api.get<VendaPorMeioPagamentoItem[]>(
+			"/dashboard/vendas-por-meio-pagamento",
 			{ params },
 		);
 		return data;

@@ -15,6 +15,7 @@ import {
 	buscarVendasAvancadas,
 	buscarVendasPorDiaSemana,
 	buscarVendasPorHora,
+	buscarVendasPorMeioPagamento,
 	type ClientesAnalytics,
 	type ClientesRfmResposta,
 	type ComparativoFlexivelModo,
@@ -30,6 +31,7 @@ import {
 	type TopProdutoAvancado,
 	type VendaPorDiaSemanaItem,
 	type VendaPorHoraItem,
+	type VendaPorMeioPagamentoItem,
 	type VendasAvancadas,
 } from "@/repositories/dashboard-analytics-repositories.js";
 import { buscarEmpresasDoUsuario } from "@/repositories/entidade-repositories.js";
@@ -155,6 +157,22 @@ export async function buscarVendasPorDiaSemanaService(
 
 	const periodo = periodoDeParams(params);
 	const dados = await buscarVendasPorDiaSemana({
+		idempresa: empresaId,
+		dataInicioStr: periodo.dataInicioStr,
+		dataFimStr: periodo.dataFimStr,
+	});
+
+	return httpOk(dados);
+}
+
+export async function buscarVendasPorMeioPagamentoService(
+	params: ParametrosPeriodoService,
+): Promise<HttpResponse<VendaPorMeioPagamentoItem[]>> {
+	const empresaId = await resolverEmpresaId(params.idusuario, params.idempresa);
+	if (!empresaId) return httpNaoAutorizado();
+
+	const periodo = periodoDeParams(params);
+	const dados = await buscarVendasPorMeioPagamento({
 		idempresa: empresaId,
 		dataInicioStr: periodo.dataInicioStr,
 		dataFimStr: periodo.dataFimStr,

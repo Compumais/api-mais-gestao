@@ -49,6 +49,7 @@ import {
 	useDashboardVendasAvancadas,
 	useDashboardVendasPorDiaSemana,
 	useDashboardVendasPorHora,
+	useDashboardVendasPorMeioPagamento,
 } from "@/hooks/dashboard/use-dashboard-queries";
 import {
 	formatCurrency,
@@ -70,6 +71,7 @@ export function VendasSection() {
 	const { data: kpis, isLoading } = useDashboardVendasAvancadas();
 	const { data: porHora } = useDashboardVendasPorHora();
 	const { data: porDia } = useDashboardVendasPorDiaSemana();
+	const { data: porMeioPagamento } = useDashboardVendasPorMeioPagamento();
 	const { data: tops } = useDashboardTopProdutosAvancado(ordenacao);
 	const { data: matriz } = useDashboardMatrizProdutos();
 
@@ -190,6 +192,90 @@ export function VendasSection() {
 					</Card>
 				</VisualErrorBoundary>
 			</div>
+
+			<VisualErrorBoundary>
+				<Card>
+					<CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+						<div>
+							<CardTitle>Vendas por meio de pagamento</CardTitle>
+							<CardDescription>
+								Distribuição do faturamento por forma de recebimento
+							</CardDescription>
+						</div>
+						<BotaoExportarGrade
+							nomeArquivo="dashboard-vendas-meios-pagamento"
+							desabilitado={(porMeioPagamento ?? []).length === 0}
+							obterGrade={(escopo) =>
+								obterGradeMemoria(
+									escopo,
+									["Meio de pagamento", "Vendas", "Faturamento", "Participação"],
+									porMeioPagamento ?? [],
+									porMeioPagamento ?? [],
+									(item) => [
+										item.label,
+										formatNumber(item.quantidade),
+										formatCurrency(item.total),
+										formatPercent(item.participacaoPct),
+									],
+								)
+							}
+						/>
+					</CardHeader>
+					<CardContent>
+						{(porMeioPagamento ?? []).length === 0 ? (
+							<p className="text-sm text-muted-foreground">
+								Nenhuma venda registrada no período selecionado.
+							</p>
+						) : (
+							<div className="grid gap-6 lg:grid-cols-2">
+								<ChartContainer
+									config={chartConfig}
+									className="h-[260px] w-full"
+								>
+									<BarChart data={porMeioPagamento ?? []}>
+										<CartesianGrid vertical={false} />
+										<XAxis dataKey="label" tickLine={false} axisLine={false} />
+										<YAxis tickLine={false} axisLine={false} width={50} />
+										<ChartTooltip content={<ChartTooltipContent />} />
+										<Bar
+											dataKey="total"
+											fill="var(--color-total)"
+											radius={3}
+										/>
+									</BarChart>
+								</ChartContainer>
+
+								<Table>
+									<TableHeader>
+										<TableRow>
+											<TableHead>Meio de pagamento</TableHead>
+											<TableHead className="text-right">Vendas</TableHead>
+											<TableHead className="text-right">Faturamento</TableHead>
+											<TableHead className="text-right">Participação</TableHead>
+										</TableRow>
+									</TableHeader>
+									<TableBody>
+										{(porMeioPagamento ?? []).map((item) => (
+											<TableRow key={item.meio}>
+												<TableCell>{item.label}</TableCell>
+												<TableCell className="text-right tabular-nums">
+													{formatNumber(item.quantidade)}
+												</TableCell>
+												<TableCell className="text-right tabular-nums">
+													{formatCurrency(item.total)}
+												</TableCell>
+												<TableCell className="text-right tabular-nums">
+													{formatPercent(item.participacaoPct)}
+												</TableCell>
+											</TableRow>
+										))}
+									</TableBody>
+								</Table>
+							</div>
+						)}
+					</CardContent>
+				</Card>
+			</VisualErrorBoundary>
 
 			<VisualErrorBoundary>
 				<Card>

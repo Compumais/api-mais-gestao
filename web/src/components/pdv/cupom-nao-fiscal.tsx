@@ -186,6 +186,35 @@ export function CupomNaoFiscal({ dados, onFechar }: CupomNaoFiscalProps) {
 						)}
 					</div>
 
+					{dados.nfce?.ibsCbs &&
+						(dados.nfce.ibsCbs.base > 0 ||
+							dados.nfce.ibsCbs.valorIbs > 0 ||
+							dados.nfce.ibsCbs.valorCbs > 0) && (
+							<div className="mt-3 space-y-1 border-t border-dashed border-black pt-3 text-xs">
+								<p className="font-semibold">Tributos Reforma (IBS / CBS)</p>
+								<div className="flex justify-between">
+									<span>Base IBS/CBS</span>
+									<span>{formatCurrency(dados.nfce.ibsCbs.base)}</span>
+								</div>
+								<div className="flex justify-between">
+									<span>IBS</span>
+									<span>{formatCurrency(dados.nfce.ibsCbs.valorIbs)}</span>
+								</div>
+								<div className="flex justify-between">
+									<span>CBS</span>
+									<span>{formatCurrency(dados.nfce.ibsCbs.valorCbs)}</span>
+								</div>
+								<div className="flex justify-between font-semibold">
+									<span>Total IBS/CBS</span>
+									<span>
+										{formatCurrency(
+											dados.nfce.ibsCbs.valorIbs + dados.nfce.ibsCbs.valorCbs,
+										)}
+									</span>
+								</div>
+							</div>
+						)}
+
 					{dados.nfce && (
 						<div className="mt-3 space-y-1 border-t border-dashed border-black pt-3 text-[10px]">
 							<p className="text-center font-semibold">DADOS DA NFC-e</p>
