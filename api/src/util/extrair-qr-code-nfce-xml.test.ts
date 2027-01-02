@@ -89,6 +89,30 @@ describe("extração de tributos da NFC-e", () => {
 		expect(tributos.itens[0]?.cstibs).toBe("000");
 	});
 
+	it("lê IBSCBSTot com namespace e atributo, como no XML autorizado da SEFAZ", () => {
+		const xml = `<?xml version="1.0"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe">
+  <NFe xmlns="http://www.portalfiscal.inf.br/nfe">
+    <infNFe>
+      <total>
+        <ICMSTot><vNF>5.00</vNF></ICMSTot>
+        <IBSCBSTot>
+          <vBCIBSCBS>5.00</vBCIBSCBS>
+          <gIBS><vIBS>0.01</vIBS></gIBS>
+          <gCBS><vCBS>0.52</vCBS></gCBS>
+        </IBSCBSTot>
+      </total>
+    </infNFe>
+  </NFe>
+</nfeProc>`;
+		expect(extrairTotaisIbsCbsNfceXml(xml)).toEqual({
+			base: 5,
+			valorIbs: 0.01,
+			valorCbs: 0.52,
+		});
+		expect(extrairTributosNfceXml(xml).vTotTrib).toBe(0.53);
+	});
+
 	it("não inventa IBS/CBS em XML antigo sem o grupo", () => {
 		expect(extrairTotaisIbsCbsNfceXml(XML_SEM_IBSCBS)).toBeUndefined();
 		expect(extrairTributosNfceXml(XML_SEM_IBSCBS).ibsCbs).toBeUndefined();

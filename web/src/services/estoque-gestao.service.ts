@@ -56,6 +56,7 @@ export interface ResultadoBaixaEstoqueVenda {
 		ibsCbs?: { base: number; valorIbs: number; valorCbs: number };
 		vTotTrib?: number;
 		destacarIbsCbs?: boolean;
+		xml?: string;
 	};
 	emissaoNfe?: {
 		emitida: boolean;

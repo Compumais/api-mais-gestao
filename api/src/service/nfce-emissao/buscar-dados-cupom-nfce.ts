@@ -181,13 +181,42 @@ export async function buscarDadosCupomNfceService({
 	const xml = await obterXmlAutorizadoNotaFiscal(idnotafiscal);
 	const { qrCode, urlChave } = extrairQrCodeNfceXml(xml);
 	const destacaIbsCbs = await empresaDestacaIbsCbsDanfce(nota.idempresa);
-	const ibsCbs = destacaIbsCbs ? extrairTotaisIbsCbsNfceXml(xml) : undefined;
+	const ibsCbsXml = destacaIbsCbs ? extrairTotaisIbsCbsNfceXml(xml) : undefined;
+	const ibsBanco = destacaIbsCbs
+		? {
+				base: Number.parseFloat(String(nota.baseibscbs ?? "")),
+				valorIbs: Number.parseFloat(String(nota.valoribs ?? "")),
+				valorCbs: Number.parseFloat(String(nota.valorcbs ?? "")),
+			}
+		: undefined;
+	const ibsCbs =
+		ibsCbsXml ??
+		(ibsBanco &&
+		[ibsBanco.base, ibsBanco.valorIbs, ibsBanco.valorCbs].some(
+			(valor) => Number.isFinite(valor) && valor > 0,
+		)
+			? {
+					base: Number.isFinite(ibsBanco.base) ? ibsBanco.base : 0,
+					valorIbs: Number.isFinite(ibsBanco.valorIbs)
+						? ibsBanco.valorIbs
+						: 0,
+					valorCbs: Number.isFinite(ibsBanco.valorCbs)
+						? ibsBanco.valorCbs
+						: 0,
+				}
+			: undefined);
 	const tributosXml = destacaIbsCbs ? extrairTributosNfceXml(xml) : undefined;
+	const vTotTribBanco =
+		nota.impostoaproximado != null
+			? Number.parseFloat(String(nota.impostoaproximado))
+			: undefined;
 	const vTotTrib =
 		tributosXml?.vTotTrib ??
-		(nota.impostoaproximado != null
-			? Number.parseFloat(String(nota.impostoaproximado))
-			: undefined);
+		(vTotTribBanco != null && Number.isFinite(vTotTribBanco)
+			? vTotTribBanco
+			: ibsCbs
+				? Number((ibsCbs.valorIbs + ibsCbs.valorCbs).toFixed(2))
+				: undefined);
 
 	const dataHora =
 		timestampFiscalBrasiliaParaUtcIso(nota.datahoraemissao) ??

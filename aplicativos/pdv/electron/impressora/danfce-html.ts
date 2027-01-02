@@ -39,25 +39,25 @@ export function montarHtmlDanfce(dados: DadosDanfce, qrSvg?: string): string {
 <style>
   @page { size: 80mm auto; margin: 0; }
   html, body {
-    margin: 0; padding: 0; width: 72mm;
+    margin: 0; padding: 0; width: 80mm;
     background: #fff; color: #000;
   }
   .danfce {
     box-sizing: border-box;
-    width: 72mm;
-    padding: 1mm 1.5mm 4mm;
+    width: 80mm;
+    padding: 1mm 2mm 4mm;
     font-family: "Courier New", Courier, monospace;
-    font-size: 7.2pt;
-    line-height: 1.18;
+    font-size: 6.4pt;
+    line-height: 1.15;
     font-weight: 700;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
   }
   pre {
     margin: 0;
     padding: 0;
     font: inherit;
     white-space: pre;
-    overflow: hidden;
+    overflow: visible;
   }
   .qr {
     display: block;

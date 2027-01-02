@@ -5,7 +5,7 @@ export type QrCodeNfceXml = {
 
 function extrairConteudoTag(xml: string, tag: string): string | null {
 	const regex = new RegExp(
-		`<${tag}>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?<\\/${tag}>`,
+		`<(?:[\\w.]+:)?${tag}(?:\\s[^>]*)?>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</(?:[\\w.]+:)?${tag}>`,
 		"i",
 	);
 	const match = xml.match(regex);

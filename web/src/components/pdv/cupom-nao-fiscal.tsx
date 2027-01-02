@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { NFE_AMBIENTE_LABELS } from "@/constants/nfe-status";
 import { formatDateTimeBrasilia } from "@/lib/date";
+import { resolverTributosCupomNfce } from "@/lib/cupom-ibs-cbs";
 import {
 	type CupomNaoFiscalData,
 	calcularPrecoTotalItem,
@@ -51,6 +52,7 @@ export function CupomNaoFiscal({ dados, onFechar }: CupomNaoFiscalProps) {
 		dados.nfce?.ambiente != null
 			? NFE_AMBIENTE_LABELS[dados.nfce.ambiente]
 			: undefined;
+	const tributosCupom = resolverTributosCupomNfce(dados.nfce);
 
 	return (
 		<>
@@ -186,46 +188,45 @@ export function CupomNaoFiscal({ dados, onFechar }: CupomNaoFiscalProps) {
 						)}
 					</div>
 
-					{dados.nfce?.destacarIbsCbs !== false &&
-						dados.nfce?.ibsCbs &&
-						(dados.nfce.ibsCbs.base > 0 ||
-							dados.nfce.ibsCbs.valorIbs > 0 ||
-							dados.nfce.ibsCbs.valorCbs > 0) && (
+					{tributosCupom.ibsCbs &&
+						(tributosCupom.ibsCbs.base > 0 ||
+							tributosCupom.ibsCbs.valorIbs > 0 ||
+							tributosCupom.ibsCbs.valorCbs > 0) && (
 							<div className="mt-3 space-y-1 border-t border-dashed border-black pt-3 text-xs">
 								<p className="font-semibold">Tributos Reforma (IBS / CBS)</p>
 								<div className="flex justify-between">
 									<span>Base IBS/CBS</span>
-									<span>{formatCurrency(dados.nfce.ibsCbs.base)}</span>
+									<span>{formatCurrency(tributosCupom.ibsCbs.base)}</span>
 								</div>
 								<div className="flex justify-between">
 									<span>IBS</span>
-									<span>{formatCurrency(dados.nfce.ibsCbs.valorIbs)}</span>
+									<span>{formatCurrency(tributosCupom.ibsCbs.valorIbs)}</span>
 								</div>
 								<div className="flex justify-between">
 									<span>CBS</span>
-									<span>{formatCurrency(dados.nfce.ibsCbs.valorCbs)}</span>
+									<span>{formatCurrency(tributosCupom.ibsCbs.valorCbs)}</span>
 								</div>
 								<div className="flex justify-between font-semibold">
 									<span>Total IBS/CBS</span>
 									<span>
 										{formatCurrency(
-											dados.nfce.ibsCbs.valorIbs + dados.nfce.ibsCbs.valorCbs,
+											tributosCupom.ibsCbs.valorIbs +
+												tributosCupom.ibsCbs.valorCbs,
 										)}
 									</span>
 								</div>
 							</div>
 						)}
 
-					{dados.nfce?.destacarIbsCbs !== false &&
-						dados.nfce?.vTotTrib != null &&
-						Number.isFinite(dados.nfce.vTotTrib) && (
+					{tributosCupom.vTotTrib != null &&
+						Number.isFinite(tributosCupom.vTotTrib) && (
 							<div className="mt-3 space-y-1 border-t border-dashed border-black pt-3 text-xs">
 								<p className="text-center font-semibold">
 									Tributos totais incidentes
 								</p>
 								<p className="text-center">(Lei Federal 12.741/2012)</p>
 								<p className="text-center">
-									{formatCurrency(dados.nfce.vTotTrib)}
+									{formatCurrency(tributosCupom.vTotTrib)}
 								</p>
 							</div>
 						)}

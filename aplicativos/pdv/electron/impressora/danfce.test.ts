@@ -6,6 +6,7 @@ import {
 	formatarCnpjDanfce,
 	formatarProtocoloDanfce,
 	juntarDadosDanfce,
+	LARGURA_DANFCE,
 	MARCADOR_QR_DANFCE,
 	montarTextoDanfce,
 } from "./danfce-layout";
@@ -334,6 +335,15 @@ describe("DANFE NFC-e", () => {
 		assert.match(html, /data:image\/svg\+xml/);
 		assert.match(html, /CARTAO DE CREDITO/);
 		assert.match(html, /<pre>/);
+		assert.match(html, /width: 80mm/);
+		assert.match(html, /font-size: 6.4pt/);
+		assert.doesNotMatch(html, /overflow: hidden/);
+		const texto = montarTextoDanfce(dados);
+		assert.ok(
+			texto
+				.split("\n")
+				.every((linha) => linha.replace(MARCADOR_QR_DANFCE, "").length <= LARGURA_DANFCE),
+		);
 	});
 
 	it("parseia IBSCBSTot da fixture da nota 64 e imprime IBS/CBS com tributos 0,53", () => {

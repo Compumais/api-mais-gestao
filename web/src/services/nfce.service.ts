@@ -34,6 +34,7 @@ export interface ResultadoReemissaoNfce {
 	ibsCbs?: { base: number; valorIbs: number; valorCbs: number };
 	vTotTrib?: number;
 	destacarIbsCbs?: boolean;
+	xml?: string;
 	cStat?: string;
 	xMotivo?: string;
 	erro?: string;
@@ -129,6 +130,7 @@ export interface DadosCupomNfceApi {
 		};
 		vTotTrib?: number;
 		destacarIbsCbs?: boolean;
+		xml?: string;
 	};
 }
 

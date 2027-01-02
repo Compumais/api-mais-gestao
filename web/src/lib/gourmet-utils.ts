@@ -426,6 +426,7 @@ export interface CupomNfceInfo {
 	ibsCbs?: CupomIbsCbsInfo;
 	vTotTrib?: number;
 	destacarIbsCbs?: boolean;
+	xml?: string;
 }
 
 export interface CupomNaoFiscalData {
@@ -462,6 +463,7 @@ export function buildCupomNfceInfo(
 		ibsCbs?: CupomIbsCbsInfo;
 		vTotTrib?: number;
 		destacarIbsCbs?: boolean;
+		xml?: string;
 	} | undefined,
 	ambiente?: number | null,
 ): CupomNfceInfo | undefined {
@@ -481,6 +483,7 @@ export function buildCupomNfceInfo(
 		...(emissao.destacarIbsCbs != null
 			? { destacarIbsCbs: emissao.destacarIbsCbs }
 			: {}),
+		...(emissao.xml ? { xml: emissao.xml } : {}),
 	};
 }
 
