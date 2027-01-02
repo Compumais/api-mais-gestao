@@ -1604,7 +1604,21 @@ export async function buscarConfiguracaoPdvRemota(idempresa: string) {
 	return request<{
 		venda_sem_estoque?: "0" | "1";
 		emitir_nfe55_cnpj?: "0" | "1";
+		destacar_ibs_cbs_danfce?: "0" | "1";
 	}>(`/configuracao-pdv?idempresa=${encodeURIComponent(idempresa)}`);
+}
+
+export async function salvarDestacarIbsCbsDanfceRemota(
+	idempresa: string,
+	habilitada: boolean,
+) {
+	return request<{ destacar_ibs_cbs_danfce?: "0" | "1" }>("/configuracao-pdv", {
+		method: "PUT",
+		body: {
+			idempresa,
+			destacar_ibs_cbs_danfce: habilitada ? "1" : "0",
+		},
+	});
 }
 
 export async function salvarEmitirNfe55CnpjRemota(

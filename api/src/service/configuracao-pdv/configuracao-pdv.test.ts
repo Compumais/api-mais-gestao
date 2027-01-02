@@ -17,6 +17,7 @@ const dadosPadrao = {
 	etiqueta_balanca_indicador_uso: "0" as const,
 	venda_sem_estoque: "0" as const,
 	emitir_nfe55_cnpj: "0" as const,
+	destacar_ibs_cbs_danfce: "1" as const,
 };
 
 describe("configuracao pdv", () => {
@@ -110,6 +111,7 @@ describe("configuracao pdv", () => {
 			etiquetabalancaindicadoruso: 0,
 			vendasemestoque: 0,
 			emitirnfe55cnpj: 0,
+			destacaribscbsdannfce: 1,
 			atualizadoem: "2026-01-01T00:00:00.000Z",
 		});
 		vi.mocked(configuracaoRepository.salvarConfiguracaoPdv).mockImplementation(
@@ -150,6 +152,7 @@ describe("configuracao pdv", () => {
 			etiquetabalancaindicadoruso: 0,
 			vendasemestoque: 0,
 			emitirnfe55cnpj: 0,
+			destacaribscbsdannfce: 1,
 			atualizadoem: "2026-01-01T00:00:00.000Z",
 		});
 		vi.mocked(configuracaoRepository.salvarConfiguracaoPdv).mockImplementation(
@@ -166,6 +169,45 @@ describe("configuracao pdv", () => {
 		if (resultado.success) {
 			expect(resultado.body?.emitir_nfe55_cnpj).toBe("1");
 			expect(resultado.body?.venda_sem_estoque).toBe("0");
+			expect(resultado.body?.destacar_ibs_cbs_danfce).toBe("1");
+		}
+	});
+
+	it("desliga o destaque IBS/CBS do DANFCE sem alterar as outras flags", async () => {
+		vi.mocked(
+			entidadeRepository.verificarUsuarioPertenceEmpresa,
+		).mockResolvedValue(true);
+		vi.mocked(
+			configuracaoRepository.buscarConfiguracaoPdvPorEmpresa,
+		).mockResolvedValue({
+			id: "cfg-1",
+			idempresa: "empresa",
+			modeloatendimento: "mesa",
+			etiquetabalancahabilitada: 0,
+			etiquetabalancaprefixo: "2",
+			etiquetabalancadigitoscodigo: 4,
+			etiquetabalancaconteudo: "preco",
+			etiquetabalancacentavos: 1,
+			etiquetabalancaindicadoruso: 0,
+			vendasemestoque: 0,
+			emitirnfe55cnpj: 0,
+			destacaribscbsdannfce: 1,
+			atualizadoem: "2026-01-01T00:00:00.000Z",
+		});
+		vi.mocked(configuracaoRepository.salvarConfiguracaoPdv).mockImplementation(
+			async (dados) => dados,
+		);
+
+		const resultado = await salvarConfiguracaoPdvService({
+			idusuario: "usuario",
+			idempresa: "empresa",
+			dados: { destacar_ibs_cbs_danfce: "0" },
+		});
+
+		expect(resultado.success).toBe(true);
+		if (resultado.success) {
+			expect(resultado.body?.destacar_ibs_cbs_danfce).toBe("0");
+			expect(resultado.body?.emitir_nfe55_cnpj).toBe("0");
 		}
 	});
 });

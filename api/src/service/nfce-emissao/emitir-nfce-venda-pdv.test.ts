@@ -29,6 +29,12 @@ vi.mock("@/repositories/nfe-serie-repositories.js");
 vi.mock("@/repositories/nota-fiscal-repositories.js");
 vi.mock("@/repositories/reconciliacao-nfce-pdv-repositories.js");
 vi.mock("@/service/nfce-emissao/contexto-emissao-nfce.js");
+vi.mock("@/service/nfce-emissao/persistir-tributos-nfce-pdv.js", () => ({
+	persistirTributosNfcePdv: vi.fn(async () => undefined),
+}));
+vi.mock("@/service/configuracao-pdv/destacar-ibs-cbs-danfce.js", () => ({
+	empresaDestacaIbsCbsDanfce: vi.fn(async () => true),
+}));
 vi.mock("@/service/nfce-emissao/registrar-tentativa-emissao-nfce.js", () => ({
 	registrarTentativaEmissaoNfce: vi.fn(),
 }));

@@ -58,6 +58,8 @@ export async function montarDadosDanfce(params: {
 	const numeracao = await obterNumeracaoNfce().catch(() => null);
 	const emitenteCache = await lerEmitenteDanfceCache();
 	const xml = parseXmlDanfce(nfce?.xml);
+	const destacarIbsCbs =
+		(await getConfig("destacar_ibs_cbs_danfce", "1")) !== "0";
 
 	const itens: ItemDanfce[] = [];
 	for (const item of venda.itens) {
@@ -141,7 +143,10 @@ export async function montarDadosDanfce(params: {
 		fallback.infCpl = params.motivo;
 	}
 
-	return juntarDadosDanfce(xml, fallback);
+	return juntarDadosDanfce(
+		{ ...xml, destacarIbsCbs },
+		{ ...fallback, destacarIbsCbs },
+	);
 }
 
 function onlyDigitsLen(valor?: string | null): number {

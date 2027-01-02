@@ -18,6 +18,9 @@ vi.mock("@/repositories/venda-pdv-gourmet-repositories.js");
 vi.mock("@/service/nota-fiscal/arquivar-xml-nota-fiscal.js");
 vi.mock("@/lib/nfe-gateway-client.js");
 vi.mock("./montar-credenciais-gateway-nfce.js");
+vi.mock("./persistir-tributos-nfce-pdv.js", () => ({
+	persistirTributosNfcePdv: vi.fn(async () => undefined),
+}));
 
 const cnpj = "12345678000190";
 const chave = "35260812345678000190650010000000049000000019";

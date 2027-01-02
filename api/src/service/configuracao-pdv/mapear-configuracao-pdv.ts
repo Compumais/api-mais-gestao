@@ -25,5 +25,7 @@ export function paraResposta(
 			configuracao?.etiquetabalancaindicadoruso === 1 ? "1" : "0",
 		venda_sem_estoque: configuracao?.vendasemestoque === 1 ? "1" : "0",
 		emitir_nfe55_cnpj: configuracao?.emitirnfe55cnpj === 1 ? "1" : "0",
+		destacar_ibs_cbs_danfce:
+			configuracao?.destacaribscbsdannfce === 0 ? "0" : "1",
 	};
 }

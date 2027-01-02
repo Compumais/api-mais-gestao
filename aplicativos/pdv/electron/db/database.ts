@@ -894,6 +894,7 @@ async function seedDefaults(database: Pool): Promise<void> {
 		["filtro_apenas_abertas", "0"],
 		["catalogo_layout_produtos", "grade"],
 		["emitir_nfce", "1"],
+		["destacar_ibs_cbs_danfce", "1"],
 		[
 			"nfce_meios_pagamento",
 			'{"dinheiro":true,"cartao":true,"pix":true,"prepago":false}',

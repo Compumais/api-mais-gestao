@@ -424,6 +424,8 @@ export interface CupomNfceInfo {
 	qrCode?: string;
 	urlChave?: string;
 	ibsCbs?: CupomIbsCbsInfo;
+	vTotTrib?: number;
+	destacarIbsCbs?: boolean;
 }
 
 export interface CupomNaoFiscalData {
@@ -458,6 +460,8 @@ export function buildCupomNfceInfo(
 		qrCode?: string;
 		urlChave?: string;
 		ibsCbs?: CupomIbsCbsInfo;
+		vTotTrib?: number;
+		destacarIbsCbs?: boolean;
 	} | undefined,
 	ambiente?: number | null,
 ): CupomNfceInfo | undefined {
@@ -473,6 +477,10 @@ export function buildCupomNfceInfo(
 		qrCode: emissao.qrCode,
 		urlChave: emissao.urlChave,
 		...(emissao.ibsCbs ? { ibsCbs: emissao.ibsCbs } : {}),
+		...(emissao.vTotTrib != null ? { vTotTrib: emissao.vTotTrib } : {}),
+		...(emissao.destacarIbsCbs != null
+			? { destacarIbsCbs: emissao.destacarIbsCbs }
+			: {}),
 	};
 }
 

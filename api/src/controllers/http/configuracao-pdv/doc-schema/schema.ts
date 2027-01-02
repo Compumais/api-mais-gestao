@@ -43,6 +43,7 @@ const corpoConfiguracao = {
 		etiqueta_balanca_indicador_uso: { type: "string", enum: ["0", "1"] },
 		venda_sem_estoque: { type: "string", enum: ["0", "1"] },
 		emitir_nfe55_cnpj: { type: "string", enum: ["0", "1"] },
+		destacar_ibs_cbs_danfce: { type: "string", enum: ["0", "1"] },
 	},
 };
 

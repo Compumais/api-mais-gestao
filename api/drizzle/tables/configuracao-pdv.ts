@@ -24,6 +24,7 @@ export const configuracaopdv = pgTable(
 		etiquetabalancaindicadoruso: smallint().default(0).notNull(),
 		vendasemestoque: smallint().default(0).notNull(),
 		emitirnfe55cnpj: smallint().default(0).notNull(),
+		destacaribscbsdannfce: smallint().default(1).notNull(),
 		atualizadoem: timestamp({ precision: 3, mode: "string" })
 			.default(sql`CURRENT_TIMESTAMP`)
 			.notNull(),

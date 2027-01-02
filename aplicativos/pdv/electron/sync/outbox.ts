@@ -10,6 +10,7 @@ import {
 	buscarEmpresa,
 	buscarEmpresaFiscal,
 	buscarNfceConfig,
+	buscarConfiguracaoPdvRemota,
 	buscarPdvFiscal,
 	buscarVendaPdvPorIdLocal,
 	criarFechamentoCaixaRemoto,
@@ -649,6 +650,15 @@ export async function sincronizarFiscalPdv(): Promise<{
 			await persistirMeiosPagamentoNfceConfig(cfg.meiospagamentonfce);
 		} catch {
 			// meios de pagamento NFC-e opcionais neste sync
+		}
+		try {
+			const cfgPdv = await buscarConfiguracaoPdvRemota(sessao.idempresa);
+			await setConfig(
+				"destacar_ibs_cbs_danfce",
+				cfgPdv.destacar_ibs_cbs_danfce === "0" ? "0" : "1",
+			);
+		} catch {
+			// flag de cupom opcional neste sync; default local permanece ligado
 		}
 		return { ok: true };
 	} catch (err) {

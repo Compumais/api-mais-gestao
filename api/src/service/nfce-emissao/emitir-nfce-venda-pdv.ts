@@ -35,6 +35,8 @@ import {
 } from "@/service/nfce-emissao/contexto-emissao-nfce.js";
 import { montarItensEmissaoPdv } from "@/service/nfce-emissao/montar-itens-emissao-pdv.js";
 import { registrarTentativaEmissaoNfce } from "@/service/nfce-emissao/registrar-tentativa-emissao-nfce.js";
+import { empresaDestacaIbsCbsDanfce } from "@/service/configuracao-pdv/destacar-ibs-cbs-danfce.js";
+import { persistirTributosNfcePdv } from "@/service/nfce-emissao/persistir-tributos-nfce-pdv.js";
 import { transmitirNfceContingenciaService } from "@/service/nfce-emissao/transmitir-nfce-contingencia.js";
 import { aplicarCreditoIcmsSnItensEmissao } from "@/service/nfe-emissao/aplicar-credito-icms-sn-itens.js";
 import { enriquecerItensEmissaoComProduto } from "@/service/nfe-emissao/enriquecer-itens-emissao-produto.js";
@@ -72,6 +74,7 @@ import { resolverDataHoraAutorizacao } from "@/util/extrair-dh-recbto-xml.js";
 import {
 	extrairQrCodeNfceXml,
 	extrairTotaisIbsCbsNfceXml,
+	extrairTributosNfceXml,
 	type TotaisIbsCbsCupomNfce,
 } from "@/util/extrair-qr-code-nfce-xml.js";
 import {
@@ -118,6 +121,8 @@ export type ResultadoEmissaoNfcePdv = {
 	numero?: number;
 	xml?: string;
 	ibsCbs?: TotaisIbsCbsCupomNfce;
+	vTotTrib?: number;
+	destacarIbsCbs?: boolean;
 	pendencias?: Array<{ codigo: string; mensagem: string }>;
 	erro?: string;
 	situacao?:
@@ -1118,10 +1123,26 @@ async function emitirNfceVendaPdvInterno({
 	const xmlCliente = emitida
 		? (xmlQr ?? respostaGateway.xmlEnviado)
 		: (respostaGateway.xmlEnviado ?? xmlQr);
+	const destacaIbsCbs = await empresaDestacaIbsCbsDanfce(idempresa);
+	resultado.destacarIbsCbs = destacaIbsCbs;
 	if (xmlCliente) {
 		resultado.xml = xmlCliente;
-		const ibsCbs = extrairTotaisIbsCbsNfceXml(xmlCliente);
-		if (ibsCbs) resultado.ibsCbs = ibsCbs;
+		if (destacaIbsCbs) {
+			const ibsCbs = extrairTotaisIbsCbsNfceXml(xmlCliente);
+			if (ibsCbs) resultado.ibsCbs = ibsCbs;
+			const tributosXml = extrairTributosNfceXml(xmlCliente);
+			if (tributosXml.vTotTrib != null && tributosXml.vTotTrib > 0) {
+				resultado.vTotTrib = tributosXml.vTotTrib;
+			}
+		}
+	}
+
+	if (emitida && xmlCliente) {
+		await persistirTributosNfcePdv({
+			idempresa,
+			idnotafiscal,
+			xml: xmlCliente,
+		}).catch(console.error);
 	}
 
 	return httpOk(resultado);

@@ -12,4 +12,5 @@ export type ConfiguracaoPdvResposta = {
 	etiqueta_balanca_indicador_uso: "0" | "1";
 	venda_sem_estoque: "0" | "1";
 	emitir_nfe55_cnpj: "0" | "1";
+	destacar_ibs_cbs_danfce: "0" | "1";
 };

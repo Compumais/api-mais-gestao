@@ -9,6 +9,7 @@ export const CHAVES_CONFIG_NEGOCIO = [
 	"comanda_pedir_mesa_local",
 	"tempo_ociosidade_min",
 	"emitir_nfce",
+	"destacar_ibs_cbs_danfce",
 	"nfce_meios_pagamento",
 	"pix_chave",
 	"api_url",

@@ -12,9 +12,11 @@ import {
 	agoraBrasiliaNaiveIso,
 	timestampFiscalBrasiliaParaUtcIso,
 } from "@/util/data-hora-brasilia.js";
+import { empresaDestacaIbsCbsDanfce } from "@/service/configuracao-pdv/destacar-ibs-cbs-danfce.js";
 import {
 	extrairQrCodeNfceXml,
 	extrairTotaisIbsCbsNfceXml,
+	extrairTributosNfceXml,
 	type TotaisIbsCbsCupomNfce,
 } from "@/util/extrair-qr-code-nfce-xml.js";
 import {
@@ -68,6 +70,8 @@ export type DadosCupomNfceResposta = {
 		serie?: string;
 		numero?: number;
 		ibsCbs?: TotaisIbsCbsCupomNfce;
+		vTotTrib?: number;
+		destacarIbsCbs?: boolean;
 	};
 };
 
@@ -176,7 +180,14 @@ export async function buscarDadosCupomNfceService({
 
 	const xml = await obterXmlAutorizadoNotaFiscal(idnotafiscal);
 	const { qrCode, urlChave } = extrairQrCodeNfceXml(xml);
-	const ibsCbs = extrairTotaisIbsCbsNfceXml(xml);
+	const destacaIbsCbs = await empresaDestacaIbsCbsDanfce(nota.idempresa);
+	const ibsCbs = destacaIbsCbs ? extrairTotaisIbsCbsNfceXml(xml) : undefined;
+	const tributosXml = destacaIbsCbs ? extrairTributosNfceXml(xml) : undefined;
+	const vTotTrib =
+		tributosXml?.vTotTrib ??
+		(nota.impostoaproximado != null
+			? Number.parseFloat(String(nota.impostoaproximado))
+			: undefined);
 
 	const dataHora =
 		timestampFiscalBrasiliaParaUtcIso(nota.datahoraemissao) ??
@@ -212,6 +223,10 @@ export async function buscarDadosCupomNfceService({
 				? { numero: Number(nota.numeronotafiscal) }
 				: {}),
 			...(ibsCbs ? { ibsCbs } : {}),
+			...(vTotTrib != null && Number.isFinite(vTotTrib)
+				? { vTotTrib }
+				: {}),
+			destacarIbsCbs: destacaIbsCbs,
 		},
 	});
 }

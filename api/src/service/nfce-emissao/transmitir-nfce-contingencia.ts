@@ -299,6 +299,14 @@ async function processarTransmissaoNota(
 				protocolonfe: transmissao.protocolo,
 				tipo: "autorizado",
 			}).catch(console.error);
+			const { persistirTributosNfcePdv } = await import(
+				"./persistir-tributos-nfce-pdv.js"
+			);
+			await persistirTributosNfcePdv({
+				idempresa: nota.idempresa,
+				idnotafiscal: nota.id,
+				xml: xmlAutorizado,
+			}).catch(console.error);
 		}
 		return {
 			idnotafiscal: nota.id,

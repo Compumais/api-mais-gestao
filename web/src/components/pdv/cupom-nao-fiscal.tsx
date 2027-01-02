@@ -186,7 +186,8 @@ export function CupomNaoFiscal({ dados, onFechar }: CupomNaoFiscalProps) {
 						)}
 					</div>
 
-					{dados.nfce?.ibsCbs &&
+					{dados.nfce?.destacarIbsCbs !== false &&
+						dados.nfce?.ibsCbs &&
 						(dados.nfce.ibsCbs.base > 0 ||
 							dados.nfce.ibsCbs.valorIbs > 0 ||
 							dados.nfce.ibsCbs.valorCbs > 0) && (
@@ -212,6 +213,20 @@ export function CupomNaoFiscal({ dados, onFechar }: CupomNaoFiscalProps) {
 										)}
 									</span>
 								</div>
+							</div>
+						)}
+
+					{dados.nfce?.destacarIbsCbs !== false &&
+						dados.nfce?.vTotTrib != null &&
+						Number.isFinite(dados.nfce.vTotTrib) && (
+							<div className="mt-3 space-y-1 border-t border-dashed border-black pt-3 text-xs">
+								<p className="text-center font-semibold">
+									Tributos totais incidentes
+								</p>
+								<p className="text-center">(Lei Federal 12.741/2012)</p>
+								<p className="text-center">
+									{formatCurrency(dados.nfce.vTotTrib)}
+								</p>
 							</div>
 						)}
 

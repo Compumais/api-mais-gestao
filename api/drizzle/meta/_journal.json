@@ -1043,6 +1043,13 @@
 			"when": 1798668906000,
 			"tag": "0146_cfop_reforma_tributaria",
 			"breakpoints": true
+		},
+		{
+			"idx": 148,
+			"version": "7",
+			"when": 1798880000000,
+			"tag": "0147_configuracao_pdv_destacar_ibs_cbs_danfce",
+			"breakpoints": true
 		}
 	]
 }

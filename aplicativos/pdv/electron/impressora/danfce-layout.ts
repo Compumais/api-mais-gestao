@@ -329,11 +329,38 @@ export function montarTextoDanfce(dados: DadosDanfce): string {
 		linhas.push(sep("="));
 	}
 
+	const destacaIbsCbs = dados.destacarIbsCbs !== false;
+	const ibsCbs = destacaIbsCbs ? dados.ibsCbs : undefined;
+	const temIbsCbs =
+		!!ibsCbs && (ibsCbs.base > 0 || ibsCbs.valorIbs > 0 || ibsCbs.valorCbs > 0);
+	if (temIbsCbs && ibsCbs) {
+		linhas.push(sep());
+		linhas.push(...centralizar("Tributos Reforma (IBS / CBS)"));
+		linhas.push(
+			esquerdaDireita("Base IBS/CBS", formatarMoedaDanfce(ibsCbs.base)),
+		);
+		linhas.push(esquerdaDireita("IBS", formatarMoedaDanfce(ibsCbs.valorIbs)));
+		linhas.push(esquerdaDireita("CBS", formatarMoedaDanfce(ibsCbs.valorCbs)));
+		linhas.push(
+			esquerdaDireita(
+				"Total IBS/CBS",
+				formatarMoedaDanfce(ibsCbs.valorIbs + ibsCbs.valorCbs),
+			),
+		);
+	}
+
 	linhas.push(...centralizar("Tributos totais incidentes"));
 	linhas.push(...centralizar("(Lei Federal 12.741/2012)"));
+	const ibsCbsTotal = temIbsCbs && ibsCbs ? ibsCbs.valorIbs + ibsCbs.valorCbs : 0;
+	const vTotTribEfetivo =
+		dados.vTotTrib != null && dados.vTotTrib > 0
+			? dados.vTotTrib
+			: destacaIbsCbs && ibsCbsTotal > 0
+				? ibsCbsTotal
+				: dados.vTotTrib;
 	const trib =
-		dados.vTotTrib != null
-			? `R$ ${formatarMoedaDanfce(dados.vTotTrib)}`
+		vTotTribEfetivo != null
+			? `R$ ${formatarMoedaDanfce(vTotTribEfetivo)}`
 			: "R$ 0,00";
 	linhas.push(...centralizar(trib));
 
@@ -423,5 +450,7 @@ export function juntarDadosDanfce(
 		vTotTrib: xml.vTotTrib ?? fallback.vTotTrib ?? null,
 		infCpl: xml.infCpl || fallback.infCpl,
 		infAdFisco: xml.infAdFisco || fallback.infAdFisco,
+		ibsCbs: xml.ibsCbs ?? fallback.ibsCbs,
+		destacarIbsCbs: xml.destacarIbsCbs ?? fallback.destacarIbsCbs ?? true,
 	};
 }

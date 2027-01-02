@@ -339,6 +339,9 @@ export function ConfigPage() {
 	const [salvandoVendaSemEstoque, setSalvandoVendaSemEstoque] = useState(false);
 	const [emitirNfe55Cnpj, setEmitirNfe55Cnpj] = useState("0");
 	const [salvandoEmitirNfe55Cnpj, setSalvandoEmitirNfe55Cnpj] = useState(false);
+	const [destacarIbsCbsDanfce, setDestacarIbsCbsDanfce] = useState("1");
+	const [salvandoDestacarIbsCbsDanfce, setSalvandoDestacarIbsCbsDanfce] =
+		useState(false);
 	const [testeEtiqueta, setTesteEtiqueta] = useState("");
 	const [resultadoTesteEtiqueta, setResultadoTesteEtiqueta] = useState("");
 	const rotulo = rotuloModelo(
@@ -381,6 +384,12 @@ export function ConfigPage() {
 				setEmitirNfe55Cnpj(nfe55 === "1" ? "1" : "0");
 			} catch {
 				setEmitirNfe55Cnpj("0");
+			}
+			try {
+				const destaque = await pdvInvoke<string>("buscarDestacarIbsCbsDanfce");
+				setDestacarIbsCbsDanfce(destaque === "0" ? "0" : "1");
+			} catch {
+				setDestacarIbsCbsDanfce("1");
 			}
 			try {
 				setImpressoras(await pdvInvoke("listarImpressoras"));
@@ -490,6 +499,31 @@ export function ConfigPage() {
 			);
 		} finally {
 			setSalvandoVendaSemEstoque(false);
+		}
+	}
+
+	async function alterarDestacarIbsCbsDanfce(valor: string) {
+		const anterior = destacarIbsCbsDanfce;
+		const habilitada = valor !== "0";
+		setDestacarIbsCbsDanfce(habilitada ? "1" : "0");
+		setSalvandoDestacarIbsCbsDanfce(true);
+		setMsg("");
+		try {
+			await pdvInvoke("salvarDestacarIbsCbsDanfce", habilitada);
+			setMsg(
+				habilitada
+					? "Destaque IBS/CBS no cupom habilitado"
+					: "Destaque IBS/CBS no cupom desabilitado",
+			);
+		} catch (err) {
+			setDestacarIbsCbsDanfce(anterior);
+			setMsg(
+				err instanceof Error
+					? err.message
+					: "Erro ao salvar destaque IBS/CBS do cupom",
+			);
+		} finally {
+			setSalvandoDestacarIbsCbsDanfce(false);
 		}
 	}
 
@@ -1303,6 +1337,29 @@ export function ConfigPage() {
 											CNPJ é bloqueada. Com a opção ligada, o caixa emite NF-e
 											55 e abre o DANFE. Sem conexão, a venda fiscal com CNPJ
 											não entra em contingência de cupom.
+										</p>
+									</div>
+									<div className="space-y-2">
+										<Label htmlFor="destacar_ibs_cbs_danfce">
+											Destaque IBS/CBS no cupom NFC-e
+										</Label>
+										<Select
+											id="destacar_ibs_cbs_danfce"
+											value={destacarIbsCbsDanfce}
+											disabled={salvandoDestacarIbsCbsDanfce}
+											onChange={(e) =>
+												void alterarDestacarIbsCbsDanfce(e.target.value)
+											}
+										>
+											<option value="1">
+												Ligado — imprime IBS/CBS e tributos do XML
+											</option>
+											<option value="0">Desligado — layout antigo</option>
+										</Select>
+										<p className="text-xs text-muted-foreground">
+											Padrão ligado. Com a opção ligada, o DANFC-e destaca IBS
+											e CBS do XML autorizado e o total da Lei 12.741/2012 usa
+											vTotTrib. Desligar volta ao cupom sem essas linhas.
 										</p>
 									</div>
 								</CardContent>

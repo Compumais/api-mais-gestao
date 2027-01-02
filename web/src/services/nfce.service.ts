@@ -31,6 +31,9 @@ export interface ResultadoReemissaoNfce {
 	protocolo?: string;
 	qrCode?: string;
 	urlChave?: string;
+	ibsCbs?: { base: number; valorIbs: number; valorCbs: number };
+	vTotTrib?: number;
+	destacarIbsCbs?: boolean;
 	cStat?: string;
 	xMotivo?: string;
 	erro?: string;
@@ -124,6 +127,8 @@ export interface DadosCupomNfceApi {
 			valorIbs: number;
 			valorCbs: number;
 		};
+		vTotTrib?: number;
+		destacarIbsCbs?: boolean;
 	};
 }
 

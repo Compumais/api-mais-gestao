@@ -53,6 +53,9 @@ export interface ResultadoBaixaEstoqueVenda {
 		xMotivo?: string;
 		erro?: string;
 		pendencias?: Array<{ codigo: string; mensagem: string }>;
+		ibsCbs?: { base: number; valorIbs: number; valorCbs: number };
+		vTotTrib?: number;
+		destacarIbsCbs?: boolean;
 	};
 	emissaoNfe?: {
 		emitida: boolean;

@@ -1250,6 +1250,36 @@ export const localApi = {
 		return habilitada === true ? "1" : "0";
 	},
 
+	async buscarDestacarIbsCbsDanfce() {
+		const local = await getConfig("destacar_ibs_cbs_danfce", "1");
+		const sessao = await obterSessao();
+		if (!sessao.idempresa) return local === "0" ? "0" : "1";
+		try {
+			const { buscarConfiguracaoPdvRemota } = await import("../api/client");
+			const remota = await buscarConfiguracaoPdvRemota(sessao.idempresa);
+			const valor = remota.destacar_ibs_cbs_danfce === "0" ? "0" : "1";
+			await setConfig("destacar_ibs_cbs_danfce", valor);
+			return valor;
+		} catch {
+			return local === "0" ? "0" : "1";
+		}
+	},
+
+	async salvarDestacarIbsCbsDanfce(habilitada: boolean) {
+		const sessao = await obterSessao();
+		if (!sessao.idempresa) {
+			throw new Error("Empresa não selecionada");
+		}
+		const { salvarDestacarIbsCbsDanfceRemota } = await import("../api/client");
+		await salvarDestacarIbsCbsDanfceRemota(
+			sessao.idempresa,
+			habilitada === true,
+		);
+		const valor = habilitada === true ? "1" : "0";
+		await setConfig("destacar_ibs_cbs_danfce", valor);
+		return valor;
+	},
+
 	async salvarVendaSemEstoque(habilitada: boolean) {
 		const sessao = await obterSessao();
 		if (!sessao.idempresa) {

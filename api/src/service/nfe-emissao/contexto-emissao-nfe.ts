@@ -4,6 +4,8 @@ import { buscarEmpresaPorId } from "@/repositories/empresa-repositories.js";
 import { buscarNfeConfiguracaoPorEmpresa } from "@/repositories/nfe-configuracao-repositories.js";
 import { buscarNfeSeriePadrao } from "@/repositories/nfe-serie-repositories.js";
 import { aplicarCalculoRtcNosItensNfe } from "@/service/fiscal/aplicar-calculo-rtc.js";
+import { empresaDestacaIbsCbsDanfce } from "@/service/configuracao-pdv/destacar-ibs-cbs-danfce.js";
+import { aplicarVTotTribNosItens } from "@/util/compor-vtottrib-emissao.js";
 import { resolverAmbienteSefaz } from "@/util/ambiente-sefaz.js";
 import { agoraBrasiliaIsoOffset } from "@/util/data-hora-brasilia.js";
 import {
@@ -515,7 +517,11 @@ export async function montarPayloadGatewayEmissaoItens({
 		tpDoc: "55",
 		simples: empresaFiscal,
 	});
-	const itensGateway = aplicarIbsCbsPorRegimeCrt(itensCalculados, crt);
+	const itensComRegime = aplicarIbsCbsPorRegimeCrt(itensCalculados, crt);
+	const destacaIbsCbs = await empresaDestacaIbsCbsDanfce(empresa.id);
+	const itensGateway = destacaIbsCbs
+		? aplicarVTotTribNosItens(itensComRegime)
+		: itensComRegime;
 
 	return {
 		configJson,

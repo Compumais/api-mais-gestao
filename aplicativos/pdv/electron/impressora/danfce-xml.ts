@@ -63,6 +63,12 @@ export type DadosDanfce = {
 	vTotTrib?: number | null;
 	infCpl?: string;
 	infAdFisco?: string;
+	ibsCbs?: {
+		base: number;
+		valorIbs: number;
+		valorCbs: number;
+	};
+	destacarIbsCbs?: boolean;
 };
 
 function tag(xml: string, nome: string): string | null {
@@ -289,6 +295,7 @@ export function parseXmlDanfce(
 	const serie = numeroXml(tag(ide, "serie"));
 	const infCpl = tag(xml, "infCpl") ?? undefined;
 	const infAdFisco = tag(xml, "infAdFisco") ?? undefined;
+	const ibsCbs = parseIbsCbsTot(xml);
 
 	return {
 		...(emitente ? { emitente } : {}),
@@ -328,5 +335,23 @@ export function parseXmlDanfce(
 		...(qrCode ? { qrcode: qrCode } : {}),
 		...(infCpl ? { infCpl } : {}),
 		...(infAdFisco ? { infAdFisco } : {}),
+		...(ibsCbs ? { ibsCbs } : {}),
 	};
+}
+
+export function parseIbsCbsTot(
+	xml: string | null | undefined,
+): DadosDanfce["ibsCbs"] | undefined {
+	if (!xml?.trim()) return undefined;
+	const blocoTot = bloco(xml, "IBSCBSTot");
+	if (!blocoTot) return undefined;
+	const base = numeroXml(tag(blocoTot, "vBCIBSCBS"));
+	const blocoIbs = bloco(blocoTot, "gIBS");
+	const blocoCbs = bloco(blocoTot, "gCBS");
+	const valorIbs = blocoIbs ? numeroXml(tag(blocoIbs, "vIBS")) : 0;
+	const valorCbs = blocoCbs ? numeroXml(tag(blocoCbs, "vCBS")) : 0;
+	if (base <= 0 && valorIbs <= 0 && valorCbs <= 0) {
+		return undefined;
+	}
+	return { base, valorIbs, valorCbs };
 }

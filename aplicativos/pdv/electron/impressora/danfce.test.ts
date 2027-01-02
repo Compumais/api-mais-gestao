@@ -9,7 +9,11 @@ import {
 	MARCADOR_QR_DANFCE,
 	montarTextoDanfce,
 } from "./danfce-layout";
-import { parseXmlDanfce, rotuloFormaPagamentoNfce } from "./danfce-xml";
+import {
+	parseIbsCbsTot,
+	parseXmlDanfce,
+	rotuloFormaPagamentoNfce,
+} from "./danfce-xml";
 import { svgQrCode } from "./qr-svg";
 
 const XML_DANFCE = `<?xml version="1.0" encoding="UTF-8"?>
@@ -330,6 +334,111 @@ describe("DANFE NFC-e", () => {
 		assert.match(html, /data:image\/svg\+xml/);
 		assert.match(html, /CARTAO DE CREDITO/);
 		assert.match(html, /<pre>/);
+	});
+
+	it("parseia IBSCBSTot da fixture da nota 64 e imprime IBS/CBS com tributos 0,53", () => {
+		const xmlFixtureNota64 = `<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc>
+  <NFe>
+    <infNFe Id="NFe31270100000000000000650010000000641000000019" versao="4.00">
+      <ide>
+        <serie>1</serie>
+        <nNF>64</nNF>
+        <dhEmi>2027-01-02T09:18:00-03:00</dhEmi>
+        <tpAmb>1</tpAmb>
+        <tpEmis>1</tpEmis>
+      </ide>
+      <emit>
+        <CNPJ>00000000000191</CNPJ>
+        <xNome>FIXTURE RECANTO</xNome>
+        <CRT>3</CRT>
+      </emit>
+      <det nItem="1">
+        <prod>
+          <cProd>1</cProd>
+          <xProd>BALA DE GELATINA</xProd>
+          <uCom>UN</uCom>
+          <qCom>1.0000</qCom>
+          <vUnCom>5.00</vUnCom>
+          <vProd>5.00</vProd>
+        </prod>
+        <imposto>
+          <IBSCBS>
+            <CST>000</CST>
+            <cClassTrib>000001</cClassTrib>
+            <gIBSCBS>
+              <vBC>5.00</vBC>
+              <gIBSUF><pIBSUF>0.1000</pIBSUF><vIBSUF>0.01</vIBSUF></gIBSUF>
+              <gIBSMun><pIBSMun>0.0000</pIBSMun><vIBSMun>0.00</vIBSMun></gIBSMun>
+              <vIBS>0.01</vIBS>
+              <gCBS><pCBS>10.4000</pCBS><vCBS>0.52</vCBS></gCBS>
+            </gIBSCBS>
+          </IBSCBS>
+        </imposto>
+      </det>
+      <total>
+        <ICMSTot>
+          <vProd>5.00</vProd>
+          <vNF>5.00</vNF>
+        </ICMSTot>
+        <IBSCBSTot>
+          <vBCIBSCBS>5.00</vBCIBSCBS>
+          <gIBS>
+            <gIBSUF><vIBSUF>0.01</vIBSUF></gIBSUF>
+            <gIBSMun><vIBSMun>0.00</vIBSMun></gIBSMun>
+            <vIBS>0.01</vIBS>
+          </gIBS>
+          <gCBS><vCBS>0.52</vCBS></gCBS>
+        </IBSCBSTot>
+      </total>
+      <pag><detPag><tPag>01</tPag><vPag>5.00</vPag></detPag></pag>
+    </infNFe>
+  </NFe>
+</nfeProc>`;
+		const parsed = parseXmlDanfce(xmlFixtureNota64);
+		assert.deepEqual(parsed.ibsCbs, {
+			base: 5,
+			valorIbs: 0.01,
+			valorCbs: 0.52,
+		});
+		assert.equal(parsed.vTotTrib, null);
+		const dados = juntarDadosDanfce(parsed, { destacarIbsCbs: true });
+		const texto = montarTextoDanfce(dados);
+		assert.match(texto, /BALA DE GELATINA/);
+		assert.match(texto, /IBS/);
+		assert.match(texto, /0,01/);
+		assert.match(texto, /CBS/);
+		assert.match(texto, /0,52/);
+		assert.match(texto, /R\$ 0,53/);
+		assert.equal(parseIbsCbsTot(XML_DANFCE), undefined);
+	});
+
+	it("não imprime linha zerada de IBS/CBS em XML antigo sem o grupo", () => {
+		const dados = juntarDadosDanfce(parseXmlDanfce(XML_DANFCE), {
+			destacarIbsCbs: true,
+		});
+		const texto = montarTextoDanfce(dados);
+		assert.doesNotMatch(texto, /Tributos Reforma/);
+		assert.match(texto, /R\$ 1,23/);
+	});
+
+	it("com a flag desligada volta ao layout antigo mesmo com IBSCBSTot", () => {
+		const xml = `<NFe><infNFe>
+      <ide><nNF>64</nNF><serie>1</serie><tpAmb>1</tpAmb></ide>
+      <emit><CNPJ>00000000000191</CNPJ><xNome>FIXTURE</xNome></emit>
+      <det nItem="1"><prod><cProd>1</cProd><xProd>BALA DE GELATINA</xProd><qCom>1</qCom><uCom>UN</uCom><vUnCom>5.00</vUnCom><vProd>5.00</vProd></prod></det>
+      <total>
+        <ICMSTot><vNF>5.00</vNF><vProd>5.00</vProd></ICMSTot>
+        <IBSCBSTot><vBCIBSCBS>5.00</vBCIBSCBS><gIBS><vIBS>0.01</vIBS></gIBS><gCBS><vCBS>0.52</vCBS></gCBS></IBSCBSTot>
+      </total>
+    </infNFe></NFe>`;
+		const dados = juntarDadosDanfce(parseXmlDanfce(xml), {
+			destacarIbsCbs: false,
+		});
+		const texto = montarTextoDanfce(dados);
+		assert.doesNotMatch(texto, /Tributos Reforma/);
+		assert.doesNotMatch(texto, /R\$ 0,53/);
+		assert.match(texto, /R\$ 0,00/);
 	});
 
 	it("gera SVG de QR Code a partir da URL da NFC-e", () => {

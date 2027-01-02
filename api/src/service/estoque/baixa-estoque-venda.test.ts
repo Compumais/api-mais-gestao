@@ -318,6 +318,7 @@ describe("baixaEstoqueVendaService", () => {
 		);
 		vi.mocked(buscarConfiguracaoPdvPorEmpresa).mockResolvedValue({
 			emitirnfe55cnpj: 1,
+			destacaribscbsdannfce: 1,
 		} as never);
 		vi.mocked(emitirNfePdv.emitirNfeVendaPdvService).mockResolvedValue({
 			success: true,

@@ -21,6 +21,9 @@ import {
 	montarIeEmitenteNfe,
 } from "@/util/normalizar-ie-nfe.js";
 import { aplicarCalculoRtcNosItensNfe } from "@/service/fiscal/aplicar-calculo-rtc.js";
+import { empresaDestacaIbsCbsDanfce } from "@/service/configuracao-pdv/destacar-ibs-cbs-danfce.js";
+import { calcularTributosAproximadosIbpt } from "@/service/nfe-emissao/calcular-tributos-aproximados-ibpt.js";
+import { aplicarVTotTribNosItens } from "@/util/compor-vtottrib-emissao.js";
 import { aplicarIbsCbsPorRegimeCrt } from "@/util/ibs-cbs-emissao-nfe.js";
 import { resolverNomeMunicipioIbge } from "@/util/resolver-nome-municipio-ibge.js";
 import { validarPreRequisitosEmissaoNfce } from "@/util/validar-pre-requisitos-emissao-nfce.js";
@@ -144,7 +147,16 @@ export async function montarPayloadGatewayEmissaoNfce({
 		tpDoc: "65",
 		simples: empresaFiscal,
 	});
-	const itensGateway = aplicarIbsCbsPorRegimeCrt(itensCalculados, crt);
+	const itensComRegime = aplicarIbsCbsPorRegimeCrt(itensCalculados, crt);
+	const destacaIbsCbs = await empresaDestacaIbsCbsDanfce(empresa.id);
+	let itensGateway = itensComRegime;
+	if (destacaIbsCbs) {
+		const tributosIbpt = await calcularTributosAproximadosIbpt({
+			uf: empresaFiscal.uf ?? "",
+			itens: itensComRegime,
+		});
+		itensGateway = aplicarVTotTribNosItens(tributosIbpt.itens);
+	}
 
 	return {
 		configJson,
